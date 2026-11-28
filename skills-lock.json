@@ -4,8 +4,11 @@
     "skill-card-generator": {
       "source": "NVIDIA/skills",
       "sourceType": "github",
-      "skillPath": "skills/skill-card-generator/SKILL.md",
-      "computedHash": "c877be756e2fb1a1d488ded7f437942416f4a77f78962e1d89a155b6d310a87f"
+      "sourceCommit": "de63a5c968f10bf5c03870bb3cceda7959c3fc19",
+      "skillPath": ".agents/skills/skill-card-generator/SKILL.md",
+      "signature": ".agents/skills/skill-card-generator/skill.oms.sig",
+      "computedHash": "975d38ea360319d933276ad84e66e898b47472e16e70e9643741866e2a8e5860",
+      "hashAlgorithm": "sha256 over sorted '<name>\\0<sha256>' lines of the skill's files (NVIDIA's content_digest)"
     }
   }
 }

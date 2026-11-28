@@ -41,21 +41,17 @@ Prefer skill-scope signals when they conflict with repo-scope ones (the skill's 
 ## Field-by-field
 
 ### `skill_name` (string)
-
 The display name, title-cased.
 
 Primary source: the `name` key in SKILL.md frontmatter, normalized to title case (e.g., `nemotron-voice-agent-deploy` → `Nemotron Voice Agent Deploy`). If the frontmatter has a `display_name` or the skill's H1 differs from the slug, prefer those.
 
 ### `skill_kind` (string)
-
 `"Agent"` is the default. Use a different label only if the template author or the skill itself specifies one.
 
 ### `description_sentence` (string)
-
 One sentence describing what the skill does. Prefer the `description` key in frontmatter verbatim. If absent, compose one sentence from the Overview or opening paragraph. Do not use more than one sentence. Do not invent capabilities the source doesn't claim.
 
 ### `usage_posture` (enum)
-
 One of: `"commercial"`, `"research_dev"`, `"demonstration"`.
 
 - `"commercial"` — the default for production/commercial/customer-facing skills and anything released under a permissive license without a research-only restriction.
@@ -65,7 +61,6 @@ One of: `"commercial"`, `"research_dev"`, `"demonstration"`.
 Read the full skill directory and the repo README before choosing. Don't default to the safest one out of caution — choose the one the source evidence supports.
 
 ### `owner` (object)
-
 ```
 {"kind": "nvidia", "verify": false}             # NVIDIA-owned skill, high-confidence
 {"kind": "nvidia", "verify": true,              # NVIDIA-owned by default, but inferred
@@ -77,19 +72,16 @@ Read the full skill directory and the repo README before choosing. Don't default
 ```
 
 Decide `kind`:
-
 - `"nvidia"` if the author email is `@nvidia.com`, the repo is under an NVIDIA GitHub org (NVIDIA, NVIDIA-AI-Blueprints, etc.), or the content is primarily about NVIDIA products.
 - `"third_party"` otherwise. Provide `name` and `card_link` when available; leave `card_link` empty string if unknown (validation will accept empty string; review table will flag it).
 
 Decide `verify`:
-
 - Set `verify: false` only when ownership is unambiguous — e.g., author email on `@nvidia.com`, repo under a known NVIDIA org, explicit `owner:` key in the skill's frontmatter, or a LICENSE/NOTICE naming NVIDIA Corporation.
 - Set `verify: true` whenever the value is a default or an inference, including the `"nvidia"` fallback when no explicit ownership signal was found. Include a one-line `verify_reason` explaining what's uncertain so the reviewer doesn't have to re-derive it.
 
 The rendered card wraps the displayed owner value in a red VERIFY span when `verify: true`. The reviewer either confirms (strips the span) or edits (rewrites the value and strips the span) before the pre-submission validator will pass.
 
 ### `license_identifier` (string or null)
-
 Short license name as it would appear in a license-selector dropdown, not a file excerpt.
 
 Primary source: `license_identifier` from the Repo-root signals block (parsed from the LICENSE file's first non-empty line). Fallback: a `license:` key in SKILL.md frontmatter, or a license header comment in a script. Examples: `"MIT"`, `"Apache 2.0"`, `"BSD 2-Clause"`, `"BSD 3-Clause"`, `"NVIDIA AI Foundation Models Community License"`.
@@ -103,13 +95,11 @@ Governance policy: **license is always human-verified unless the identifier was 
 The rendered card wraps the displayed license in a red VERIFY span when `license_verify: true`. Reviewers are expected to confirm the exact license terms against whatever is authoritative for the skill before the pre-submission validator will pass.
 
 ### `use_case` (string)
-
 One or two sentences: *who* uses the skill and *what they use it for*. The template asks for audience (Employees, External, Developers) plus task.
 
 Draw from Overview, When-to-Use, or the skill's introductory material. Technical deployment/conversion/analysis skills almost always have "Developers and engineers" as the audience — write that rather than saying nothing. Non-trivial skills always have a describable purpose — write one, mark it INFERRED if uncertain.
 
 ### `deployment_geography` (string)
-
 The template's default guidance: assume `"Global"` unless the skill's documentation restricts it. Use one of:
 
 - `"Global"` — typical default.
@@ -132,7 +122,6 @@ Shape:
 ```
 
 **`requires_api_key_or_credential`** — one of exactly:
-
 - `"yes"` — SKILL.md has an explicit setup, prerequisites, or authentication section documenting an auth credential requirement. MCP-authenticated skills: set `"yes"` — SSO/OAuth is a credential requirement even with no env var. File-based auth skills: set `"yes"`.
 - `"no"` — SKILL.md **explicitly** states no credentials are needed, or the skill's nature makes it unambiguous (e.g., a pure text-transformation tool with no external network calls, no API references, and no setup section).
 - `"optional"` — ONLY when SKILL.md explicitly documents a credential-free fallback path in prose. Do not infer optionality from script logic alone. Absence of an auth section is NOT evidence of optionality.
@@ -141,7 +130,6 @@ Shape:
 **Classification must be grounded in SKILL.md prose, not inferred from script inspection alone.**
 
 **`credential_types`** — list, each item must be exactly one of:
-
 - `"API key"` — bearer token, PAT, or service key supplied as a string
 - `"OAuth Token"` — OAuth 2.0/2.1 flows, SSO-backed tokens
 - `"Cloud Credentials"` — AWS IAM, GCP service account JSON, Azure service principal
@@ -150,14 +138,12 @@ Shape:
 - `"Other [description]"` — last resort for auth models that genuinely cannot be represented by any of the five named types, e.g. `"Other [credential file ~/.token.yaml]"` or `"Other [hardware token]"`
 
 **Choosing the right type — common cases:**
-
 - Personal Access Tokens (PATs) → `"API key"`. Examples: `JIRA_API_TOKEN`, `CONFLUENCE_PAT`, `GITLAB_PRIVATE_TOKEN`, `GITHUB_TOKEN` are all string tokens used to authenticate API calls — map them to `"API key"` regardless of the variable name.
 - OAuth 2.0/2.1 flows → `"OAuth Token"`, including MCP-mediated OAuth. When a MCP server handles the OAuth exchange on behalf of the skill (e.g. MaaS MCP browser login, NVIDIA SSO), the underlying auth type is still OAuth — use `"OAuth Token"`, not `"Other [...]"`.
 - Username + password pairs (Basic auth / HTTP Basic) → `"Other [Basic auth]"`. Do not map the password half to `"API key"` and do not split into separate entries.
 - Do not use `"Other [description]"` when a named type fits. Wrong: `"Other [MaaS MCP OAuth]"`. Right: `"OAuth Token"`.
 
 **Default when SKILL.md has no credential signals:**
-
 - If SKILL.md has no setup, prerequisites, authentication, or configuration section AND contains no environment variable references, API key mentions, or token references anywhere in skill-scope files → set `"not specified"` and `[]` (empty list).
 - `"not specified"` is the honest default: it records that credentials are not documented, without asserting they definitely don't exist.
 - `"no"` and `["None"]` are reserved for skills that explicitly confirm no credentials are needed — not for skills that simply don't mention credentials.
@@ -194,19 +180,16 @@ Do NOT downgrade these to `"not specified"` simply because no env var name appea
 | Credential signals detected but no setup/auth documentation | `"not specified"` | `[]` |
 
 **Cross-field consistency — `credential_types` must agree with status:**
-
 - Status `"yes"` or `"optional"` → `credential_types` must not be empty and must not contain `"None"`.
 - Status `"no"` → `credential_types` must be `["None"]`.
 - Status `"not specified"` → `credential_types` must be `[]` (empty list).
 
 Anti-patterns to avoid:
-
 - Do not put environment variable names in `credential_types` (e.g. `"PD_API_KEY"` is wrong; `"API key"` is correct).
 - If a skill's purpose is to *detect* or *scan* credentials in artifacts (like a security scanner), those detected credential patterns are not runtime inputs — set `"no"` and `["None"]`.
 - Do not use `"optional"` as a default. It requires a positive prose statement of a credential-free path in SKILL.md — not merely an absent auth section.
 
 Where to look:
-
 - Read SKILL.md for any setup, prerequisites, configuration, or authentication sections.
 - Use the discovery report's **"Detected API-key / credential env vars"** block as a supporting signal only — do not use it as the sole basis for classification.
 - Do not read `.env`, credential files, hidden auth folders, key files, or unrelated repo files to fill this object.
@@ -214,20 +197,16 @@ Where to look:
 **Security constraint:** Do not include API key values, tokens, secrets, private keys, assignments, or example values anywhere in this object. Names and type labels only.
 
 ### `references` (list of `{label, url}`)
-
 Technical documentation, model cards, papers, and reference material. Includes:
-
 - Relative paths to files in the skill's `references/` folder (`url` is the relative path, `label` is the filename or H1 title).
 - External URLs to blog posts, papers, or model cards that the skill body links to.
 - Docs-folder URLs if the skill references them.
 
 Do **not** include:
-
 - Legal/process URLs.
 - Every URL the skill happens to mention — keep it to genuine references.
 
 ### `output` (object)
-
 ```
 {
   "types": ["Shell commands", "Configuration instructions"],
@@ -243,11 +222,9 @@ Do **not** include:
 - `other_properties` — post-processing details, token caps, or `"None"`.
 
 ### `skill_version` (string)
-
 Format: `"<version> (source: <where>)"`.
 
 Prefer in order:
-
 1. `version:` in SKILL.md frontmatter → `"1.2.0 (source: frontmatter)"`
 2. CHANGELOG top entry version → `"1.0.0 (source: changelog, released 2026-03-03)"`
 3. `pyproject.toml` or `package.json` `version` → `"1.0.0 (source: pyproject.toml)"`
@@ -312,7 +289,6 @@ Before finalizing the context, verify:
 For every required context key, emit a row with: Section (card section name), Field (context key), Confidence (`HIGH` / `INFERRED` / `HUMAN-REQUIRED`), Review Needed (`Yes` / `No`), Reasoning (short sentence), Source Files (comma-separated relative paths, or `None`). If `credential_requirements` or `evaluation` is present, emit rows for their populated subfields.
 
 Rules:
-
 - `HIGH` when the value is copied verbatim or structurally from a specific source (frontmatter key, LICENSE file, explicit URL).
 - `INFERRED` for paraphrases, classifications, or values derived from multiple signals.
 - `HUMAN-REQUIRED` only when the field genuinely cannot be sourced and you set it to a placeholder.

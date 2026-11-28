@@ -97,7 +97,10 @@ PLATFORM_DOMAINS = {
 }
 
 API_KEY_PATTERNS = [
-    (r"\b[A-Z][A-Z0-9_]{1,}_" r"(?:API_KEY|ACCESS_TOKEN|TOKEN|CLIENT_SECRET|SECRET|PRIVATE_KEY)\b"),
+    (
+        r"\b[A-Z][A-Z0-9_]{1,}_"
+        r"(?:API_KEY|ACCESS_TOKEN|TOKEN|CLIENT_SECRET|SECRET|PRIVATE_KEY)\b"
+    ),
     r"\bHF_TOKEN\b",
     r"\bNGC_API_KEY\b",
     r"\bOPENAI_API_KEY\b",
@@ -221,7 +224,8 @@ SENSITIVE_VALUE_PATTERNS = [
     ),
     (
         re.compile(
-            r"(?i)([?&](?:token|api_key|key|secret|password|access_token)=)" r"[^&\s)>\]\"'`]+"
+            r"(?i)([?&](?:token|api_key|key|secret|password|access_token)=)"
+            r"[^&\s)>\]\"'`]+"
         ),
         rf"\1{SENSITIVE_REDACTION}",
     ),
@@ -643,14 +647,18 @@ def collect_repo_signals(repo_root: Path, skill_root: Path) -> dict:
     for fname in ["third_party_oss_license.txt", "third_party_licenses.txt", "NOTICE"]:
         tp = repo_root / fname
         if tp.exists():
-            out.setdefault("third_party_license_files", []).append(str(tp.relative_to(repo_root)))
+            out.setdefault("third_party_license_files", []).append(
+                str(tp.relative_to(repo_root))
+            )
 
     return out
 
 
 def _first_h1(path: Path) -> str | None:
     try:
-        for line in path.read_text(errors="ignore").splitlines()[:DOC_H1_SCAN_LINE_LIMIT]:
+        for line in path.read_text(errors="ignore").splitlines()[
+            :DOC_H1_SCAN_LINE_LIMIT
+        ]:
             m = re.match(r"^#\s+(.+?)\s*$", line)
             if m:
                 return m.group(FIRST_MATCH_GROUP)
@@ -707,7 +715,9 @@ def extract_repo_contents(repo_signals: dict, repo_root: Path) -> list:
     # Evaluation docs: small sample with capped content.
     for d in repo_signals.get("evaluation_docs", [])[:EVAL_DOC_LIMIT]:
         p = repo_root / d["path"]
-        extracted.append(("Repo eval doc", p, read_content(p, limit=EVAL_DOC_CHAR_LIMIT)))
+        extracted.append(
+            ("Repo eval doc", p, read_content(p, limit=EVAL_DOC_CHAR_LIMIT))
+        )
     return extracted
 
 
@@ -835,8 +845,12 @@ def emit_signal_summary(
             "  NOTE: MCP auth detected with no env vars — "
             "credential status is likely 'yes' (auth handled server-side)."
         )
-    skill_files_text = " ".join(str(p) for _, p, _ in skill_extracted).lower()
-    _CRED_FILE_RE = re.compile(r"\b(?:token|credential|auth|secret)[s]?\.(?:yaml|yml|json)\b")
+    skill_files_text = " ".join(
+        str(p) for _, p, _ in skill_extracted
+    ).lower()
+    _CRED_FILE_RE = re.compile(
+        r"\b(?:token|credential|auth|secret)[s]?\.(?:yaml|yml|json)\b"
+    )
     if _CRED_FILE_RE.search(skill_files_text):
         print(
             "  NOTE: File-based credential pattern detected in skill file paths — "
@@ -865,7 +879,9 @@ def emit_signal_summary(
         for d in eval_docs:
             print(f"  - {d['path']}  ({d['title']})")
     else:
-        print("  [none detected — omit optional evaluation fields unless user provides details]")
+        print(
+            "  [none detected — omit optional evaluation fields unless user provides details]"
+        )
     print()
 
     # Docs index
@@ -887,7 +903,9 @@ def emit_read_next_guidance(
     print("\n" + "=" * SECTION_RULE_WIDTH)
     print("\n=== READ NEXT ONLY IF NEEDED ===")
     print("=" * SECTION_RULE_WIDTH + "\n")
-    print("# Use these paths for targeted follow-up reads instead of reloading this report.")
+    print(
+        "# Use these paths for targeted follow-up reads instead of reloading this report."
+    )
     if roles["Skill definition"]:
         rel = roles["Skill definition"][FIRST_ITEM_INDEX].relative_to(skill_root)
         print(f"- Target skill definition: {rel}")
@@ -925,7 +943,9 @@ def main():
 
     for role, files in roles.items():
         if files:
-            print(f"## {role} ({len(files)} file{'s' if len(files) != SINGULAR_COUNT else ''})")
+            print(
+                f"## {role} ({len(files)} file{'s' if len(files) != SINGULAR_COUNT else ''})"
+            )
             for f in files:
                 print(f"  - {f.relative_to(skill_root)}")
             print()
@@ -943,7 +963,9 @@ def main():
 
     skill_dir = Path(__file__).parent.parent
 
-    emit_signal_summary(skill_root, repo_root, roles, skill_extracted, repo_extracted, repo_signals)
+    emit_signal_summary(
+        skill_root, repo_root, roles, skill_extracted, repo_extracted, repo_signals
+    )
     emit_read_next_guidance(skill_root, repo_root, roles, repo_signals, skill_dir)
 
     print("\n" + "=" * SECTION_RULE_WIDTH)
@@ -984,7 +1006,9 @@ def main():
         print("=" * SECTION_RULE_WIDTH + "\n")
         if fpath.exists():
             print(f"# Source: {fpath}")
-            print("# Excerpt capped; read the source file directly if more detail is needed.\n")
+            print(
+                "# Excerpt capped; read the source file directly if more detail is needed.\n"
+            )
             print(read_content(fpath, limit=REFERENCE_APPENDIX_CHAR_LIMIT))
         else:
             print(f"[{fname} not found — check skill installation at {skill_dir}]")

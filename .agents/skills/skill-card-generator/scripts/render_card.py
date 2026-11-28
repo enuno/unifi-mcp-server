@@ -82,7 +82,10 @@ SENSITIVE_CREDENTIAL_VALUE_PATTERNS = (
         r"(?:[^\s\"'`]+|\"[^\"]*\"|'[^']*')"
     ),
     re.compile(r"(?i)\bauthorization\s*:\s*bearer\s+[A-Za-z0-9._~+/=-]+"),
-    re.compile(r"(?i)[?&](?:token|api_key|key|secret|password|access_token)=" r"[^&\s)>\]\"'`]+"),
+    re.compile(
+        r"(?i)[?&](?:token|api_key|key|secret|password|access_token)="
+        r"[^&\s)>\]\"'`]+"
+    ),
     re.compile(
         r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|"
         r"\b(?:sk|hf|ghp|glpat|nvapi)-?[A-Za-z0-9_=-]{20,}\b|"
@@ -119,7 +122,9 @@ def _validate_schema(ctx: dict, errors: list[str]) -> None:
             continue
         if not isinstance(ctx[key], typ):
             expected = _type_name(typ)
-            errors.append(f"'{key}' should be {expected}, got {type(ctx[key]).__name__}")
+            errors.append(
+                f"'{key}' should be {expected}, got {type(ctx[key]).__name__}"
+            )
 
 
 def _type_name(typ) -> str:
@@ -139,11 +144,15 @@ def _validate_owner(ctx: dict, errors: list[str]) -> None:
     if "owner" in ctx and isinstance(ctx["owner"], dict):
         kind = ctx["owner"].get("kind")
         if kind not in VALID_OWNER_KINDS:
-            errors.append(f"'owner.kind' must be one of {sorted(VALID_OWNER_KINDS)}, got {kind!r}")
+            errors.append(
+                f"'owner.kind' must be one of {sorted(VALID_OWNER_KINDS)}, got {kind!r}"
+            )
         if kind == "third_party":
             for k in ("name", "card_link"):
                 if not ctx["owner"].get(k):
-                    errors.append(f"'owner.{k}' required when owner.kind == 'third_party'")
+                    errors.append(
+                        f"'owner.{k}' required when owner.kind == 'third_party'"
+                    )
 
 
 def _validate_credential_requirements(ctx: dict, errors: list[str]) -> None:
@@ -177,7 +186,10 @@ def _validate_credential_requirements(ctx: dict, errors: list[str]) -> None:
     if isinstance(types, list):
         for idx, t in enumerate(types):
             if isinstance(t, str):
-                valid = t in VALID_CREDENTIAL_TYPES or (t.startswith("Other [") and t.endswith("]"))
+                valid = (
+                    t in VALID_CREDENTIAL_TYPES
+                    or (t.startswith("Other [") and t.endswith("]"))
+                )
                 if not valid:
                     errors.append(
                         f"'credential_requirements.credential_types[{idx}]' must be one of "
@@ -193,10 +205,14 @@ def _validate_string_list(path: str, value: object, errors: list[str]) -> None:
         return
     for idx, item in enumerate(value):
         if not isinstance(item, str):
-            errors.append(f"'{path}[{idx}]' should be str, got {type(item).__name__}")
+            errors.append(
+                f"'{path}[{idx}]' should be str, got {type(item).__name__}"
+            )
 
 
-def _validate_credential_string_list_values(path: str, value: object, errors: list[str]) -> None:
+def _validate_credential_string_list_values(
+    path: str, value: object, errors: list[str]
+) -> None:
     if not isinstance(value, list):
         return
     for idx, item in enumerate(value):
@@ -204,7 +220,9 @@ def _validate_credential_string_list_values(path: str, value: object, errors: li
             _validate_no_sensitive_credential_value(f"{path}[{idx}]", item, errors)
 
 
-def _validate_no_sensitive_credential_value(path: str, value: str, errors: list[str]) -> None:
+def _validate_no_sensitive_credential_value(
+    path: str, value: str, errors: list[str]
+) -> None:
     if any(pattern.search(value) for pattern in SENSITIVE_CREDENTIAL_VALUE_PATTERNS):
         errors.append(
             f"'{path}' must describe credential requirements without containing "
@@ -234,7 +252,8 @@ def _validate_evaluation_strings(evaluation: dict, errors: list[str]) -> None:
     for key in EVALUATION_STRING_FIELDS:
         if key in evaluation and not isinstance(evaluation[key], str):
             errors.append(
-                f"'evaluation.{key}' should be str, got " f"{type(evaluation[key]).__name__}"
+                f"'evaluation.{key}' should be str, got "
+                f"{type(evaluation[key]).__name__}"
             )
 
 
@@ -243,12 +262,15 @@ def _validate_evaluation_agents(evaluation: dict, errors: list[str]) -> None:
     if agents is MISSING:
         return
     if not isinstance(agents, list):
-        errors.append("'evaluation.agents' should be list, got " f"{type(agents).__name__}")
+        errors.append(
+            "'evaluation.agents' should be list, got " f"{type(agents).__name__}"
+        )
         return
     for idx, agent in enumerate(agents):
         if not isinstance(agent, str):
             errors.append(
-                f"'evaluation.agents[{idx}]' should be str, got " f"{type(agent).__name__}"
+                f"'evaluation.agents[{idx}]' should be str, got "
+                f"{type(agent).__name__}"
             )
 
 
@@ -258,7 +280,8 @@ def _validate_evaluation_metrics(evaluation: dict, errors: list[str]) -> None:
         return
     if not isinstance(metrics, dict):
         errors.append(
-            "'evaluation.metrics' should be str or dict, got " f"{type(metrics).__name__}"
+            "'evaluation.metrics' should be str or dict, got "
+            f"{type(metrics).__name__}"
         )
         return
     for group in EVALUATION_METRIC_GROUPS:
@@ -270,17 +293,21 @@ def _validate_evaluation_metrics(evaluation: dict, errors: list[str]) -> None:
 def _validate_metric_entries(group: str, entries: object, errors: list[str]) -> None:
     if not isinstance(entries, list):
         errors.append(
-            f"'evaluation.metrics.{group}' should be list, got " f"{type(entries).__name__}"
+            f"'evaluation.metrics.{group}' should be list, got "
+            f"{type(entries).__name__}"
         )
         return
     for idx, entry in enumerate(entries):
         _validate_metric_entry(group, idx, entry, errors)
 
 
-def _validate_metric_entry(group: str, idx: int, entry: object, errors: list[str]) -> None:
+def _validate_metric_entry(
+    group: str, idx: int, entry: object, errors: list[str]
+) -> None:
     if not isinstance(entry, dict):
         errors.append(
-            f"'evaluation.metrics.{group}[{idx}]' should be dict, got " f"{type(entry).__name__}"
+            f"'evaluation.metrics.{group}[{idx}]' should be dict, got "
+            f"{type(entry).__name__}"
         )
         return
     for field in ("name", "description"):

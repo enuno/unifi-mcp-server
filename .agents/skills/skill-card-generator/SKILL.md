@@ -35,13 +35,11 @@ permissions:
 Create a draft NVIDIA governance skill card for an existing agent skill. The skill gathers source signals, guides the agent to build a grounded JSON context, renders a deterministic markdown card, and checks that human-review markers were removed before submission.
 
 Use this when:
-
 - A skill directory already exists and needs a new governance card.
 - A changed skill needs its existing card refreshed.
 - A skill owner is preparing legal/safety review material.
 
 Do NOT use for:
-
 - Explaining, listing, comparing, or discussing skills or skill capabilities.
 - Creating or rewriting the source skill itself.
 - Generating cards for non-skill assets such as models, datasets, containers, or full systems.

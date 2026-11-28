@@ -37,6 +37,7 @@ import re
 import sys
 from pathlib import Path
 
+
 # (pattern, kind, help_on_failure) — kept as a list so the validator
 # reports every failing class rather than short-circuiting.
 CHECKS = [

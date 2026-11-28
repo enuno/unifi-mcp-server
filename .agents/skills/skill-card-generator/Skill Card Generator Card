@@ -4,29 +4,29 @@ The Skill Card Generator skill reads an agent skill's source files and surroundi
 This skill is ready for commercial/non-commercial use.
 
 ## Owner
-NVIDIA
+NVIDIA 
 
 ### License/Terms of Use
-Apache 2.0/CCBY 4.0
+Apache 2.0/CCBY 4.0 
 
 ## Use Case
 For NVIDIA developers, Trustworthy AI practitioners, and governance/documentation teams who need to generate or refresh NVIDIA skill cards — particularly before legal, safety, or compliance review, or after changes to a skill's source files.
 
 ### Compatible Agents
 Any agent that can invoke Python 3 scripts and write files:
-Claude Code,
+Claude Code, 
 Cursor,
-Goose,
+Goose,  
 Roo Code
 
 ### Requirements/Dependencies
-Python 3
-Jinja2
-File system read/write access
-Properly structured skill directory (scripts/, references/)
+Python 3 
+Jinja2 
+File system read/write access 
+Properly structured skill directory (scripts/, references/) 
 
 ### Release Management
-NVIDIA GitHub (https://github.com/NVIDIA/Trustworthy-AI)
+NVIDIA GitHub (https://github.com/NVIDIA/Trustworthy-AI) 
 
 ### Deployment Geography for Use:
 Global

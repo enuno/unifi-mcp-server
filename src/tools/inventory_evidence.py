@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from src.api.client import UniFiClient
 from src.config import APIType, Settings
@@ -29,6 +29,24 @@ def _row_id(row: dict[str, Any]) -> str | None:
     """Use the Integration API id or its documented legacy alias."""
     value = row.get("id") or row.get("_id")
     return value if isinstance(value, str) and value else None
+
+
+def _degrade(section: EvidenceSection, reason: str) -> None:
+    """Record a mapping-level failure on a section without erasing its cause.
+
+    The first failure wins, so a later row cannot overwrite the reason the
+    section actually failed. A section the controller reported as unavailable
+    or unsupported keeps that status, because it says more than "partial"
+    does about what the operator should expect.
+
+    Args:
+        section: The section to degrade.
+        reason: The failure reason to record.
+    """
+    if section.reason is None:
+        section.reason = cast(Any, reason)
+    if section.status not in ("unavailable", "unsupported"):
+        section.status = "partial"
 
 
 async def _collect_section(
@@ -186,19 +204,29 @@ async def collect_inventory_topology(
             for task in pending:
                 task.cancel()
             if pending:
-                cancel_started = loop.time()
-                await asyncio.gather(*pending, return_exceptions=True)
-                if loop.time() - cancel_started > min(0.25, timeout_seconds * 0.1):
+                # The drain must be bounded: a task that swallows cancellation
+                # would otherwise hang the collector instead of failing closed.
+                _, still_pending = await asyncio.wait(
+                    pending, timeout=min(0.25, timeout_seconds * 0.1)
+                )
+                if still_pending:
                     raise APIError(
                         "Inventory evidence collection deadline exceeded during cancellation"
                     )
             # Never return a partial response after a systemic authorization error.
+            # A section that completed while the cancellation drained is not a
+            # timeout: it carries its own result, and its own error.
             for task in done:
                 if not task.cancelled() and isinstance(task.exception(), AuthenticationError):
                     raise AuthenticationError("Inventory evidence access denied") from None
+            for task in tasks.values():
+                if task in done or task.cancelled() or not task.done():
+                    continue
+                if isinstance(task.exception(), AuthenticationError):
+                    raise AuthenticationError("Inventory evidence access denied") from None
             results: dict[str, tuple[list[dict[str, Any]], EvidenceSection]] = {}
             for section, task in tasks.items():
-                if task in done:
+                if task.done() and not task.cancelled():
                     results[section] = task.result()
                 else:
                     results[section] = (
@@ -210,7 +238,9 @@ async def collect_inventory_topology(
             for task in tasks.values():
                 if not task.done():
                     task.cancel()
-            await asyncio.gather(*tasks.values(), return_exceptions=True)
+            # Bounded for the same reason as the drain above: a task that
+            # ignores cancellation cannot hang the cleanup either.
+            await asyncio.wait(tasks.values(), timeout=min(0.25, timeout_seconds * 0.1))
 
     device_rows, device_section = results["devices"]
     client_rows, client_section = results["clients"]
@@ -224,8 +254,7 @@ async def collect_inventory_topology(
     for row in device_rows:
         raw_id = _row_id(row)
         if raw_id is None:
-            device_section.status = "partial"
-            device_section.reason = "missing_identity"
+            _degrade(device_section, "missing_identity")
             state = row.get("state")
             devices.append(
                 DeviceEvidence(
@@ -239,12 +268,12 @@ async def collect_inventory_topology(
             if device_id != raw_id:
                 raise ValidationError("Device ID changed during validation")
         except (KeyError, ValidationError):
-            device_section.status = "partial"
-            device_section.reason = "invalid_response"
+            _degrade(device_section, "invalid_response")
+            device_section.truncated = True
             continue
         if device_id in device_refs:
-            device_section.status = "partial"
-            device_section.reason = "invalid_response"
+            _degrade(device_section, "invalid_response")
+            device_section.truncated = True
             continue
         state = row.get("state")
         ref = f"device:{len(devices) + 1}"
@@ -276,12 +305,22 @@ async def collect_inventory_topology(
     device_section.count = len(devices)
     client_section.count = len(clients)
     sections = {"devices": device_section, "clients": client_section}
-    complete = all(s.status in ("ok", "empty") and not s.truncated for s in sections.values())
+    statuses = [section.status for section in sections.values()]
+    if all(status == "failed" for status in statuses):
+        # Every section failed: the collection itself failed, which the
+        # envelope must be able to say rather than calling it partial.
+        completeness = "failed"
+    elif all(
+        section.status in ("ok", "empty") and not section.truncated for section in sections.values()
+    ):
+        completeness = "complete"
+    else:
+        completeness = "partial"
     envelope = InventoryEvidence(
         scope=EvidenceScope(site_id=resolved),
         collection_started_at=started,
         collection_completed_at=datetime.now(UTC),
-        completeness="complete" if complete else "partial",
+        completeness=completeness,
         sections=sections,
         data=InventoryData(devices=devices, clients=clients),
         relationships=links,

@@ -321,3 +321,133 @@ async def test_caller_cancellation_does_not_leave_section_reads_running(settings
             await task
         await asyncio.sleep(0)
     assert active == 0
+
+
+@pytest.mark.asyncio
+async def test_all_sections_failed_is_reported_as_failed_not_partial(settings):
+    """A wholly failed collection must say so, not look partly successful."""
+    fake = FakeClient(
+        {
+            "devices": RuntimeError("device collection blew up"),
+            "clients": RuntimeError("client collection blew up"),
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    assert result["sections"]["devices"]["status"] == "failed"
+    assert result["sections"]["clients"]["status"] == "failed"
+    assert result["completeness"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_one_failed_section_stays_partial(settings):
+    """A single failed section is a partial collection, not a failed one."""
+    fake = FakeClient(
+        {"devices": RuntimeError("device collection blew up"), "clients": {"data": []}}
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    assert result["sections"]["devices"]["status"] == "failed"
+    assert result["sections"]["clients"]["status"] == "empty"
+    assert result["completeness"] == "partial"
+
+
+@pytest.mark.asyncio
+async def test_task_ignoring_cancellation_cannot_hang_the_collector(settings):
+    """A task that swallows cancellation must fail closed, not hang."""
+
+    async def swallow_cancel(path):
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            # Ignores the cancellation request and keeps working for longer
+            # than the collector's bounded drain, then finishes on its own so
+            # the event loop can shut down.
+            await asyncio.sleep(0.3)
+            return {"data": [{"id": "late"}]}
+
+    fake = FakeClient({"devices": swallow_cancel, "clients": swallow_cancel})
+    with client_patch(fake), pytest.raises(APIError, match="deadline"):
+        await asyncio.wait_for(
+            collect_inventory_topology("default", settings, timeout_seconds=1),
+            timeout=10,
+        )
+
+
+@pytest.mark.asyncio
+async def test_authentication_error_during_cancellation_is_not_masked_as_timeout(settings):
+    """An authorization error raised while cancelling must still fail closed."""
+    started = asyncio.Event()
+
+    async def auth_after_cancel(path):
+        started.set()
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            raise AuthenticationError("not permitted") from None
+
+    fake = FakeClient({"devices": auth_after_cancel, "clients": auth_after_cancel})
+    with client_patch(fake), pytest.raises(AuthenticationError):
+        await asyncio.wait_for(
+            collect_inventory_topology("default", settings, timeout_seconds=1),
+            timeout=10,
+        )
+
+
+@pytest.mark.asyncio
+async def test_first_mapping_failure_reason_is_not_overwritten(settings):
+    """The first failure wins, so the diagnostic survives later rows."""
+    fake = FakeClient(
+        {
+            "devices": {
+                "data": [
+                    {"name": "private-ap", "state": "ONLINE"},
+                    {"id": "device/with/slashes", "state": "OFFLINE"},
+                ]
+            },
+            "clients": {"data": []},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    section = result["sections"]["devices"]
+    assert section["status"] == "partial"
+    assert section["reason"] == "missing_identity"
+
+
+@pytest.mark.asyncio
+async def test_dropped_device_rows_are_visible_as_truncation(settings):
+    """Dropped rows must not be hidden by a recomputed count."""
+    fake = FakeClient(
+        {
+            "devices": {
+                "data": [
+                    {"id": "device-a", "state": "ONLINE"},
+                    {"id": "device/with/slashes", "state": "OFFLINE"},
+                ]
+            },
+            "clients": {"data": []},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    section = result["sections"]["devices"]
+    assert section["status"] == "partial"
+    assert section["reason"] == "invalid_response"
+    assert section["truncated"] is True
+    assert section["count"] == len(result["data"]["devices"])
+
+
+@pytest.mark.asyncio
+async def test_unavailable_section_keeps_its_status_when_mapping(settings):
+    """An unavailable section is not downgraded to partial by the mapper."""
+    fake = FakeClient(
+        {
+            "devices": NotImplementedError("no such collection"),
+            "clients": {"data": []},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    assert result["sections"]["devices"]["status"] == "unsupported"
+    assert result["completeness"] == "partial"

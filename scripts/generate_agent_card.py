@@ -32,6 +32,15 @@ ENVIRONMENT = {
 OUTPUT = Path(__file__).resolve().parents[1] / "agent-card.json"
 
 
+def _project_version() -> str:
+    """Read the version from pyproject.toml, the project's source of truth."""
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if line.startswith("version = "):
+            return line.split("=", 1)[1].strip().strip('"')
+    raise SystemExit("pyproject.toml has no version to compare the agent card against")
+
+
 def main() -> int:
     """Write the reference agent card and report what changed.
 
@@ -46,6 +55,16 @@ def main() -> int:
     from src.config import Settings
 
     card = build_agent_card(main.mcp, Settings())
+    # The card reports the package version, which the generator reads from the
+    # installed distribution. A stale install would silently write a version
+    # that contradicts pyproject.toml, so assert the two agree.
+    expected = _project_version()
+    if card["version"] != expected:
+        raise SystemExit(
+            f"Refusing to write agent-card.json: the installed package reports "
+            f"version {card['version']!r} but pyproject.toml says {expected!r}. "
+            f"Install the project (uv sync) and regenerate."
+        )
     # The skills are sorted by name so the artifact does not depend on the
     # order the tools happened to register in.
     card["skills"] = sorted(card["skills"], key=lambda skill: skill["name"])

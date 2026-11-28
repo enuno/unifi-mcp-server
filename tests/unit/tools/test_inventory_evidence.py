@@ -364,7 +364,7 @@ async def test_task_ignoring_cancellation_cannot_hang_the_collector(settings):
             # than the collector's bounded drain, then finishes on its own so
             # the event loop can shut down.
             await asyncio.sleep(0.3)
-            return {"data": [{"id": "late"}]}
+        return {"data": [{"id": "late"}]}
 
     fake = FakeClient({"devices": swallow_cancel, "clients": swallow_cancel})
     with client_patch(fake), pytest.raises(APIError, match="deadline"):

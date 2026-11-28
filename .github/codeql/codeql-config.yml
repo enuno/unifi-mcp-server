@@ -1,0 +1,13 @@
+# CodeQL analysis scope.
+#
+# The vendored NVIDIA skill is a byte-exact copy of a signed upstream
+# release. Its sigstore bundle attests to per-file SHA-256 digests, so
+# patching a finding in place would invalidate the signature and make the
+# provenance recorded in skills-lock.json unverifiable.
+#
+# CodeQL therefore does not analyze the vendored tree. The repository's own
+# code is analyzed in full, including the skills this repository ships.
+name: "CodeQL config"
+
+paths-ignore:
+  - ".agents/skills/skill-card-generator"

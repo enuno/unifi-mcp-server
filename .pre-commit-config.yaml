@@ -3,6 +3,14 @@
 default_language_version:
   python: python3
 
+# The vendored NVIDIA skill is a byte-exact copy of a signed upstream release.
+# Its sigstore signature attests to specific file digests, so a hook that
+# rewrites a single byte invalidates that signature and makes the recorded
+# provenance in skills-lock.json unverifiable. Only the rewriting hooks are
+# excluded; the read-only checks (syntax, secrets, licences) still apply.
+#
+# Keep this pattern in sync with the ruff `exclude` list in pyproject.toml.
+
 repos:
   # General file checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -10,8 +18,10 @@ repos:
     hooks:
       - id: trailing-whitespace
         name: Trim trailing whitespace
+        exclude: '^\.agents/skills/skill-card-generator/'
       - id: end-of-file-fixer
         name: Fix end of files
+        exclude: '^\.agents/skills/skill-card-generator/'
       - id: check-yaml
         name: Check YAML syntax
         # Parse for syntax only, so Compose tags such as !reset are accepted.
@@ -52,6 +62,9 @@ repos:
     hooks:
       - id: black
         name: Format code with Black
+        # Vendored skill bytes must stay identical to the signed upstream
+        # release; see the note at the top of this file.
+        exclude: '^\.agents/skills/skill-card-generator/'
 
   # Import sorting with isort
   - repo: https://github.com/pycqa/isort
@@ -60,6 +73,9 @@ repos:
       - id: isort
         name: Sort imports with isort
         args: [--profile, black]
+        # Vendored skill bytes must stay identical to the signed upstream
+        # release; see the note at the top of this file.
+        exclude: '^\.agents/skills/skill-card-generator/'
 
   # Linting with Ruff (fast alternative to flake8)
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -81,7 +97,7 @@ repos:
           - types-redis
           - pydantic>=2.0.0
         args: [--ignore-missing-imports, --show-error-codes, src]
-        exclude: '^(tests/|\\.claude/|\\.memsearch/|\\.omc/|\\.serena/)'
+        exclude: '^(tests/|\\.claude/|\\.agents/|\\.memsearch/|\\.omc/|\\.serena/)'
 
   # Security checks with Bandit
   - repo: https://github.com/PyCQA/bandit
@@ -100,7 +116,7 @@ repos:
       - id: markdownlint
         name: Lint Markdown files
         args: [--fix]
-        exclude: ^(docs/|TODO\.md|\.claude/)
+        exclude: ^(docs/|TODO\.md|\.claude/|\.agents/skills/skill-card-generator/)
 
   # YAML linting
   - repo: https://github.com/adrienverge/yamllint

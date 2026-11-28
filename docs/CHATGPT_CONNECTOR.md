@@ -129,7 +129,7 @@ The server today is a stdio process that reads `UNIFI_API_KEY` from its environm
 - A network transport that speaks Streamable HTTP. The server already has `http`, `sse` and `streamable_http` transports, and refuses to start a network transport without authentication.
 - An OAuth 2.1 provider, which the server has for fleet mode (`MCP_AUTH_TOKEN`) but not as a per-user OAuth 2.1 flow with PKCE.
 - A credential store keyed by user, since each ChatGPT user brings their own controller.
-- A tool allowlist per user, because the tool surface is 365 tools wide and a user's ChatGPT session should not see all of them.
+- A tool allowlist per user, because the tool surface is 366 tools wide and a user's ChatGPT session should not see all of them.
 
 None of that is in scope for this change, and none of it is stubbed in this repository.
 

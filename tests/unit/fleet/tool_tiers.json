@@ -14,6 +14,7 @@
   "bulk_client_action": "destructive",
   "bulk_delete_vouchers": "destructive",
   "cancel_device_migration": "write",
+  "collect_inventory_topology": "read",
   "compare_site_performance": "read",
   "configure_guest_portal": "write",
   "configure_smart_queue": "write",

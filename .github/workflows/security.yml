@@ -33,6 +33,9 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           queries: +security-extended,security-and-quality
+          # The vendored third-party skill is byte-exact and signature-bound,
+          # so it cannot be patched in place. See the config for details.
+          config-file: ./.github/codeql/codeql-config.yml
 
       - name: Autobuild
         uses: github/codeql-action/autobuild@v4

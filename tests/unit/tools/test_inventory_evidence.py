@@ -7,7 +7,12 @@ import pytest
 
 from src.config import Settings
 from src.tools.inventory_evidence import collect_inventory_topology
-from src.utils.exceptions import APIError, AuthenticationError, ValidationError
+from src.utils.exceptions import (
+    APIError,
+    AuthenticationError,
+    ResourceNotFoundError,
+    ValidationError,
+)
 
 
 @pytest.fixture
@@ -451,3 +456,114 @@ async def test_unavailable_section_keeps_its_status_when_mapping(settings):
         result = await collect_inventory_topology("default", settings)
     assert result["sections"]["devices"]["status"] == "unsupported"
     assert result["completeness"] == "partial"
+
+
+@pytest.mark.asyncio
+async def test_unavailable_collection_is_reported_as_unavailable(settings):
+    """A collection the controller does not expose is not a failure."""
+    fake = FakeClient(
+        {
+            "devices": ResourceNotFoundError("collection", "devices"),
+            "clients": {"data": []},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    assert result["sections"]["devices"]["status"] == "unavailable"
+    assert result["completeness"] == "partial"
+
+
+@pytest.mark.asyncio
+async def test_non_list_payload_is_reported_as_an_invalid_response(settings):
+    """A payload that is not a list of objects cannot be trusted."""
+    fake = FakeClient({"devices": {"data": "not-a-list"}, "clients": {"data": []}})
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    section = result["sections"]["devices"]
+    assert section["status"] == "failed"
+    assert section["reason"] == "invalid_response"
+
+
+@pytest.mark.asyncio
+async def test_duplicate_device_ids_are_dropped_and_marked_truncated(settings):
+    """A repeated device id is not evidence of two devices."""
+    fake = FakeClient(
+        {
+            "devices": {
+                "data": [
+                    {"id": "device-a", "state": "ONLINE"},
+                    {"id": "device-a", "state": "OFFLINE"},
+                ]
+            },
+            "clients": {"data": []},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    section = result["sections"]["devices"]
+    assert section["status"] == "partial"
+    assert section["reason"] == "repeated_page"
+    assert section["truncated"] is True
+    assert len(result["data"]["devices"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_device_to_device_uplink_is_reported_as_a_relationship(settings):
+    """A device uplinked to another device is a topology edge."""
+    fake = FakeClient(
+        {
+            "devices": {
+                "data": [
+                    {"id": "device-a", "state": "ONLINE"},
+                    {"id": "device-b", "state": "ONLINE", "uplink": {"deviceId": "device-a"}},
+                ]
+            },
+            "clients": {"data": []},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    assert {
+        "source": "device:2",
+        "target": "device:1",
+        "kind": "uplink",
+        "basis": "observed",
+    } in result["relationships"]
+
+
+@pytest.mark.asyncio
+async def test_unresolved_uplink_is_warned_rather_than_asserted(settings):
+    """An uplink that cannot be resolved is a warning, not a fabricated edge."""
+    fake = FakeClient(
+        {
+            "devices": {
+                "data": [
+                    {"id": "device-a", "state": "ONLINE", "uplink": {"deviceId": "device-missing"}}
+                ]
+            },
+            "clients": {"data": [{"id": "client-1", "uplinkDeviceId": "client-missing"}]},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    assert result["relationships"] == []
+    assert "unresolved_uplink" in result["warnings"]
+
+
+@pytest.mark.asyncio
+async def test_client_without_an_uplink_produces_no_edge(settings):
+    """A client that reports no uplink contributes no relationship."""
+    fake = FakeClient(
+        {
+            "devices": {
+                "data": [
+                    {"id": "device-a", "state": "ONLINE", "uplink": {"deviceId": "device-absent"}}
+                ]
+            },
+            "clients": {"data": [{"id": "client-1"}]},
+        }
+    )
+    with client_patch(fake):
+        result = await collect_inventory_topology("default", settings)
+    assert result["relationships"] == []
+    assert "unresolved_uplink" in result["warnings"]

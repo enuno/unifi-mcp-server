@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `update_wlan` now sets the 6 GHz roaming assistant (`roaming_assistant_6e_enabled`, `roaming_assistant_6e_rssi`, -90..-60 dBm), 802.11r Fast BSS Transition (`fast_roaming_enabled`) and 802.11v BSS Transition Management (`bss_transition`). Field names verified against a live UniFi Network controller.
+
 - Added a local-controller-only, bounded `collect_inventory_topology` read tool and capability-gated `inventory_topology_review` prompt. The additive versioned evidence envelope reports section failures, truncation and unknown freshness without exposing client identity or raw controller responses. Existing resource URI and return contracts are unchanged. Validated with offline mocks and independent source review; approved lab verification remains pending.
+
+### Security
+
+- WLAN responses now mask every non-empty `x_*` field (not only `x_passphrase` and `x_iapp_key`) and the per-client keys in `sae_psk`, so secret fields added by newer firmware are not returned to MCP clients.
 
 ## [0.12.0] - 2026-11-25
 

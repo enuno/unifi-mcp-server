@@ -29051,6 +29051,18 @@
             "default": null,
             "description": "AP group mode (groups, all)"
           },
+          "bss_transition": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Enable/disable 802.11v BSS Transition Management,\nwhich lets APs steer clients to a better AP"
+          },
           "client_isolation": {
             "anyOf": [
               {
@@ -29110,6 +29122,18 @@
             ],
             "default": null,
             "description": "Enable/disable the WLAN"
+          },
+          "fast_roaming_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Enable/disable 802.11r Fast BSS Transition\n(maps to ``fast_roaming_enabled``)"
           },
           "hide_ssid": {
             "anyOf": [
@@ -29206,6 +29230,30 @@
             ],
             "default": null,
             "description": "New WiFi password"
+          },
+          "roaming_assistant_6e_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Enable/disable the 6GHz roaming\nassistant (maps to ``roaming_assistant_6e_enabled``)"
+          },
+          "roaming_assistant_6e_rssi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "6GHz roaming threshold in dBm, -90..-60\n(maps to ``roaming_assistant_6e_rssi``)"
           },
           "roaming_assistant_enabled": {
             "anyOf": [

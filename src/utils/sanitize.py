@@ -343,6 +343,17 @@ _AUTH_SCHEME = re.compile(
 _URL_USERINFO = re.compile(r"(?P<scheme>[a-z][a-z0-9+.-]*://)[^/\s:@]*:[^/\s]*@", re.IGNORECASE)
 
 
+#: A ``pin_codes`` list (Protect 7.4.110) echoed in error text. Its PINs sit
+#: under nested ``code`` keys, which the scalar ``_CREDENTIAL_PAIR`` cannot
+#: reach and which are too generic to treat as credentials everywhere, so the
+#: whole list is replaced. A list cut off by truncated error text is redacted
+#: to the end of the text.
+_PIN_CODES_LIST = re.compile(
+    r"""(?P<lead>(?P<q>["']?)[\w.-]*pin_?codes(?P=q)\s*[:=]\s*)\[[^\]]*(?:\]|$)""",
+    re.IGNORECASE,
+)
+
+
 def sanitize_error_text(text: str) -> str:
     """Redact credentials quoted back in error text, leaving identifiers intact.
 
@@ -369,4 +380,5 @@ def sanitize_error_text(text: str) -> str:
     text = _URL_USERINFO.sub(lambda m: f"{m.group('scheme')}***@", text)
     text = _AUTH_HEADER.sub(lambda m: f"{m.group('lead')}***", text)
     text = _AUTH_SCHEME.sub(lambda m: f"{m.group('scheme')} ***", text)
+    text = _PIN_CODES_LIST.sub(lambda m: f"{m.group('lead')}***", text)
     return _CREDENTIAL_PAIR.sub(pair, text)

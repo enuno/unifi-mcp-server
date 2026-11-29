@@ -261,6 +261,27 @@ def test_audit_parameters_redact_both_pin_fields():
     assert record == {"arm_profile_id": "ext-1", "pin_codes": "***", "pin_code": "***"}
 
 
+@pytest.mark.parametrize(
+    "template",
+    [
+        '409 Conflict: {{"pin_codes": [{{"title": "Door", "code": "{a}"}}, {{"title": "B", "code": "{b}"}}]}}',
+        "422: {{'pin_codes': [{{'title': 'Door', 'code': '{a}'}}, {{'title': 'B', 'code': '{b}'}}]}}",
+        'detail: pin_codes=[{{"code": "{a}"}}, {{"code": "{b}"}}] rejected',
+        '400: {{"pinCodes": [{{"title": "Door", "code": "{a}"}}, {{"code": "{b}"}}',  # truncated
+    ],
+)
+def test_error_text_redacts_an_echoed_pin_codes_list(template):
+    """Nested ``code`` values are out of reach of the scalar pair pattern."""
+    text = sanitize_error_text(template.format(a=PIN_A, b=PIN_B))
+    assert PIN_A not in text and PIN_B not in text
+    assert "***" in text
+
+
+def test_error_text_keeps_unrelated_codes_readable():
+    text = sanitize_error_text('{"error_code": "1234", "codes": [1, 2]}')
+    assert "1234" in text and "[1, 2]" in text
+
+
 def test_error_text_redacts_a_quoted_pin_code():
     text = sanitize_error_text(f'422 Unprocessable: {{"pin_code": "{LEGACY_PIN}"}}')
     assert LEGACY_PIN not in text

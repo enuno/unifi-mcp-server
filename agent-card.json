@@ -10991,6 +10991,11 @@
             "description": "Site identifier",
             "type": "string"
           },
+          "source": {
+            "default": "legacy",
+            "description": "Which statistics engine to read. \"legacy\" (default) reads\nthe ``stat/report`` archive exactly as before. \"auto\" asks the\ncontroller (``stats/source``) and, when it reports MODERN and\n``subject`` is \"site\", reads the MODERN ``wanBySite`` series\ninstead; every other case stays on the legacy archive, which\nNetwork 11 still serves. \"modern\" forces the MODERN series and\nis only valid for ``subject=\"site\"``. The MODERN engine is\nlocal-gateway only.",
+            "type": "string"
+          },
           "subject": {
             "default": "ap",
             "description": "What the series describes \u2014 \"site\", \"ap\" (per-AP\nairtime/clients), \"user\" (per-client traffic/signal), or\n\"gw\" (gateway cpu/mem/WAN latency)",

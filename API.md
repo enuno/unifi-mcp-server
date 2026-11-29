@@ -3015,9 +3015,29 @@ live.
 - `hours` (integer, optional): Window ending now, 1-2160 (default: 24)
 - `macs` (string or array, optional): Restrict to specific devices/clients
 - `attrs` (array, optional): Report attributes; defaults per subject, `time` always included
+- `source` (string, optional): Statistics engine, `legacy`, `auto` or `modern` (default: `legacy`).
+  `legacy` reads `stat/report` exactly as before. `auto` reads
+  `GET /proxy/network/v2/api/stats/source` and, when the controller reports
+  `MODERN` and `subject` is `site`, reads the MODERN `wanBySite` series
+  (`rxBytes`/`txBytes`) over the smallest period covering `hours` (HOUR ≤1h,
+  DAY ≤24h, WEEK ≤168h, MONTH ≤720h). Everything else stays on the legacy
+  archive: subjects with no documented MODERN schema (`ap`, `user`, `gw`),
+  windows over 720 hours, controllers without the `stats/source` route (a 404
+  counts as LEGACY) and non-local API modes. `modern` forces the MODERN series
+  and is refused for other subjects, windows over 720 hours and non-local modes.
 
-**Returns:** `{"samples": [...]}`, oldest first, each sample carrying
-epoch-ms `time`. An empty series adds `statistics_note` (below).
+**Returns:** legacy: `{"source": "LEGACY", "samples": [...]}`, oldest first,
+each sample carrying epoch-ms `time`. An empty series adds `statistics_note`
+(below). MODERN: `{"source": "MODERN", "series": {...}}`, where `series` has
+the `get_recent_statistics_series` shape. `interval` does not apply to the
+MODERN engine: its period fixes the bucket width.
+
+**Verification.** On Network 10.6.111, `stats/source` was observed live to
+answer the bare JSON string `"LEGACY"` (2026-11-29). The MODERN answer and the
+series row shape are mock-tested only. Neither the Network v11.0.97
+Integration spec nor any other published contract documents the `stats/*`
+routes, so the MODERN read path is rival-documented and was derived for
+#316. It is not covered by an official spec.
 
 > **The statistics reset note.** UniFi Network 11 replaces the statistics
 > engine and resets historical data, so an empty history immediately after

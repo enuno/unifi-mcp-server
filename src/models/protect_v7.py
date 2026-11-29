@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class _ProtectV7Base(BaseModel):
@@ -46,8 +46,42 @@ class ProtectSpeaker(_ProtectV7Base):
     )
 
 
+class ProtectFobKeypadSettings(BaseModel):
+    """On-device keypad feedback settings of a fob (Protect 7.4.110 ``fobKeypadSettings``).
+
+    Only meaningful when the fob's ``featureFlags.hasKeypad`` is true. The
+    pinned 7.4.110 specification marks all four fields required on the read
+    model; they are optional here so an older console that omits the two
+    indicator flags (7.4.96 has neither) still parses. The fob ``PATCH`` body
+    accepts only ``name``, so these settings are read-only through this API.
+    """
+
+    beep_enabled: bool | None = Field(
+        None, alias="beepEnabled", description="Whether a keypress beeps"
+    )
+    beep_volume: int | None = Field(
+        None, alias="beepVolume", ge=0, le=100, description="Keypress beep volume, 0-100%"
+    )
+    arm_indicator_enabled: bool | None = Field(
+        None,
+        alias="armIndicatorEnabled",
+        description="Whether the Arm key blinks while its arm profile is armed (7.4.110)",
+    )
+    night_indicator_enabled: bool | None = Field(
+        None,
+        alias="nightIndicatorEnabled",
+        description="Whether the Night key blinks while its arm profile is armed (7.4.110)",
+    )
+
+    model_config = ConfigDict(populate_by_name=True, extra="allow")
+
+
 class ProtectFob(_ProtectV7Base):
     """UniFi Protect key fob."""
+
+    keypad_settings: ProtectFobKeypadSettings | None = Field(
+        None, alias="keypadSettings", description="Keypad feedback settings (read-only)"
+    )
 
 
 class ProtectRelay(_ProtectV7Base):
@@ -80,8 +114,71 @@ class ProtectArmSchedule(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="allow")
 
 
+#: Protect 7.4.110 ``pin_codes``: at most 50 entries per profile.
+EXTERNAL_ARM_PIN_CODES_MAX = 50
+
+
+class ProtectExternalArmPinCode(BaseModel):
+    """One entry of an external arm profile's ``pin_codes`` (Protect 7.4.110).
+
+    Request-only: the console never returns PIN values, and the tools strip
+    any PIN-bearing key from responses. ``code`` is a credential and is
+    redacted from audit records and dry-run previews.
+    """
+
+    title: str = Field(
+        min_length=1,
+        max_length=100,
+        pattern=r"\S",
+        description="PIN title, unique within the profile ignoring case",
+    )
+    code: str = Field(
+        min_length=4,
+        max_length=4,
+        pattern=r"^\d{4}$",
+        description="Four-digit PIN, unique within the profile",
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProtectExternalArmProfilePins(BaseModel):
+    """The PIN fields of an external arm profile create or patch request.
+
+    ``pin_codes`` is the Protect 7.4.110 field; ``pin_code`` is the deprecated
+    single-PIN field it supersedes (4-6 digits, stored as one PIN titled
+    "PIN 1"). The specification forbids sending both in one request.
+    """
+
+    pin_code: str | None = Field(
+        None,
+        pattern=r"^\d{4,6}$",
+        description="Deprecated single PIN of 4-6 digits; use pin_codes",
+    )
+    pin_codes: list[ProtectExternalArmPinCode] | None = Field(
+        None,
+        max_length=EXTERNAL_ARM_PIN_CODES_MAX,
+        description="PINs that arm and disarm the profile (at most 50)",
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _check_pins(self) -> ProtectExternalArmProfilePins:
+        if self.pin_code is not None and self.pin_codes is not None:
+            raise ValueError("pin_code and pin_codes cannot be sent together")
+        if self.pin_codes:
+            titles = [entry.title.casefold() for entry in self.pin_codes]
+            if len(set(titles)) != len(titles):
+                raise ValueError("pin_codes titles must be unique, ignoring case")
+            codes = [entry.code for entry in self.pin_codes]
+            if len(set(codes)) != len(codes):
+                raise ValueError("pin_codes codes must be unique")
+        return self
+
+
 class ProtectExternalArmProfile(_ProtectV7Base):
-    """External Alarm Manager arm profile (Protect 7.4.96)."""
+    """External Alarm Manager arm profile (Protect 7.4.96, 7.4.110 read fields)."""
 
     title: str | None = Field(None, description="Profile title")
     alarm_ids: list[str] | None = Field(None, description="Alarm IDs bound to this profile")
@@ -98,6 +195,12 @@ class ProtectExternalArmProfile(_ProtectV7Base):
     deactivation_delay: int | None = Field(None, description="Disarm delay in seconds")
     schedule: dict[str, Any] | None = Field(None, description="Weekly arm schedule")
     has_pin: bool | None = Field(None, description="Whether a PIN is configured")
+    arms_without_pin: bool | None = Field(
+        None, description="Whether the profile can be armed without a PIN (Protect 7.4.110)"
+    )
+    skips_pin_lockout: bool | None = Field(
+        None, description="Whether the profile is exempt from PIN lockout (Protect 7.4.110)"
+    )
 
 
 class ProtectArmProfile(_ProtectV7Base):

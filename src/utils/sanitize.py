@@ -42,6 +42,8 @@ SENSITIVE_FIELDS = {
     "secret",
     "token",
     "api_key",
+    "pin_code",
+    "pin_codes",
     # Personal information
     "email",
     "hostname",
@@ -68,6 +70,11 @@ CREDENTIAL_FIELDS = {
     "secret",
     "token",
     "api_key",
+    # Protect external arm profile PINs (``pin_code`` is deprecated in 7.4.110;
+    # ``pin_codes`` is its list replacement). Listed separately because the
+    # free-text pattern below needs the credential word to end the key name.
+    "pin_code",
+    "pin_codes",
 }
 
 # Partial redaction patterns (show last N characters)

@@ -315,6 +315,49 @@ request sent. Same for `dry_run=True`, which must make no request.
 
 ---
 
+## Part 3a — Protect 7.4.110 addendum (item 28 PINs, fob indicators)
+
+Run this on a console at **7.4.110 or later**. Developer.ui.com publishes
+7.4.110 as the current Protect contract, and the repository pins it in
+`scripts/protect-api-spec-v7.4.110.json`. Between 7.4.96 and 7.4.110 the only
+changes are the external arm profile PIN fields and the fob keypad
+indicators, so Parts 1 to 3 stand as written.
+
+1. **Read booleans.** `get_protect_external_arm_profile(arm_profile_id=<id>)`.
+   Record whether `arms_without_pin` and `skips_pin_lockout` are present, and
+   their values. Spec: both are booleans on every profile read schema.
+2. **Multiple PINs.** On the profile made in 1.4:
+
+   ```
+   update_protect_external_arm_profile(arm_profile_id=<id>,
+       pin_codes=[{"title": "PIN A", "code": "<4 digits>"},
+                  {"title": "PIN B", "code": "<4 digits>"}], confirm=True)
+   ```
+
+   Read the profile back. Expect `has_pin: true` and **no** PIN value
+   anywhere in the result. The tool strips PINs, so a raw capture is the only
+   place a console echo would show. Record whether the console's own body
+   carries `pin_codes`.
+3. **Each PIN works.** Arm and disarm once with each PIN from the physical
+   keypad or the external alarm integration. Record the `state` after each.
+4. **Deprecated field on a multi-PIN profile.** Send
+   `update_protect_external_arm_profile(..., pin_code="<4-6 digits>", confirm=True)`
+   while the profile holds two PINs. Spec: this is a **conflict**. Record the
+   status code and the verbatim error body.
+5. **Clear.** `update_protect_external_arm_profile(..., pin_codes=[], confirm=True)`.
+   Expect `has_pin: false` on read-back.
+6. **Audit.** Query `audit_log` for the step 2 and 5 rows. `pin_codes` must
+   read `***`.
+7. **Fob indicators.** `get_protect_fob(fob_id=<keypad fob>)`. Record
+   `keypadSettings.armIndicatorEnabled` and `nightIndicatorEnabled`. With the
+   profile armed, confirm that the physical Arm key blinks when the first flag
+   is true. These are read-only: the 7.4.110 fob `PATCH` accepts only `name`.
+
+Never commit the PINs you used. Record them in the session notes as
+`[REDACTED]`.
+
+---
+
 ## Part 4 — Record and close
 
 For every step, record: the tool call, the status code, and the **verbatim**

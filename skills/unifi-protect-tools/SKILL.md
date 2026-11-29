@@ -99,7 +99,8 @@ Do not write audit code; the registry wrapper audits every mutating call. A tool
 
 ## Gotchas
 
-- The spec baseline is Protect v7.4.96 (`scripts/protect-api-spec-v7.4.96.json`). Check an endpoint there before you call it. v7.3.68/v7.3.70 snapshots remain for diffs.
+- The spec baseline is Protect v7.4.110 (`scripts/protect-api-spec-v7.4.110.json`). Check an endpoint there before you call it. The v7.4.96, v7.3.68 and v7.3.70 snapshots remain for diffs; 7.4.110 changed only the external arm profile PIN fields and the fob keypad indicators.
+- PIN arguments (`pin_code`, `pin_codes`) are credentials. Keep them in `CREDENTIAL_FIELDS` (`src/utils/sanitize.py`), out of dry-run previews, and out of every response.
 - The Phase 5a write paths and the 7.4.96 external arm / speaker stop-siren writes are tested against mocks only; nobody has verified them on hardware. Say so when you change one.
 - `get_protect_arm_profile` calls a GET path that is not in the v7.3.68 spec, so it may return 404.
 - Read `nvr.featureFlags.useExternalAlarmManager` before choosing local `arm-profiles` versus `external/arm-profiles`.

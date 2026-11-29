@@ -9,9 +9,10 @@ applies.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import ValidationError as PydanticValidationError
+from pydantic import WithJsonSchema
 
 from ..api import ProtectClient
 from ..config import Settings
@@ -74,7 +75,54 @@ def _strip_pin_fields(value: Any) -> Any:
     return value
 
 
-def _pin_fields(pin_codes: list[dict[str, Any]] | None, pin_code: str | None) -> dict[str, Any]:
+#: Published argument schemas, copied from the pinned Protect 7.4.110
+#: ``externalArmProfileRequest``/``externalArmProfilePatch``, so MCP clients
+#: and the agent card see the real contract (``additionalProperties: false``,
+#: four-digit codes, at most 50 entries). The runtime type is deliberately
+#: ``Any``: validation happens in :func:`_pin_fields`, which never echoes the
+#: submitted value. Typed parameters would be rejected earlier, by pydantic
+#: in the MCP layer, with ``input_value=<the PIN>`` in the error text.
+_PIN_CODES_JSON_SCHEMA: dict[str, Any] = {
+    "anyOf": [
+        {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+                "type": "object",
+                "required": ["title", "code"],
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "\\S",
+                        "description": "Unique within the profile, ignoring case.",
+                    },
+                    "code": {
+                        "type": "string",
+                        "minLength": 4,
+                        "maxLength": 4,
+                        "pattern": "^\\d{4}$",
+                        "description": "Unique within the profile.",
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
+        {"type": "null"},
+    ]
+}
+_PIN_CODE_JSON_SCHEMA: dict[str, Any] = {
+    "anyOf": [
+        {"type": "string", "minLength": 4, "maxLength": 6, "pattern": "^\\d{4,6}$"},
+        {"type": "null"},
+    ]
+}
+PinCodesArg = Annotated[Any, WithJsonSchema(_PIN_CODES_JSON_SCHEMA)]
+PinCodeArg = Annotated[Any, WithJsonSchema(_PIN_CODE_JSON_SCHEMA)]
+
+
+def _pin_fields(pin_codes: Any, pin_code: Any) -> dict[str, Any]:
     """Validate the PIN arguments against the Protect 7.4.110 request schema.
 
     Returns the request fragment to merge into the payload: ``pin_codes`` as
@@ -218,8 +266,8 @@ async def create_protect_external_arm_profile(
     activation_delay: int | None = None,
     deactivation_delay: int | None = None,
     schedule: dict[str, Any] | None = None,
-    pin_codes: list[dict[str, Any]] | None = None,
-    pin_code: str | None = None,
+    pin_codes: PinCodesArg = None,
+    pin_code: PinCodeArg = None,
     confirm: bool | str = False,
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
@@ -286,8 +334,8 @@ async def update_protect_external_arm_profile(
     activation_delay: int | None = None,
     deactivation_delay: int | None = None,
     schedule: dict[str, Any] | None = None,
-    pin_codes: list[dict[str, Any]] | None = None,
-    pin_code: str | None = None,
+    pin_codes: PinCodesArg = None,
+    pin_code: PinCodeArg = None,
     confirm: bool | str = False,
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
@@ -309,7 +357,10 @@ async def update_protect_external_arm_profile(
             Same entry rules as on create. Cannot be combined with
             ``pin_code``.
         pin_code: Deprecated single PIN of 4-6 digits. The console refuses it
-            as a conflict on a profile that holds more than one PIN.
+            as a conflict on a profile that holds more than one PIN. To clear
+            PINs use ``pin_codes=[]``, which the spec accepts for every
+            profile: a tool argument cannot tell an explicit null from an
+            omitted one, so ``pin_code=None`` always means "keep".
         confirm: Must be true to apply the change (required unless dry_run)
         dry_run: Preview the change without applying it
     """

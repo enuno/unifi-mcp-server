@@ -214,6 +214,30 @@ async def test_invalid_pins_are_refused_before_any_request(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("pin_codes", "pin_code"),
+    [
+        ([PIN_A], None),  # a bare string entry, not {title, code}
+        ("4821", None),  # not a list
+        ([{"title": "Door", "code": 4821}], None),  # numeric code
+        (None, 620417),  # numeric deprecated PIN
+    ],
+)
+async def test_wrong_types_are_refused_without_echoing_the_value(
+    mock_settings, mock_client, pin_codes, pin_code
+):
+    """The arguments are typed Any so this refusal, not the MCP layer's, runs."""
+    with patch("src.tools.protect_external_arm.ProtectClient", return_value=mock_client):
+        with pytest.raises(ValidationError) as excinfo:
+            await create_protect_external_arm_profile(
+                mock_settings, title="Night", pin_codes=pin_codes, pin_code=pin_code, confirm=True
+            )
+    message = str(excinfo.value)
+    assert "4821" not in message and "620417" not in message
+    mock_client.post.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_fifty_pin_codes_is_the_accepted_maximum(mock_settings, mock_client):
     fifty = [{"title": f"P{i}", "code": f"{i:04d}"} for i in range(50)]
     mock_client.post = AsyncMock(return_value=PROFILE_7_4_110)

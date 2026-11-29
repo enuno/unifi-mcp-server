@@ -6101,6 +6101,9 @@
           "pin_code": {
             "anyOf": [
               {
+                "maxLength": 6,
+                "minLength": 4,
+                "pattern": "^\\d{4,6}$",
                 "type": "string"
               },
               {
@@ -6114,9 +6117,30 @@
             "anyOf": [
               {
                 "items": {
-                  "additionalProperties": true,
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "Unique within the profile.",
+                      "maxLength": 4,
+                      "minLength": 4,
+                      "pattern": "^\\d{4}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Unique within the profile, ignoring case.",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "pattern": "\\S",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "code"
+                  ],
                   "type": "object"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               {
@@ -27345,6 +27369,9 @@
           "pin_code": {
             "anyOf": [
               {
+                "maxLength": 6,
+                "minLength": 4,
+                "pattern": "^\\d{4,6}$",
                 "type": "string"
               },
               {
@@ -27352,15 +27379,36 @@
               }
             ],
             "default": null,
-            "description": "Deprecated single PIN of 4-6 digits. The console refuses it\nas a conflict on a profile that holds more than one PIN."
+            "description": "Deprecated single PIN of 4-6 digits. The console refuses it\nas a conflict on a profile that holds more than one PIN. To clear\nPINs use ``pin_codes=[]``, which the spec accepts for every\nprofile: a tool argument cannot tell an explicit null from an\nomitted one, so ``pin_code=None`` always means \"keep\"."
           },
           "pin_codes": {
             "anyOf": [
               {
                 "items": {
-                  "additionalProperties": true,
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "Unique within the profile.",
+                      "maxLength": 4,
+                      "minLength": 4,
+                      "pattern": "^\\d{4}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Unique within the profile, ignoring case.",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "pattern": "\\S",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "code"
+                  ],
                   "type": "object"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               {

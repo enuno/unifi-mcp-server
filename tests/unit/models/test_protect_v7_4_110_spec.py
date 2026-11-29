@@ -88,3 +88,25 @@ def test_fob_patch_body_still_accepts_only_name():
     body = spec["paths"]["/v1/fobs/{id}"]["patch"]["requestBody"]["content"]["application/json"]
     assert set(body["schema"]["properties"]) == {"name"}
     assert body["schema"]["additionalProperties"] is False
+
+
+@pytest.mark.parametrize("schema_name", ["externalArmProfileRequest", "externalArmProfilePatch"])
+def test_published_pin_arguments_match_the_spec(schema_name):
+    """MCP clients and the agent card must see additionalProperties: false."""
+    from pydantic import TypeAdapter
+
+    from src.tools.protect_external_arm import PinCodeArg, PinCodesArg
+
+    published = TypeAdapter(PinCodesArg).json_schema()
+    array = next(option for option in published["anyOf"] if option.get("type") == "array")
+    spec_array = _pin_codes_array(schema_name)
+    assert array["items"] == spec_array["items"]
+    assert array["items"]["additionalProperties"] is False
+    assert array["maxItems"] == spec_array["maxItems"]
+
+    legacy = TypeAdapter(PinCodeArg).json_schema()
+    spec_legacy = _schemas()[schema_name]["properties"]["pin_code"]
+    assert {"type": "null"} in legacy["anyOf"]
+    string = next(option for option in legacy["anyOf"] if option.get("type") == "string")
+    spec_string = next(option for option in spec_legacy["anyOf"] if option.get("type") == "string")
+    assert string == spec_string

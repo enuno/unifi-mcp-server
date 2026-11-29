@@ -3020,16 +3020,22 @@ live.
   `GET /proxy/network/v2/api/stats/source` and, when the controller reports
   `MODERN` and `subject` is `site`, reads the MODERN `wanBySite` series
   (`rxBytes`/`txBytes`) over the smallest period covering `hours` (HOUR ≤1h,
-  DAY ≤24h, WEEK ≤168h, MONTH ≤720h). Everything else stays on the legacy
-  archive: subjects with no documented MODERN schema (`ap`, `user`, `gw`),
-  windows over 720 hours, controllers without the `stats/source` route (a 404
-  counts as LEGACY) and non-local API modes. `modern` forces the MODERN series
-  and is refused for other subjects, windows over 720 hours and non-local modes.
+  DAY ≤24h, WEEK ≤168h, MONTH ≤720h). Any call the MODERN series cannot honour
+  stays on the legacy archive, and `source_note` on the result says why:
+  subjects with no documented MODERN schema (`ap`, `user`, `gw`), a `macs`
+  filter (the series is site-wide), `attrs` (it projects `rxBytes`/`txBytes`
+  only), windows over 720 hours, non-local API modes, and an Integration API
+  site UUID (the series filter takes the classic site identifier; which one
+  is not settled by any contract, so the UUID is refused rather than
+  translated). A controller without the `stats/source` route (404) counts as
+  LEGACY. `modern` forces the MODERN series and refuses the same calls before
+  any request.
 
 **Returns:** legacy: `{"source": "LEGACY", "samples": [...]}`, oldest first,
 each sample carrying epoch-ms `time`. An empty series adds `statistics_note`
 (below). MODERN: `{"source": "MODERN", "series": {...}}`, where `series` has
-the `get_recent_statistics_series` shape. `interval` does not apply to the
+the `get_recent_statistics_series` shape; an empty MODERN series carries
+`statistics_note` too. `interval` does not apply to the
 MODERN engine: its period fixes the bucket width.
 
 **Verification.** On Network 10.6.111, `stats/source` was observed live to

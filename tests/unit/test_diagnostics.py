@@ -1008,3 +1008,71 @@ class TestHistoricalStatsSource:
         assert set(result) == {"schema", "period", "end_ms", "site_id", "values", "data"}
         assert result["data"] == [{"siteId": "default"}]
         RecentStatisticsSeries.model_validate(result)
+
+    SITE_UUID = "88f7af54-98f8-306a-a1c7-c9349722b1f6"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("kwargs", "reason"),
+        [
+            ({"macs": "00:00:5e:00:53:07"}, "macs"),
+            ({"attrs": ["num_sta"]}, "attrs"),
+            ({"site_id": SITE_UUID}, "classic site identifier"),
+        ],
+    )
+    async def test_auto_stays_legacy_for_requests_modern_cannot_honour(
+        self, gateway_settings, kwargs, reason
+    ):
+        call = {"site_id": "default", **kwargs}
+        client = self._client("MODERN")
+        with patch("src.tools.diagnostics.UniFiClient", return_value=client):
+            result = await get_historical_stats(
+                settings=gateway_settings, subject="site", source="auto", **call
+            )
+        client.get.assert_not_awaited()  # decided before any probe
+        client.post.assert_awaited_once()
+        assert result["source"] == "LEGACY"
+        assert reason in result["source_note"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("kwargs", "reason"),
+        [
+            ({"macs": "00:00:5e:00:53:07"}, "macs"),
+            ({"attrs": ["num_sta"]}, "attrs"),
+            ({"site_id": SITE_UUID}, "classic site identifier"),
+        ],
+    )
+    async def test_forced_modern_refuses_requests_it_cannot_honour(
+        self, gateway_settings, kwargs, reason
+    ):
+        call = {"site_id": "default", **kwargs}
+        client = self._client("MODERN")
+        with patch("src.tools.diagnostics.UniFiClient", return_value=client):
+            with pytest.raises(ValidationError, match=reason):
+                await get_historical_stats(
+                    settings=gateway_settings, subject="site", source="modern", **call
+                )
+        client.get.assert_not_awaited()
+        client.post.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_plain_legacy_read_carries_no_source_note(self, gateway_settings):
+        client = self._client("LEGACY")
+        with patch("src.tools.diagnostics.UniFiClient", return_value=client):
+            result = await get_historical_stats(
+                "default", gateway_settings, subject="site", source="auto"
+            )
+        assert "source_note" not in result
+
+    @pytest.mark.asyncio
+    async def test_an_empty_modern_series_carries_the_statistics_reset_note(self, gateway_settings):
+        """N3 applies to the MODERN engine too: it starts empty after the upgrade."""
+        client = self._client("MODERN", {"data": []})
+        with patch("src.tools.diagnostics.UniFiClient", return_value=client):
+            result = await get_historical_stats(
+                "default", gateway_settings, subject="site", source="auto"
+            )
+        assert result["source"] == "MODERN"
+        assert result["series"]["data"] == []
+        assert "Network 11" in result["statistics_note"]

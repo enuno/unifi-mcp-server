@@ -1,0 +1,25 @@
+name: Diagnostic API key check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List models
+        run: |
+          set +e
+          code=$(curl -s -o /tmp/m.json -w "%{http_code}" https://api.anthropic.com/v1/models \
+            -H "x-api-key: ${{ secrets.ANTHROPIC_API_KEY }}" -H "anthropic-version: 2023-06-01")
+          echo "HTTP_STATUS=$code"
+          head -c 600 /tmp/m.json
+          echo
+      - name: Try a message
+        run: |
+          set +e
+          code=$(curl -s -o /tmp/r.json -w "%{http_code}" https://api.anthropic.com/v1/messages \
+            -H "x-api-key: ${{ secrets.ANTHROPIC_API_KEY }}" -H "anthropic-version: 2023-06-01" \
+            -H "content-type: application/json" \
+            -d '{"model":"claude-opus-5-5","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}')
+          echo "MESSAGE_STATUS=$code"
+          head -c 600 /tmp/r.json
+          echo

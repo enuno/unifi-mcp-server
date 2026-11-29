@@ -309,6 +309,8 @@ def test_error_text_redacts_an_echoed_pin_codes_list(template):
         '{{"pin_codes": [{{"title": "x\\"]y", "code": "{a}"}}, {{"code": "{b}"}}]}}',
         "{{'pin_codes': [{{'title': \"Bob's ]\", 'code': '{a}'}}, {{'code': '{b}'}}]}}",
         '{{"pin_codes": [{{"code": "{a}"}}, {{"title": "cut ] off',  # truncated in a string
+        '{{"pin_codes": [{{"code": "{a}"}}, {{"code": "{b}"}}, {{"title": "ends \\',  # after a backslash
+        '{{"pin_codes": [{{"code": "{a}"}}, {{"code": "{b}"}}, {{"t": "x"}}',  # truncated, no string open
     ],
 )
 def test_error_text_redacts_pin_codes_whose_titles_hold_brackets_or_quotes(template):

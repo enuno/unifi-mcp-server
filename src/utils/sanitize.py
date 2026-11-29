@@ -346,10 +346,13 @@ _URL_USERINFO = re.compile(r"(?P<scheme>[a-z][a-z0-9+.-]*://)[^/\s:@]*:[^/\s]*@"
 #: A ``pin_codes`` list (Protect 7.4.110) echoed in error text. Its PINs sit
 #: under nested ``code`` keys, which the scalar ``_CREDENTIAL_PAIR`` cannot
 #: reach and which are too generic to treat as credentials everywhere, so the
-#: whole list is replaced. A list cut off by truncated error text is redacted
-#: to the end of the text.
+#: whole list is replaced. Quoted strings are consumed whole, so a ``]`` inside
+#: a PIN title (which the request model allows) cannot end the match early.
+#: A list cut off by truncated error text, including inside an unterminated
+#: string, is redacted to the end of the text.
 _PIN_CODES_LIST = re.compile(
-    r"""(?P<lead>(?P<q>["']?)[\w.-]*pin_?codes(?P=q)\s*[:=]\s*)\[[^\]]*(?:\]|$)""",
+    r"""(?P<lead>(?P<q>["']?)[\w.-]*pin_?codes(?P=q)\s*[:=]\s*)"""
+    r"""\[(?:"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|[^\]"'])*(?:\]|$)""",
     re.IGNORECASE,
 )
 

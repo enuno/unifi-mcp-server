@@ -301,6 +301,38 @@ def test_error_text_redacts_an_echoed_pin_codes_list(template):
     assert "***" in text
 
 
+@pytest.mark.parametrize(
+    "template",
+    [
+        # Codex P2 on 5bc8320: a "]" inside a title ended the match early.
+        '{{"pin_codes": [{{"title": "Door ]", "code": "{a}"}}, {{"title": "B", "code": "{b}"}}]}}',
+        '{{"pin_codes": [{{"title": "x\\"]y", "code": "{a}"}}, {{"code": "{b}"}}]}}',
+        "{{'pin_codes': [{{'title': \"Bob's ]\", 'code': '{a}'}}, {{'code': '{b}'}}]}}",
+        '{{"pin_codes": [{{"code": "{a}"}}, {{"title": "cut ] off',  # truncated in a string
+    ],
+)
+def test_error_text_redacts_pin_codes_whose_titles_hold_brackets_or_quotes(template):
+    text = sanitize_error_text(template.format(a=PIN_A, b=PIN_B))
+    assert PIN_A not in text and PIN_B not in text
+
+
+def test_error_text_list_redaction_keeps_what_follows_the_list():
+    text = sanitize_error_text(
+        f'{{"pin_codes": [{{"title": "A ]", "code": "{PIN_A}"}}], "error": "conflict"}}'
+    )
+    assert PIN_A not in text
+    assert '"error": "conflict"' in text
+
+
+def test_error_text_list_redaction_is_linear_on_hostile_input():
+    import time
+
+    hostile = '{"pin_codes": [' + '"\\' * 20000 + '"a' * 20000
+    started = time.perf_counter()
+    sanitize_error_text(hostile)
+    assert time.perf_counter() - started < 1.0
+
+
 def test_error_text_keeps_unrelated_codes_readable():
     text = sanitize_error_text('{"error_code": "1234", "codes": [1, 2]}')
     assert "1234" in text and "[1, 2]" in text

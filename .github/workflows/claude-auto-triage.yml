@@ -7,9 +7,23 @@ jobs:
   triage:
     runs-on: ubuntu-latest
     permissions:
+      # The checkout needs to read the repository. Listing a permissions block
+      # sets every unlisted scope to none, so contents has to be named.
+      contents: read
       issues: write
-      id-token: write
+      # No id-token: github_token and anthropic_api_key are both passed in, so
+      # the action never requests an OIDC token. The job also runs over the
+      # raw issue body, so it should not hold a token-minting permission it
+      # does not use.
     steps:
+      # The action configures a git identity before it runs, which fails with
+      # "fatal: not in a git directory" when the workspace was never checked
+      # out. Every other workflow that runs this action checks out first.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
       - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}

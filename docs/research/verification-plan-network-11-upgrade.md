@@ -156,6 +156,24 @@ site-scoped spelling 404s), and it reports **`LEGACY`** on Network 10. After
 the upgrade it should report **`MODERN`**. Record that string verbatim: it is
 the single observation that distinguishes the two engines.
 
+**Pre-upgrade baseline, observed 2026-11-29 on Network 10.6.111:**
+`GET /proxy/network/v2/api/stats/source` answered HTTP 200 with the bare JSON
+string `"LEGACY"`, not an object.
+
+After the upgrade, also run the engine-routing path that
+`get_historical_stats` gained for coverage close-next item 4:
+
+```
+get_historical_stats(site_id="default", subject="site", hours=24, source="auto")
+```
+
+Expected on Network 11: `source: "MODERN"` and a `series` object with
+`schema: "wanBySite"` and `period: "DAY"`. Its `data` must equal what
+`get_recent_statistics_series(site_id="default", period="DAY")` returns for the
+same window. Then run the same call with `subject="ap"`. Expected:
+`source: "LEGACY"` with `samples`, because no MODERN schema is documented for
+APs. Record both verbatim.
+
 `get_recent_statistics_series` takes the **classic site identifier** required
 by the series filter — `default`, the short name, not the UUID. Record what
 it returns, including whether the series is empty immediately after the

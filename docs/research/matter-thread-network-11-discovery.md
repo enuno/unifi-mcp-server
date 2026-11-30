@@ -153,3 +153,6 @@ same reason: a fabric ID identifies the owning ecosystem's trust domain.
 
 Closing these requires a Network 11 console with at least one commissioned
 Matter node. Until then these tools are **implemented-needs-verification**.
+
+The executable session plan is
+[`verification-plan-matter-thread-network-11.md`](verification-plan-matter-thread-network-11.md).

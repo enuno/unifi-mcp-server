@@ -18,28 +18,39 @@ from ..utils import (
 from ..utils.tool_kind import read_tool, write_tool
 
 _REDACTED = "***REDACTED***"
-_WLAN_SECRET_FIELDS = ("x_passphrase", "x_iapp_key")
+# Lists of per-client keys, mapped to the item fields that hold the secret.
+_WLAN_KEY_LISTS = {
+    "private_preshared_keys": ("password",),
+    "sae_psk": ("psk", "password"),
+}
 
 
 def _redact_wlan(wlan: dict[str, Any]) -> dict[str, Any]:
-    """Return a copy of a WLAN record with pre-shared keys masked.
+    """Return a copy of a WLAN record with secrets masked.
 
-    The controller returns the plaintext WPA passphrase (``x_passphrase``) and
-    any per-client private pre-shared keys in WLAN records. Those must not be
-    handed to an MCP client, where they end up in model context and transcripts.
+    The controller prefixes secret fields with ``x_`` (``x_passphrase``,
+    ``x_iapp_key`` and others), and returns per-client private and SAE
+    pre-shared keys in plaintext. Those must not be handed to an MCP client,
+    where they end up in model context and transcripts. Every non-empty
+    ``x_*`` field is masked, so secrets added by newer firmware are covered.
     """
     if not isinstance(wlan, dict):
         return wlan
     redacted = dict(wlan)
-    for field in _WLAN_SECRET_FIELDS:
-        if redacted.get(field):
+    for field, value in wlan.items():
+        if field.startswith("x_") and value:
             redacted[field] = _REDACTED
-    keys = redacted.get("private_preshared_keys")
-    if isinstance(keys, list):
-        redacted["private_preshared_keys"] = [
-            {**key, "password": _REDACTED} if isinstance(key, dict) and key.get("password") else key
-            for key in keys
-        ]
+    for list_field, secret_keys in _WLAN_KEY_LISTS.items():
+        items = redacted.get(list_field)
+        if isinstance(items, list):
+            redacted[list_field] = [
+                (
+                    {k: (_REDACTED if k in secret_keys and v else v) for k, v in item.items()}
+                    if isinstance(item, dict)
+                    else item
+                )
+                for item in items
+            ]
     return redacted
 
 
@@ -354,6 +365,10 @@ async def update_wlan(
     client_isolation: bool | None = None,
     roaming_assistant_enabled: bool | None = None,
     roaming_assistant_rssi: int | None = None,
+    roaming_assistant_6e_enabled: bool | None = None,
+    roaming_assistant_6e_rssi: int | None = None,
+    fast_roaming_enabled: bool | None = None,
+    bss_transition: bool | None = None,
     confirm: bool | str = False,
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
@@ -387,6 +402,14 @@ async def update_wlan(
             ``roaming_assistant_na_enabled``)
         roaming_assistant_rssi: 5GHz roaming threshold in dBm, -90..-60
             (maps to ``roaming_assistant_na_rssi``)
+        roaming_assistant_6e_enabled: Enable/disable the 6GHz roaming
+            assistant (maps to ``roaming_assistant_6e_enabled``)
+        roaming_assistant_6e_rssi: 6GHz roaming threshold in dBm, -90..-60
+            (maps to ``roaming_assistant_6e_rssi``)
+        fast_roaming_enabled: Enable/disable 802.11r Fast BSS Transition
+            (maps to ``fast_roaming_enabled``)
+        bss_transition: Enable/disable 802.11v BSS Transition Management,
+            which lets APs steer clients to a better AP
         confirm: Confirmation flag (must be True to execute)
         dry_run: If True, validate but don't update the WLAN
 
@@ -400,11 +423,12 @@ async def update_wlan(
     site_id = validate_site_id(site_id)
     validate_confirmation(confirm, "wifi operation", dry_run)
 
-    if roaming_assistant_rssi is not None and not -90 <= roaming_assistant_rssi <= -60:
-        raise ValidationError(
-            f"roaming_assistant_rssi must be between -90 and -60 dBm, "
-            f"got {roaming_assistant_rssi}"
-        )
+    for rssi_name, rssi_value in (
+        ("roaming_assistant_rssi", roaming_assistant_rssi),
+        ("roaming_assistant_6e_rssi", roaming_assistant_6e_rssi),
+    ):
+        if rssi_value is not None and not -90 <= rssi_value <= -60:
+            raise ValidationError(f"{rssi_name} must be between -90 and -60 dBm, got {rssi_value}")
     logger = get_logger(__name__, settings.log_level)
 
     # Validate security type if provided
@@ -459,6 +483,12 @@ async def update_wlan(
         "minrate_ng_data_rate_kbps": minrate_ng_data_rate_kbps,
         "hide_ssid": hide_ssid,
         "client_isolation": client_isolation,
+        "roaming_assistant_enabled": roaming_assistant_enabled,
+        "roaming_assistant_rssi": roaming_assistant_rssi,
+        "roaming_assistant_6e_enabled": roaming_assistant_6e_enabled,
+        "roaming_assistant_6e_rssi": roaming_assistant_6e_rssi,
+        "fast_roaming_enabled": fast_roaming_enabled,
+        "bss_transition": bss_transition,
         "password": "***MASKED***" if password else None,
     }
 
@@ -541,6 +571,14 @@ async def update_wlan(
                 update_data["roaming_assistant_na_enabled"] = roaming_assistant_enabled
             if roaming_assistant_rssi is not None:
                 update_data["roaming_assistant_na_rssi"] = roaming_assistant_rssi
+            if roaming_assistant_6e_enabled is not None:
+                update_data["roaming_assistant_6e_enabled"] = roaming_assistant_6e_enabled
+            if roaming_assistant_6e_rssi is not None:
+                update_data["roaming_assistant_6e_rssi"] = roaming_assistant_6e_rssi
+            if fast_roaming_enabled is not None:
+                update_data["fast_roaming_enabled"] = fast_roaming_enabled
+            if bss_transition is not None:
+                update_data["bss_transition"] = bss_transition
 
             response = await client.put(
                 f"/ea/sites/{site_id}/rest/wlanconf/{wlan_id}", json_data=update_data

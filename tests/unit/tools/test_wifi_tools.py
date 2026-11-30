@@ -1157,3 +1157,90 @@ async def test_update_wlan_roaming_rssi_boundaries_accepted(mock_settings):
             )
 
         assert mock_client.put.call_args[1]["json_data"]["roaming_assistant_na_rssi"] == edge
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_roaming_and_transition_fields(mock_settings):
+    """6GHz roaming assistant, 802.11r and 802.11v map to the stored field names."""
+    existing_wlan = {"_id": "wlan1", "name": "Home WiFi", "security": "wpapsk"}
+    mock_client = MagicMock()
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(return_value={"data": [existing_wlan]})
+    mock_client.put = AsyncMock(return_value={"data": [existing_wlan]})
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        await update_wlan(
+            site_id="default",
+            wlan_id="wlan1",
+            settings=mock_settings,
+            roaming_assistant_6e_enabled=True,
+            roaming_assistant_6e_rssi=-88,
+            fast_roaming_enabled=True,
+            bss_transition=False,
+            confirm=True,
+        )
+
+    json_data = mock_client.put.call_args[1]["json_data"]
+    assert json_data["roaming_assistant_6e_enabled"] is True
+    assert json_data["roaming_assistant_6e_rssi"] == -88
+    assert json_data["fast_roaming_enabled"] is True
+    assert json_data["bss_transition"] is False
+    assert "roaming_assistant_na_enabled" not in json_data
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_roaming_6e_rssi_bounds(mock_settings):
+    """An out-of-range 6GHz roaming threshold fails before any network call."""
+    from src.utils.exceptions import ValidationError
+
+    with patch.object(wifi_module, "UniFiClient") as client_cls:
+        for bad in (-95, -50):
+            with pytest.raises(ValidationError, match="roaming_assistant_6e_rssi"):
+                await update_wlan(
+                    site_id="default",
+                    wlan_id="wlan1",
+                    settings=mock_settings,
+                    roaming_assistant_6e_rssi=bad,
+                    confirm=True,
+                )
+    client_cls.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_dry_run_reports_new_fields(mock_settings):
+    """Dry run lists the roaming and transition fields it would change."""
+    result = await update_wlan(
+        site_id="default",
+        wlan_id="wlan1",
+        settings=mock_settings,
+        fast_roaming_enabled=True,
+        bss_transition=True,
+        dry_run=True,
+    )
+    assert result["would_update"]["fast_roaming_enabled"] is True
+    assert result["would_update"]["bss_transition"] is True
+
+
+def test_redact_wlan_masks_every_x_field_and_sae_psk():
+    """Any non-empty x_* field and SAE per-client PSKs are masked; the rest is kept."""
+    from src.tools.wifi import _redact_wlan
+
+    wlan = {
+        "_id": "wlan1",
+        "x_passphrase": "hunter2hunter2",
+        "x_iapp_key": "abcdef",
+        "x_future_secret": "s3cret",  # pragma: allowlist secret
+        "x_empty": "",
+        "sae_psk": [{"mac": "aa:bb:cc:dd:ee:ff", "psk": "sae-secret"}],
+        "bss_transition": True,
+    }
+    out = _redact_wlan(wlan)
+    assert out["x_passphrase"] == out["x_iapp_key"] == out["x_future_secret"] == "***REDACTED***"
+    assert out["x_empty"] == ""
+    assert out["sae_psk"][0]["psk"] == "***REDACTED***"
+    assert out["sae_psk"][0]["mac"] == "aa:bb:cc:dd:ee:ff"
+    assert out["bss_transition"] is True
+    assert wlan["x_passphrase"] == "hunter2hunter2"  # input not mutated
+    assert "sae-secret" not in repr(out)

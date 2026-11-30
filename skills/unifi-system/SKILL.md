@@ -119,6 +119,12 @@ Smart Queue, but a new route must be created in the console UI.
 | `get_statistics_source` | Network 11 stats engine source (`LEGACY` or `MODERN`) |
 | `get_recent_statistics_series` | MODERN-engine recent series (`wanBySite`, HOUR/DAY/WEEK/MONTH) |
 
+`get_historical_stats(source="auto")` picks the engine for you: MODERN
+`wanBySite` for `subject="site"` when the controller reports MODERN, and
+the legacy `stat/report` archive otherwise. The default stays `legacy`,
+because the legacy archive carries attributes (`num_sta`, `wlan_bytes`)
+that the MODERN WAN series does not.
+
 ## RADIUS & Guest Portal
 
 | Tool | Description |

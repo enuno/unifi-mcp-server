@@ -1,4 +1,4 @@
-"""MCP tools for UniFi Protect external arm profiles (Protect 7.4.96).
+"""MCP tools for UniFi Protect external arm profiles (Protect 7.4.96, 7.4.110 PINs).
 
 These are the external Alarm Manager profiles at
 ``/v1/external/arm-profiles``. They are a different surface from the local
@@ -9,11 +9,14 @@ applies.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
+
+from pydantic import ValidationError as PydanticValidationError
+from pydantic import WithJsonSchema
 
 from ..api import ProtectClient
 from ..config import Settings
-from ..models import ProtectExternalArmProfile
+from ..models import ProtectExternalArmProfile, ProtectExternalArmProfilePins
 from ..utils import (
     ValidationError,
     get_logger,
@@ -21,10 +24,13 @@ from ..utils import (
     validate_limit_offset,
     validate_path_segment,
 )
+from ..utils.sanitize import sanitize_credentials
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.validators import coerce_bool, validate_confirmation
 
-_PIN_KEYS = frozenset({"pin", "pin_code", "pincode", "pincodes"})
+# ``pin_codes`` (Protect 7.4.110) is listed explicitly: casefolding does not
+# remove the underscore, so "pincodes" alone would let it through.
+_PIN_KEYS = frozenset({"pin", "pin_code", "pin_codes", "pincode", "pincodes"})
 _MAX_DELAY_SECONDS = 3600
 
 
@@ -67,6 +73,87 @@ def _strip_pin_fields(value: Any) -> Any:
     if isinstance(value, list):
         return [_strip_pin_fields(item) for item in value]
     return value
+
+
+#: Published argument schemas, copied from the pinned Protect 7.4.110
+#: ``externalArmProfileRequest``/``externalArmProfilePatch``, so MCP clients
+#: and the agent card see the real contract (``additionalProperties: false``,
+#: four-digit codes, at most 50 entries). The runtime type is deliberately
+#: ``Any``: validation happens in :func:`_pin_fields`, which never echoes the
+#: submitted value. Typed parameters would be rejected earlier, by pydantic
+#: in the MCP layer, with ``input_value=<the PIN>`` in the error text.
+_PIN_CODES_JSON_SCHEMA: dict[str, Any] = {
+    "anyOf": [
+        {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+                "type": "object",
+                "required": ["title", "code"],
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "\\S",
+                        "description": "Unique within the profile, ignoring case.",
+                    },
+                    "code": {
+                        "type": "string",
+                        "minLength": 4,
+                        "maxLength": 4,
+                        "pattern": "^\\d{4}$",
+                        "description": "Unique within the profile.",
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
+        {"type": "null"},
+    ]
+}
+_PIN_CODE_JSON_SCHEMA: dict[str, Any] = {
+    "anyOf": [
+        {"type": "string", "minLength": 4, "maxLength": 6, "pattern": "^\\d{4,6}$"},
+        {"type": "null"},
+    ]
+}
+PinCodesArg = Annotated[Any, WithJsonSchema(_PIN_CODES_JSON_SCHEMA)]
+PinCodeArg = Annotated[Any, WithJsonSchema(_PIN_CODE_JSON_SCHEMA)]
+
+
+def _pin_fields(pin_codes: Any, pin_code: Any) -> dict[str, Any]:
+    """Validate the PIN arguments against the Protect 7.4.110 request schema.
+
+    Returns the request fragment to merge into the payload: ``pin_codes`` as
+    ``[{"title", "code"}, ...]`` (at most 50, unique titles ignoring case,
+    unique four-digit codes) or the deprecated ``pin_code`` (4-6 digits).
+    The specification forbids sending both, so that is refused here rather
+    than left for the console to reject.
+    """
+    try:
+        pins = ProtectExternalArmProfilePins.model_validate(
+            {"pin_codes": pin_codes, "pin_code": pin_code}
+        )
+    except PydanticValidationError as exc:
+        # Report the failing location and rule, never the submitted value:
+        # pydantic's default message echoes the input, which is a PIN.
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in error['loc']) or 'pins'}: {error['msg']}"
+            for error in exc.errors(include_input=False)
+        )
+        raise ValidationError(f"Invalid PIN arguments: {problems}") from None
+    fragment: dict[str, Any] = {}
+    if pins.pin_codes is not None:
+        fragment["pin_codes"] = [entry.model_dump() for entry in pins.pin_codes]
+    if pins.pin_code is not None:
+        fragment["pin_code"] = pins.pin_code
+    return fragment
+
+
+def _preview_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """A dry-run preview of ``payload`` with every PIN value redacted."""
+    return sanitize_credentials(payload)
 
 
 def _extract_collection(response: Any) -> list[dict[str, Any]]:
@@ -179,17 +266,29 @@ async def create_protect_external_arm_profile(
     activation_delay: int | None = None,
     deactivation_delay: int | None = None,
     schedule: dict[str, Any] | None = None,
+    pin_codes: PinCodesArg = None,
+    pin_code: PinCodeArg = None,
     confirm: bool | str = False,
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Create an external Alarm Manager arm profile.
+
+    PIN values are write-only: they are sent to the console, redacted from
+    the dry-run preview and the audit record, and never returned. Read
+    ``has_pin`` on the result to confirm a PIN was set.
 
     Args:
         settings: Application settings
         title: Profile title
         activation_delay: Arm delay in seconds (0-3600)
         deactivation_delay: Disarm delay in seconds (0-3600)
-        schedule: Optional weekly schedule object from the Protect 7.4.96 spec
+        schedule: Optional weekly schedule object from the Protect spec
+        pin_codes: Protect 7.4.110 PINs, a list of up to 50
+            ``{"title": ..., "code": "1234"}`` entries; any one arms and
+            disarms the profile. Titles are unique ignoring case, codes are
+            unique four-digit strings. Cannot be combined with ``pin_code``.
+        pin_code: Deprecated single PIN of 4-6 digits (stored by the console
+            as one PIN titled "PIN 1"). Prefer ``pin_codes``.
         confirm: Must be true to apply the change (required unless dry_run)
         dry_run: Preview the change without applying it
     """
@@ -206,12 +305,13 @@ async def create_protect_external_arm_profile(
         payload["deactivation_delay"] = _validate_delay(deactivation_delay, "deactivation_delay")
     if schedule is not None:
         payload["schedule"] = schedule
+    payload.update(_pin_fields(pin_codes, pin_code))
 
     if coerce_bool(dry_run):
         return {
             "dry_run": True,
             "operation": "create_protect_external_arm_profile",
-            "payload": payload,
+            "payload": _preview_payload(payload),
         }
 
     async with ProtectClient(settings) as client:
@@ -234,12 +334,16 @@ async def update_protect_external_arm_profile(
     activation_delay: int | None = None,
     deactivation_delay: int | None = None,
     schedule: dict[str, Any] | None = None,
+    pin_codes: PinCodesArg = None,
+    pin_code: PinCodeArg = None,
     confirm: bool | str = False,
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Update an external Alarm Manager arm profile.
 
-    Omitted fields are left unchanged. PIN values are never accepted.
+    Omitted fields are left unchanged, including the profile's PINs. PIN
+    values are write-only: redacted from the dry-run preview and the audit
+    record, and never returned.
 
     Args:
         arm_profile_id: External arm profile identifier
@@ -248,6 +352,15 @@ async def update_protect_external_arm_profile(
         activation_delay: Arm delay in seconds (0-3600)
         deactivation_delay: Disarm delay in seconds (0-3600)
         schedule: Replacement weekly schedule
+        pin_codes: Protect 7.4.110 replacement PIN list: replaces every PIN
+            of the profile, in order. Pass an empty list to clear all PINs.
+            Same entry rules as on create. Cannot be combined with
+            ``pin_code``.
+        pin_code: Deprecated single PIN of 4-6 digits. The console refuses it
+            as a conflict on a profile that holds more than one PIN. To clear
+            PINs use ``pin_codes=[]``, which the spec accepts for every
+            profile: a tool argument cannot tell an explicit null from an
+            omitted one, so ``pin_code=None`` always means "keep".
         confirm: Must be true to apply the change (required unless dry_run)
         dry_run: Preview the change without applying it
     """
@@ -267,11 +380,12 @@ async def update_protect_external_arm_profile(
         payload["deactivation_delay"] = _validate_delay(deactivation_delay, "deactivation_delay")
     if schedule is not None:
         payload["schedule"] = schedule
+    payload.update(_pin_fields(pin_codes, pin_code))
 
     if not payload:
         raise ValidationError(
             "No updates provided: pass at least one of title, activation_delay, "
-            "deactivation_delay, schedule"
+            "deactivation_delay, schedule, pin_codes, pin_code"
         )
 
     if coerce_bool(dry_run):
@@ -279,7 +393,7 @@ async def update_protect_external_arm_profile(
             "dry_run": True,
             "operation": "update_protect_external_arm_profile",
             "arm_profile_id": arm_profile_id,
-            "payload": payload,
+            "payload": _preview_payload(payload),
         }
 
     async with ProtectClient(settings) as client:

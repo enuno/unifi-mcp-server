@@ -1049,6 +1049,8 @@ webhook = await mcp.call_tool(
 
 The mutating tools require `confirm=True` and support `dry_run`. Successful endpoints that return HTTP 204 or another empty success body are normalized to `{}` by `ProtectClient`; the delete and stop-siren tools therefore report success instead of a JSON decode failure. These Protect 7.4.96 operations are mock-tested against the pinned specification and need live-controller verification.
 
+**Protect 7.4.110 PINs.** `create_protect_external_arm_profile` and `update_protect_external_arm_profile` accept `pin_codes` — a list of up to 50 `{"title", "code"}` entries, each `code` exactly four digits and unique, each `title` 1-100 characters and unique ignoring case — and the deprecated single `pin_code` (4-6 digits) alongside it. The two cannot be sent together. On update, omitting both keeps the profile's PINs, and `pin_codes=[]` clears them. PIN values are write-only: they are redacted from dry-run previews and audit records, a refusal never echoes the submitted value, and no PIN-bearing key (`pin`, `pin_code`, `pin_codes`, …) is ever returned. Profiles now also return the 7.4.110 read booleans `arms_without_pin` and `skips_pin_lockout`. These are mock-tested against `scripts/protect-api-spec-v7.4.110.json` and not live-verified.
+
 `list_protect_external_arm_profiles` applies `limit` and `offset` **locally**. The pinned specification defines `/v1/external/arm-profiles` with no query parameters and a bare-array response, so the console applies no server-side window and query parameters sent to it are ignored; the tool therefore requests the whole collection and pages it itself. `totalCount` reports the size of the whole collection and `count` the size of the returned page.
 
 External arm profile IDs are validated as a single path segment before interpolation, so a value containing `/`, `..`, a space or a query character is rejected instead of retargeting the request.
@@ -3015,9 +3017,35 @@ live.
 - `hours` (integer, optional): Window ending now, 1-2160 (default: 24)
 - `macs` (string or array, optional): Restrict to specific devices/clients
 - `attrs` (array, optional): Report attributes; defaults per subject, `time` always included
+- `source` (string, optional): Statistics engine, `legacy`, `auto` or `modern` (default: `legacy`).
+  `legacy` reads `stat/report` exactly as before. `auto` reads
+  `GET /proxy/network/v2/api/stats/source` and, when the controller reports
+  `MODERN` and `subject` is `site`, reads the MODERN `wanBySite` series
+  (`rxBytes`/`txBytes`) over the smallest period covering `hours` (HOUR ≤1h,
+  DAY ≤24h, WEEK ≤168h, MONTH ≤720h). Any call the MODERN series cannot honour
+  stays on the legacy archive, and `source_note` on the result says why:
+  subjects with no documented MODERN schema (`ap`, `user`, `gw`), a `macs`
+  filter (the series is site-wide), `attrs` (it projects `rxBytes`/`txBytes`
+  only), windows over 720 hours, non-local API modes, and an Integration API
+  site UUID (the series filter takes the classic site identifier; which one
+  is not settled by any contract, so the UUID is refused rather than
+  translated). A controller without the `stats/source` route (404) counts as
+  LEGACY. `modern` forces the MODERN series and refuses the same calls before
+  any request.
 
-**Returns:** `{"samples": [...]}`, oldest first, each sample carrying
-epoch-ms `time`. An empty series adds `statistics_note` (below).
+**Returns:** legacy: `{"source": "LEGACY", "samples": [...]}`, oldest first,
+each sample carrying epoch-ms `time`. An empty series adds `statistics_note`
+(below). MODERN: `{"source": "MODERN", "series": {...}}`, where `series` has
+the `get_recent_statistics_series` shape; an empty MODERN series carries
+`statistics_note` too. `interval` does not apply to the
+MODERN engine: its period fixes the bucket width.
+
+**Verification.** On Network 10.6.111, `stats/source` was observed live to
+answer the bare JSON string `"LEGACY"` (2026-11-29). The MODERN answer and the
+series row shape are mock-tested only. Neither the Network v11.0.97
+Integration spec nor any other published contract documents the `stats/*`
+routes, so the MODERN read path is rival-documented and was derived for
+#316. It is not covered by an official spec.
 
 > **The statistics reset note.** UniFi Network 11 replaces the statistics
 > engine and resets historical data, so an empty history immediately after

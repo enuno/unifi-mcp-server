@@ -11,11 +11,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `update_wlan` now sets the 6 GHz roaming assistant (`roaming_assistant_6e_enabled`, `roaming_assistant_6e_rssi`, -90..-60 dBm), 802.11r Fast BSS Transition (`fast_roaming_enabled`) and 802.11v BSS Transition Management (`bss_transition`). Field names verified against a live UniFi Network controller.
 
+- Protect 7.4.110 deltas (pinned spec `scripts/protect-api-spec-v7.4.110.json`,
+  which `scripts/fetch-specs.sh` now fetches). External arm profile create and
+  update accept `pin_codes` (up to 50 `{title, code}` entries) alongside the
+  deprecated `pin_code`, and profiles return `arms_without_pin` and
+  `skips_pin_lockout`. Fobs return typed `keypadSettings` including
+  `armIndicatorEnabled` and `nightIndicatorEnabled`; these are read-only because
+  the fob `PATCH` body accepts only `name`. Mock-tested against the pinned spec,
+  not live-verified.
+
+- `get_historical_stats` takes `source` (`legacy` by default, or `auto` or
+  `modern`). It reads the Network 11 MODERN statistics engine
+  (`stats/recent/series`, `wanBySite`) for site-level series when the
+  controller reports MODERN, and keeps the legacy `stat/report` archive for
+  every subject without a documented MODERN schema. Every result now carries
+  `source`. `get_statistics_source` and `get_recent_statistics_series` return
+  typed models (`StatisticsSourceResult`, `RecentStatisticsSeries`). The
+  LEGACY answer is live-observed on 10.6.111; the MODERN path is mock-tested
+  only.
+
 - Added a local-controller-only, bounded `collect_inventory_topology` read tool and capability-gated `inventory_topology_review` prompt. The additive versioned evidence envelope reports section failures, truncation and unknown freshness without exposing client identity or raw controller responses. Existing resource URI and return contracts are unchanged. Validated with offline mocks and independent source review; approved lab verification remains pending.
 
 ### Security
 
 - WLAN responses now mask every non-empty `x_*` field (not only `x_passphrase` and `x_iapp_key`) and the per-client keys in `sae_psk`, so secret fields added by newer firmware are not returned to MCP clients.
+
+- `pin_code` and `pin_codes` are credential fields: they are redacted from audit
+  records, dry-run previews and error text. External arm profile responses now
+  also strip `pin_codes`, which the previous `pincodes` key did not match.
 
 ## [0.12.0] - 2026-11-25
 

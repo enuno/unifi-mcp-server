@@ -101,8 +101,8 @@ found inside it.
 | `disable_protect_alarm` | Disarm the local alarm |
 | `list_protect_external_arm_profiles` | External Alarm Manager profiles (Protect 7.4.96) |
 | `get_protect_external_arm_profile` | One external profile |
-| `create_protect_external_arm_profile` | Create an external profile |
-| `update_protect_external_arm_profile` | Change an external profile |
+| `create_protect_external_arm_profile` | Create an external profile (optional `pin_codes`, Protect 7.4.110) |
+| `update_protect_external_arm_profile` | Change an external profile; `pin_codes=[]` clears every PIN |
 | `delete_protect_external_arm_profile` | Remove an external profile |
 | `arm_protect_external_arm_profile` | Arm an external profile |
 | `disarm_protect_external_arm_profile` | Disarm an external profile |

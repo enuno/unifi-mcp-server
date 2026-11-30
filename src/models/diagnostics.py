@@ -1,5 +1,7 @@
 """Diagnostics data models for network testing and RF analysis."""
 
+from typing import Any, Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -76,3 +78,37 @@ class SpectrumInterference(BaseModel):
     device_id: str | None = Field(None, description="Device ID that detected the interference")
 
     model_config = ConfigDict(populate_by_name=True, extra="allow")
+
+
+#: The two statistics engines ``GET /proxy/network/v2/api/stats/source`` reports.
+#: Network 10 answers LEGACY (observed live on 10.6.111 as the bare JSON string
+#: ``"LEGACY"``); Network 11 answers MODERN.
+StatisticsSource = Literal["LEGACY", "MODERN"]
+
+
+class StatisticsSourceResult(BaseModel):
+    """Which statistics engine the controller runs."""
+
+    source: StatisticsSource = Field(description="LEGACY (Network 10) or MODERN (Network 11)")
+
+
+class RecentStatisticsSeries(BaseModel):
+    """A MODERN-engine read of ``GET /proxy/network/v2/api/stats/recent/series``.
+
+    The request side is typed. The series rows are passed through as
+    returned: no published contract and no live Network 11 response fixes
+    their shape, so typing them would be a guess.
+    """
+
+    series_schema: str = Field(alias="schema", description="Statistics schema, e.g. wanBySite")
+    period: Literal["HOUR", "DAY", "WEEK", "MONTH"] = Field(
+        description="HOUR and DAY are 5-minute buckets, WEEK hourly, MONTH 8-hour"
+    )
+    end_ms: int = Field(ge=0, description="Window end, epoch milliseconds")
+    site_id: str = Field(description="Classic site identifier used in the siteId filter")
+    values: list[str] = Field(description="Projected attribute names")
+    data: list[dict[str, Any]] = Field(
+        default_factory=list, description="Series rows as returned by the controller"
+    )
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")

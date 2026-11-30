@@ -10991,6 +10991,11 @@
             "description": "Site identifier",
             "type": "string"
           },
+          "source": {
+            "default": "legacy",
+            "description": "Which statistics engine to read. \"legacy\" (default) reads\nthe ``stat/report`` archive exactly as before. \"auto\" asks the\ncontroller (``stats/source``) and, when it reports MODERN and\n``subject`` is \"site\", reads the MODERN ``wanBySite`` series\ninstead. Any call the MODERN series cannot honour (another\nsubject, ``macs``, ``attrs``, more than 720 hours, a non-local\nAPI mode, or a site UUID instead of the classic identifier)\nstays on the legacy archive, which Network 11 still serves, and\nthe result's ``source_note`` says why. \"modern\" forces the MODERN\nseries and refuses those same calls.",
+            "type": "string"
+          },
           "subject": {
             "default": "ap",
             "description": "What the series describes \u2014 \"site\", \"ap\" (per-AP\nairtime/clients), \"user\" (per-client traffic/signal), or\n\"gw\" (gateway cpu/mem/WAN latency)",

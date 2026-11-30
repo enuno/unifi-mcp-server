@@ -4,13 +4,21 @@ import re
 import time
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 from ..api import UniFiClient
-from ..config import Settings
-from ..models.diagnostics import NetworkReference, SpeedTestResult
+from ..config import APIType, Settings
+from ..models.diagnostics import (
+    NetworkReference,
+    RecentStatisticsSeries,
+    SpeedTestResult,
+    StatisticsSource,
+    StatisticsSourceResult,
+)
 from ..utils import (
     STATISTICS_RESET_NOTE,
     APIError,
+    ResourceNotFoundError,
     ValidationError,
     coerce_bool,
     get_logger,
@@ -433,6 +441,7 @@ async def get_historical_stats(
     hours: int = 24,
     macs: list[str] | str | None = None,
     attrs: list[str] | None = None,
+    source: str = "legacy",
 ) -> dict[str, Any]:
     """Read archived time-series statistics from the controller.
 
@@ -455,13 +464,28 @@ async def get_historical_stats(
             devices/clients (required in practice for "user" series)
         attrs: Report attributes to request; defaults per subject.
             "time" is always included
+        source: Which statistics engine to read. "legacy" (default) reads
+            the ``stat/report`` archive exactly as before. "auto" asks the
+            controller (``stats/source``) and, when it reports MODERN and
+            ``subject`` is "site", reads the MODERN ``wanBySite`` series
+            instead. Any call the MODERN series cannot honour (another
+            subject, ``macs``, ``attrs``, more than 720 hours, a non-local
+            API mode, or a site UUID instead of the classic identifier)
+            stays on the legacy archive, which Network 11 still serves, and
+            the result's ``source_note`` says why. "modern" forces the MODERN
+            series and refuses those same calls.
 
     Returns:
-        ``{"samples": [...]}``, oldest first, each sample carrying
-        epoch-ms ``time``. An empty series adds ``statistics_note`` —
-        after a UniFi Network 11 upgrade the statistics engine resets,
-        so an empty archive is expected, not an outage
-        (DEVELOPMENT_PLAN.md §4 Phase 8, N3).
+        Legacy: ``{"source": "LEGACY", "samples": [...]}``, oldest first,
+        each sample carrying epoch-ms ``time``. An empty series adds
+        ``statistics_note`` — after a UniFi Network 11 upgrade the
+        statistics engine resets, so an empty archive is expected, not an
+        outage (DEVELOPMENT_PLAN.md §4 Phase 8, N3).
+        MODERN: ``{"source": "MODERN", "series": {...}}`` where ``series``
+        is the :func:`get_recent_statistics_series` result for the
+        ``wanBySite`` schema (``rxBytes``/``txBytes``) over the smallest
+        period covering ``hours``. ``interval`` does not apply: the period
+        fixes the bucket width.
     """
     site_id = validate_site_id(site_id)
     if interval not in REPORT_INTERVALS:
@@ -470,6 +494,16 @@ async def get_historical_stats(
         raise ValidationError(f"subject must be one of {REPORT_SUBJECTS}, got '{subject}'")
     if not 1 <= hours <= 2160:
         raise ValidationError(f"hours must be between 1 and 2160, got {hours}")
+    requested_source = str(source).strip().lower()
+    if requested_source not in _HISTORICAL_SOURCES:
+        raise ValidationError(
+            f"source must be one of {sorted(_HISTORICAL_SOURCES)}, got '{source}'"
+        )
+    # Why the MODERN engine cannot serve this call, decided before any I/O.
+    # "modern" refuses on it; "auto" stays on the legacy archive and says why.
+    modern_blocker = _modern_blocker(site_id, settings, subject, hours, macs, attrs)
+    if requested_source == "modern" and modern_blocker:
+        raise ValidationError(f"source='modern' cannot serve this call: {modern_blocker}")
     if isinstance(macs, str):
         macs = [macs]
     if macs is not None:
@@ -492,6 +526,35 @@ async def get_historical_stats(
     async with UniFiClient(settings) as client:
         await client.authenticate()
 
+        use_modern = requested_source == "modern" or (
+            requested_source == "auto"
+            and modern_blocker is None
+            and await _probe_statistics_source(client, settings) == "MODERN"
+        )
+        if use_modern:
+            series = await _read_recent_series(
+                client,
+                settings,
+                site_id=site_id,
+                schema=_MODERN_SUBJECT_SCHEMAS[subject],
+                period=_modern_period_for(hours),
+                end_ms=int(time.time() * 1000),
+                projected=list(_DEFAULT_STATS_VALUES),
+            )
+            logger.info(
+                sanitize_log_message(
+                    f"Retrieved MODERN {series.series_schema} series for '{site_id}' "
+                    f"(period {series.period}, last {hours}h)"
+                )
+            )
+            modern: dict[str, Any] = {
+                "source": "MODERN",
+                "series": series.model_dump(by_alias=True),
+            }
+            if not series.data:
+                modern["statistics_note"] = STATISTICS_RESET_NOTE
+            return modern
+
         response = await client.post(
             f"/ea/sites/{site_id}/stat/report/{interval}.{subject}",
             json_data=body,
@@ -506,7 +569,9 @@ async def get_historical_stats(
                 f"(last {hours}h)"
             )
         )
-        result: dict[str, Any] = {"samples": samples}
+        result: dict[str, Any] = {"source": "LEGACY", "samples": samples}
+        if requested_source == "auto" and modern_blocker:
+            result["source_note"] = f"Read from the legacy archive: {modern_blocker}"
         if not samples:
             result["statistics_note"] = STATISTICS_RESET_NOTE
         return result
@@ -569,8 +634,76 @@ _STATS_PERIODS = frozenset({"HOUR", "DAY", "WEEK", "MONTH"})
 _STATS_IDENTIFIER_RE = re.compile(r"[A-Za-z][A-Za-z0-9]{0,63}")
 _DEFAULT_STATS_VALUES = ("rxBytes", "txBytes")
 
+_HISTORICAL_SOURCES = frozenset({"legacy", "auto", "modern"})
+#: Report subjects with a documented MODERN schema. Only the site-level WAN
+#: series (``wanBySite``) is documented; ap/user/gw stay on ``stat/report``.
+_MODERN_SUBJECT_SCHEMAS: dict[str, str] = {"site": "wanBySite"}
+#: Smallest MODERN period whose window covers ``hours`` (HOUR, DAY, WEEK and
+#: a 30-day MONTH). Wider windows have no MODERN period.
+_MODERN_PERIOD_HOURS: tuple[tuple[int, str], ...] = (
+    (1, "HOUR"),
+    (24, "DAY"),
+    (168, "WEEK"),
+    (720, "MONTH"),
+)
+_MODERN_MAX_HOURS = _MODERN_PERIOD_HOURS[-1][0]
 
-def _normalize_statistics_source(response: Any) -> str:
+
+def _modern_blocker(
+    site_id: str,
+    settings: Settings,
+    subject: str,
+    hours: int,
+    macs: list[str] | str | None,
+    attrs: list[str] | None,
+) -> str | None:
+    """Return why the MODERN engine cannot serve a historical read, or None.
+
+    Every refusal here is a property of the request, so it is decided before
+    any I/O. The checks are the ones the MODERN ``wanBySite`` series cannot
+    honour: it is site-wide (no ``macs``), projects ``rxBytes``/``txBytes``
+    only (no legacy ``attrs``), covers at most a MONTH, is local-gateway
+    only, and filters on the classic site identifier rather than the
+    Integration API UUID. The UUID is refused rather than translated: which
+    classic identifier the filter expects is not settled by any contract or
+    live response, so translating it would be a guess.
+    """
+    if subject not in _MODERN_SUBJECT_SCHEMAS:
+        return (
+            f"no MODERN schema is documented for subject '{subject}' "
+            f"(supported: {sorted(_MODERN_SUBJECT_SCHEMAS)})"
+        )
+    if settings.api_type != APIType.LOCAL:
+        return "the MODERN statistics engine is served only by the local gateway (UNIFI_API_TYPE='local')"
+    if hours > _MODERN_MAX_HOURS:
+        return (
+            f"the MODERN statistics engine covers at most {_MODERN_MAX_HOURS} hours (period MONTH)"
+        )
+    if macs:
+        return "the MODERN wanBySite series is site-wide and cannot apply a macs filter"
+    if attrs:
+        return "attrs names legacy report attributes; the MODERN series projects rxBytes and txBytes only"
+    try:
+        UUID(site_id)
+    except ValueError:
+        return None
+    return (
+        "the MODERN series filters on the classic site identifier (for example 'default'), "
+        "not the Integration API site UUID"
+    )
+
+
+def _modern_period_for(hours: int) -> str:
+    for limit, period in _MODERN_PERIOD_HOURS:
+        if hours <= limit:
+            return period
+    raise ValidationError(
+        f"the MODERN statistics engine covers at most {_MODERN_MAX_HOURS} hours "
+        f"(period MONTH), got {hours}"
+    )
+
+
+def _normalize_statistics_source(response: Any) -> StatisticsSource:
     if isinstance(response, str):
         source = response.strip().upper()
     elif isinstance(response, dict):
@@ -580,9 +713,63 @@ def _normalize_statistics_source(response: Any) -> str:
         source = str(raw).strip().upper()
     else:
         source = str(response).strip().upper()
-    if source not in {"LEGACY", "MODERN"}:
-        raise ValidationError(f"Unexpected statistics source {source!r}; expected LEGACY or MODERN")
-    return source
+    if source == "LEGACY":
+        return "LEGACY"
+    if source == "MODERN":
+        return "MODERN"
+    raise ValidationError(f"Unexpected statistics source {source!r}; expected LEGACY or MODERN")
+
+
+async def _probe_statistics_source(client: UniFiClient, settings: Settings) -> StatisticsSource:
+    """Read ``stats/source``; a controller without the route is LEGACY.
+
+    Network 10.6.111 answers ``"LEGACY"`` (observed live). A release that
+    predates the route answers 404, which can only mean the legacy engine.
+    """
+    try:
+        response = await client.get(settings.get_v2_global_api_path("stats/source"))
+    except ResourceNotFoundError:
+        return "LEGACY"
+    return _normalize_statistics_source(response)
+
+
+async def _read_recent_series(
+    client: UniFiClient,
+    settings: Settings,
+    *,
+    site_id: str,
+    schema: str,
+    period: str,
+    end_ms: int,
+    projected: list[str],
+) -> RecentStatisticsSeries:
+    params = {
+        "schema": schema,
+        "period": period,
+        "end": str(end_ms),
+        "filter": f"siteId.eq('{site_id}')",
+        "projection": f"values({','.join(projected)})",
+    }
+    response = await client.get(
+        settings.get_v2_global_api_path("stats/recent/series"), params=params
+    )
+    if isinstance(response, list):
+        rows = response
+    elif isinstance(response, dict):
+        data = response.get("data", response)
+        rows = data if isinstance(data, list) else [data]
+    else:
+        rows = []
+    return RecentStatisticsSeries.model_validate(
+        {
+            "schema": schema,
+            "period": period,
+            "end_ms": end_ms,
+            "site_id": site_id,
+            "values": projected,
+            "data": [row for row in rows if isinstance(row, dict)],
+        }
+    )
 
 
 @read_tool
@@ -601,9 +788,9 @@ async def get_statistics_source(settings: Settings) -> dict[str, Any]:
     async with UniFiClient(settings) as client:
         await client.authenticate()
         response = await client.get(path)
-    source = _normalize_statistics_source(response)
-    logger.info(sanitize_log_message(f"Statistics source is {source}"))
-    return {"source": source}
+    result = StatisticsSourceResult(source=_normalize_statistics_source(response))
+    logger.info(sanitize_log_message(f"Statistics source is {result.source}"))
+    return result.model_dump()
 
 
 @read_tool
@@ -655,36 +842,21 @@ async def get_recent_statistics_series(
         raise ValidationError("each value must be an identifier such as rxBytes")
 
     logger = get_logger(__name__, settings.log_level)
-    path = settings.get_v2_global_api_path("stats/recent/series")
-    params = {
-        "schema": schema,
-        "period": period,
-        "end": str(end_ms),
-        "filter": f"siteId.eq('{site_id}')",
-        "projection": f"values({','.join(projected)})",
-    }
     async with UniFiClient(settings) as client:
         await client.authenticate()
-        response = await client.get(path, params=params)
-
-    if isinstance(response, list):
-        series = response
-    elif isinstance(response, dict):
-        data = response.get("data", response)
-        series = data if isinstance(data, list) else [data]
-    else:
-        series = []
+        series = await _read_recent_series(
+            client,
+            settings,
+            site_id=site_id,
+            schema=schema,
+            period=period,
+            end_ms=end_ms,
+            projected=projected,
+        )
 
     logger.info(
         sanitize_log_message(
-            f"Retrieved {len(series)} statistics series for schema {schema} period {period}"
+            f"Retrieved {len(series.data)} statistics series for schema {schema} period {period}"
         )
     )
-    return {
-        "schema": schema,
-        "period": period,
-        "end_ms": end_ms,
-        "site_id": site_id,
-        "values": projected,
-        "data": series,
-    }
+    return series.model_dump(by_alias=True)

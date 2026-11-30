@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `get_historical_stats` takes `source` (`legacy` by default, or `auto` or
+  `modern`). It reads the Network 11 MODERN statistics engine
+  (`stats/recent/series`, `wanBySite`) for site-level series when the
+  controller reports MODERN, and keeps the legacy `stat/report` archive for
+  every subject without a documented MODERN schema. Every result now carries
+  `source`. `get_statistics_source` and `get_recent_statistics_series` return
+  typed models (`StatisticsSourceResult`, `RecentStatisticsSeries`). The
+  LEGACY answer is live-observed on 10.6.111; the MODERN path is mock-tested
+  only.
+
 - Added a local-controller-only, bounded `collect_inventory_topology` read tool and capability-gated `inventory_topology_review` prompt. The additive versioned evidence envelope reports section failures, truncation and unknown freshness without exposing client identity or raw controller responses. Existing resource URI and return contracts are unchanged. Validated with offline mocks and independent source review; approved lab verification remains pending.
 
 ## [0.12.0] - 2026-11-25

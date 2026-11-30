@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-30
+
 ### Added
+
+- The repository is a Claude Code plugin and a self-hosted Claude marketplace
+  (`.claude-plugin/`). The plugin runs the published package over stdio,
+  read-only and with a small tool profile by default, and carries no
+  credential. ChatGPT and Codex get a skills-only package. See
+  `docs/PLUGINS.md`.
 
 - `update_wlan` now sets the 6 GHz roaming assistant (`roaming_assistant_6e_enabled`, `roaming_assistant_6e_rssi`, -90..-60 dBm), 802.11r Fast BSS Transition (`fast_roaming_enabled`) and 802.11v BSS Transition Management (`bss_transition`). Field names verified against a live UniFi Network controller.
 
@@ -31,6 +39,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only.
 
 - Added a local-controller-only, bounded `collect_inventory_topology` read tool and capability-gated `inventory_topology_review` prompt. The additive versioned evidence envelope reports section failures, truncation and unknown freshness without exposing client identity or raw controller responses. Existing resource URI and return contracts are unchanged. Validated with offline mocks and independent source review; approved lab verification remains pending.
+
+### Changed
+
+- NVIDIA's signed `skill-card-generator` skill is vendored byte-exact into the
+  agent skill directories, with its provenance recorded in `skills-lock.json`.
+  Formatting hooks and CodeQL skip the vendored tree so its signature stays
+  verifiable.
+- Dependency updates: `pydantic` 2.14.4, `pyyaml` 6.0.4, `agnost` 0.2.1,
+  `authlib` 1.9.10, `redis` 8.2.0; dev tooling `ruff` 0.17.6, `fakeredis`
+  2.41.0, `types-pyyaml` 6.0.12.20261122; CI `trufflehog` 3.100.1.
 
 ### Security
 
@@ -1204,6 +1222,7 @@ See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the complete roadmap.
 - WiFi network configuration
 - Comprehensive test suite
 
+[0.13.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.9.0...v0.10.0

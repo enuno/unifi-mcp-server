@@ -39,7 +39,7 @@ and collects no telemetry unless the user explicitly enables it.
 |---|---|---|
 | Name | `unifi-mcp-server` | `plugin.json` `name` |
 | Display name | UniFi MCP Server | Derived |
-| Version | 0.12.0 | `plugin.json` `version` |
+| Version | 0.13.0 | `plugin.json` `version` |
 | Author | enuno | `plugin.json` `author` |
 | License | Apache-2.0 | `plugin.json` `license` and the `LICENSE` file |
 | Homepage | https://github.com/enuno/unifi-mcp-server | `plugin.json` `homepage` |

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Protect 7.4.110 deltas (pinned spec `scripts/protect-api-spec-v7.4.110.json`,
+  which `scripts/fetch-specs.sh` now fetches). External arm profile create and
+  update accept `pin_codes` (up to 50 `{title, code}` entries) alongside the
+  deprecated `pin_code`, and profiles return `arms_without_pin` and
+  `skips_pin_lockout`. Fobs return typed `keypadSettings` including
+  `armIndicatorEnabled` and `nightIndicatorEnabled`; these are read-only because
+  the fob `PATCH` body accepts only `name`. Mock-tested against the pinned spec,
+  not live-verified.
+
 - `get_historical_stats` takes `source` (`legacy` by default, or `auto` or
   `modern`). It reads the Network 11 MODERN statistics engine
   (`stats/recent/series`, `wanBySite`) for site-level series when the
@@ -20,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only.
 
 - Added a local-controller-only, bounded `collect_inventory_topology` read tool and capability-gated `inventory_topology_review` prompt. The additive versioned evidence envelope reports section failures, truncation and unknown freshness without exposing client identity or raw controller responses. Existing resource URI and return contracts are unchanged. Validated with offline mocks and independent source review; approved lab verification remains pending.
+
+### Security
+
+- `pin_code` and `pin_codes` are credential fields: they are redacted from audit
+  records, dry-run previews and error text. External arm profile responses now
+  also strip `pin_codes`, which the previous `pincodes` key did not match.
 
 ## [0.12.0] - 2026-11-25
 

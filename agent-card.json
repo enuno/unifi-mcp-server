@@ -6024,7 +6024,7 @@
       }
     },
     {
-      "description": "Create an external Alarm Manager arm profile.",
+      "description": "Create an external Alarm Manager arm profile.\n\nPIN values are write-only: they are sent to the console, redacted from\nthe dry-run preview and the audit record, and never returned. Read\n``has_pin`` on the result to confirm a PIN was set.",
       "examples": [
         {
           "arguments": {
@@ -6098,6 +6098,58 @@
             "default": false,
             "description": "Preview the change without applying it"
           },
+          "pin_code": {
+            "anyOf": [
+              {
+                "maxLength": 6,
+                "minLength": 4,
+                "pattern": "^\\d{4,6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Deprecated single PIN of 4-6 digits (stored by the console\nas one PIN titled \"PIN 1\"). Prefer ``pin_codes``."
+          },
+          "pin_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "Unique within the profile.",
+                      "maxLength": 4,
+                      "minLength": 4,
+                      "pattern": "^\\d{4}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Unique within the profile, ignoring case.",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "pattern": "\\S",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "code"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Protect 7.4.110 PINs, a list of up to 50\n``{\"title\": ..., \"code\": \"1234\"}`` entries; any one arms and\ndisarms the profile. Titles are unique ignoring case, codes are\nunique four-digit strings. Cannot be combined with ``pin_code``."
+          },
           "schedule": {
             "anyOf": [
               {
@@ -6109,7 +6161,7 @@
               }
             ],
             "default": null,
-            "description": "Optional weekly schedule object from the Protect 7.4.96 spec"
+            "description": "Optional weekly schedule object from the Protect spec"
           },
           "title": {
             "description": "Profile title",
@@ -27241,7 +27293,7 @@
       }
     },
     {
-      "description": "Update an external Alarm Manager arm profile.\n\nOmitted fields are left unchanged. PIN values are never accepted.",
+      "description": "Update an external Alarm Manager arm profile.\n\nOmitted fields are left unchanged, including the profile's PINs. PIN\nvalues are write-only: redacted from the dry-run preview and the audit\nrecord, and never returned.",
       "examples": [
         {
           "arguments": {
@@ -27318,6 +27370,58 @@
             ],
             "default": false,
             "description": "Preview the change without applying it"
+          },
+          "pin_code": {
+            "anyOf": [
+              {
+                "maxLength": 6,
+                "minLength": 4,
+                "pattern": "^\\d{4,6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Deprecated single PIN of 4-6 digits. The console refuses it\nas a conflict on a profile that holds more than one PIN. To clear\nPINs use ``pin_codes=[]``, which the spec accepts for every\nprofile: a tool argument cannot tell an explicit null from an\nomitted one, so ``pin_code=None`` always means \"keep\"."
+          },
+          "pin_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "description": "Unique within the profile.",
+                      "maxLength": 4,
+                      "minLength": 4,
+                      "pattern": "^\\d{4}$",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "Unique within the profile, ignoring case.",
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "pattern": "\\S",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "code"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Protect 7.4.110 replacement PIN list: replaces every PIN\nof the profile, in order. Pass an empty list to clear all PINs.\nSame entry rules as on create. Cannot be combined with\n``pin_code``."
           },
           "schedule": {
             "anyOf": [

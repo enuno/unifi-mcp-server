@@ -13,10 +13,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# Pinned spec baseline (Protect 7.4.96 added 2026-11-16; check https://developer.ui.com/llms.txt for current versions).
+# Pinned spec baseline (Protect 7.4.110 added 2026-11-29, superseding 7.4.96; check https://developer.ui.com/llms.txt for current versions).
 SERVICES=(
   "network:11.0.97:scraped-api-spec-v11.0.97.json"
-  "protect:7.4.96:protect-api-spec-v7.4.96.json"
+  "protect:7.4.110:protect-api-spec-v7.4.110.json"
   "mobility:1.0.0:mobility-api-spec-v1.0.0.json"
   "innerspace:1.3.23:innerspace-api-spec-v1.3.23.json"
   "carrier-fabric:1.0.0:carrier-fabric-api-spec-v1.0.0.json"

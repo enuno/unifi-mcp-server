@@ -13,7 +13,7 @@
     "destructive": "Changes controller state in a way that can interrupt service or lock an operator out. Off unless the session allows writes.",
     "fleet": "Reads across controllers. Needs a fleet registry."
   },
-  "version": "0.12.0",
+  "version": "0.13.0",
   "pluginDescription": "Operate UniFi Network, UniFi Protect and the UniFi cloud APIs through the UniFi MCP Server. Ships the operator skills for network, devices, security, system, Protect, fleet and safe-change workflows.",
   "author": {
     "name": "enuno",

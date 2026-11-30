@@ -1,6 +1,6 @@
 {
   "name": "unifi-mcp-server",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Operate UniFi Network, UniFi Protect and the UniFi cloud APIs through the UniFi MCP Server. Ships the operator skills for network, devices, security, system, Protect, fleet and safe-change workflows, and launches the server over stdio.",
   "author": {
     "name": "enuno",

@@ -10,18 +10,17 @@ AI agent can read and change UniFi infrastructure through one standard
 interface. It runs against a single controller or, in fleet mode, many.
 
 <Note>
-  Current release: **0.12.0**. See the [changelog](https://github.com/enuno/unifi-mcp-server/blob/main/CHANGELOG.md) for release details.
+  Current release: **0.13.0**. See the [changelog](https://github.com/enuno/unifi-mcp-server/blob/main/CHANGELOG.md) for release details.
 </Note>
 
-Version 0.12.0 corrects Site Manager health reporting. Site summaries use the
-documented `/v1/sites` statistics and `/v1/isp-metrics/5m` records; device counts
-determine availability, and reported internet issues are kept separate from
-current status. Missing version-dependent fields remain unknown. The mapping was
-checked read-only against one Site Manager account; added edge cases use mocked
-responses, and version-wide live compatibility has not been verified.
-
-The complete operator and developer skills library is now indexed in the README
-and published documentation.
+Version 0.13.0 adds a read path for the Network 11 MODERN statistics engine
+to `get_historical_stats` (opt-in through `source`; the legacy archive stays the
+default), the UniFi Protect 7.4.110 alarm and fob fields, 6 GHz roaming and
+802.11r/v settings on `update_wlan`, a bounded local inventory and topology
+review, and packaging as a Claude Code plugin. Alarm PIN codes and every `x_*`
+WLAN field are now redacted. The MODERN statistics path and the Protect 7.4.110
+fields are mock-tested against published or derived contracts and have not been
+observed on a live controller.
 
 <Warning>
   The Matter and Thread reads require UniFi Network 11 or later, and no

@@ -60,7 +60,7 @@ jobs:
       # workflow. The repository's other workflows install uv with
       # curl | sh; a new workflow should not add another one.
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install dependencies
         run: uv sync --locked --python 3.12 --extra dev

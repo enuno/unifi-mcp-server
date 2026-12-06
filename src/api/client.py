@@ -530,7 +530,14 @@ class UniFiClient:
 
             # Handle not found
             if response.status_code == 404:
-                raise ResourceNotFoundError("resource", endpoint)
+                error_data = None
+                try:
+                    payload = response.json()
+                    if isinstance(payload, dict):
+                        error_data = payload
+                except Exception:
+                    pass
+                raise ResourceNotFoundError("resource", endpoint, response_data=error_data)
 
             # Handle authentication errors
             if response.status_code in (401, 403):

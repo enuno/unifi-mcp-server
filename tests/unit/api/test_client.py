@@ -593,6 +593,32 @@ class TestUniFiClientHttpMethods:
         assert result == {}
         await client.close()
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("method", ["delete", "put"])
+    async def test_empty_204_response_is_success(self, mock_settings, method):
+        client = UniFiClient(mock_settings)
+
+        mock_response = MagicMock()
+        mock_response.status_code = 204
+        mock_response.text = ""
+        mock_response.content = b""
+
+        with patch.object(client.client, "request", new_callable=AsyncMock) as mock_request:
+            mock_request.return_value = mock_response
+            if method == "delete":
+                result = await client.delete(
+                    "/proxy/network/v2/api/site/default/apgroups/apgroup-test-1"
+                )
+            else:
+                result = await client.put(
+                    "/proxy/network/v2/api/site/default/apgroups/apgroup-test-1",
+                    {"name": "test-wlan", "device_macs": [], "for_wlanconf": True},
+                )
+
+        assert result == {}
+        mock_request.assert_awaited_once()
+        await client.close()
+
 
 class TestUniFiClientErrorHandling:
     @pytest.mark.asyncio
@@ -618,12 +644,22 @@ class TestUniFiClientErrorHandling:
 
         mock_response = MagicMock()
         mock_response.status_code = 404
+        mock_response.json.return_value = {
+            "code": "api.err.ApGroupDoesNotExist",
+            "errorCode": 404,
+        }
 
         with patch.object(client.client, "request", new_callable=AsyncMock) as mock_request:
             mock_request.return_value = mock_response
 
-            with pytest.raises(ResourceNotFoundError):
+            with pytest.raises(ResourceNotFoundError) as error:
                 await client.get("/ea/sites/nonexistent")
+
+        assert error.value.status_code == 404
+        assert error.value.response_data == {
+            "code": "api.err.ApGroupDoesNotExist",
+            "errorCode": 404,
+        }
 
         await client.close()
 

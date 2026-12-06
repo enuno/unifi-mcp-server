@@ -57,7 +57,7 @@
       "For destructive skills, supply confirm=true and optional dry_run=true for preview."
     ],
     "readOnly": false,
-    "readToolCount": 216,
+    "readToolCount": 217,
     "resourceCount": 6,
     "resources": [
       {
@@ -1171,7 +1171,7 @@
         "toolName": "health_check"
       }
     ],
-    "toolCount": 366,
+    "toolCount": 367,
     "toolsManifestUrl": "/a2a/discover",
     "writeToolCount": 97
   },
@@ -6781,6 +6781,21 @@
             ],
             "default": null,
             "description": "AP group mode (groups, all). Required when using ap_group_ids."
+          },
+          "ap_names_or_macs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Access point names (exact match) or MAC addresses to target.\nGET uses the v2 `/apgroups` route confirmed by live read-only verification;\ncreate/update payload `{name, device_macs, for_wlanconf: true}` remains assumed."
           },
           "client_isolation": {
             "default": false,
@@ -15110,6 +15125,59 @@
         "type": "object"
       },
       "name": "list_all_sites_aggregated",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "x-fastmcp-wrap-result": true
+      }
+    },
+    {
+      "description": "List AP groups for a site.\n\nThe v2 `/apgroups` endpoint is confirmed by live read-only verification; its\ncollection response is a plain JSON list.",
+      "examples": [
+        {
+          "arguments": {
+            "site_id": "example-id"
+          },
+          "tool": "list_ap_groups"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "description": "Site identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "name": "list_ap_groups",
       "outputSchema": {
         "properties": {
           "result": {
@@ -29159,6 +29227,21 @@
             ],
             "default": null,
             "description": "AP group mode (groups, all)"
+          },
+          "ap_names_or_macs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Access point names (exact match) or MAC addresses to target.\nGET uses the v2 `/apgroups` route confirmed by live read-only verification;\ncreate/update payload `{name, device_macs, for_wlanconf: true}` remains assumed."
           },
           "bss_transition": {
             "anyOf": [

@@ -983,6 +983,30 @@ Endpoints to create, update, or remove WiFi networks (SSIDs). Supports configura
 
 ---
 
+### AP Groups (v2 GET confirmed; writes assumed)
+
+Live read-only verification confirmed that the legacy `/api/s/{site}/rest/apgroup`
+route returns `400 api.err.InvalidObject`. The working local GET is
+`/proxy/network/v2/api/site/{site}/apgroups`; it returns a plain JSON list with
+records containing `_id`, `name`, `device_macs`, `for_wlanconf`,
+`attr_no_delete`, and optional `attr_hidden_id`. The all-AP group is marked
+`for_wlanconf=false` and has `attr_hidden_id="default"`. Per-WLAN groups use
+`for_wlanconf=true` (the UI commonly names them `devices_ap_group`).
+
+| Method | Endpoint | Payload/status |
+|---|---|---|
+| `GET` | `/proxy/network/v2/api/site/{site}/apgroups` | Confirmed route and plain-list response |
+| `POST` | `/proxy/network/v2/api/site/{site}/apgroups` | Assumed: `{ "name": "<group name>", "device_macs": ["<AP MAC>"], "for_wlanconf": true }` |
+| `PUT` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Assumed same body as `POST` |
+| `DELETE` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Assumed; used only for safe rollback |
+
+The POST/PUT/DELETE bodies and behavior remain unverified. The MCP never adopts,
+updates, restores, or deletes groups with `attr_hidden_id` set,
+`attr_no_delete=true`, or `for_wlanconf=false`; it also avoids shared groups.
+The implementation is mock-tested and awaits live acceptance for writes.
+
+---
+
 ## Hotspot
 
 Endpoints for managing guest access via Hotspot vouchers.

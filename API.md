@@ -2787,6 +2787,18 @@ result = await mcp.call_tool("list_wlans", {
 ]
 ```
 
+#### `list_ap_groups`
+
+List AP groups for a site. Live read-only verification confirmed the local v2
+`/proxy/network/v2/api/site/{site}/apgroups` route and plain-list response.
+Create/update/delete use this route too, but the write payload remains assumed
+as `{name, device_macs, for_wlanconf: true}` and needs live acceptance. The
+all-AP group and protected groups are never modified or deleted.
+
+**Parameters:** `site_id` (string, required).
+
+**Returns:** List of AP group records, including group identifiers and members.
+
 #### `create_wlan`
 
 Create a new wireless network/SSID.
@@ -2802,6 +2814,7 @@ Create a new wireless network/SSID.
 - `wpa_mode` (string, optional): WPA mode (wpa, wpa2, wpa3) (default: wpa2)
 - `wpa_enc` (string, optional): WPA encryption (tkip, ccmp, ccmp-tkip) (default: ccmp)
 - `vlan_id` (integer, optional): VLAN ID for network isolation (1-4094)
+- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Resolves devices and creates or safely reuses an unshared per-WLAN AP group. Dry runs read and validate APs without writing. The legacy endpoint and payload are assumed and need live confirmation.
 - `hide_ssid` (boolean, optional): Hide SSID from broadcast (default: false)
 - **`confirm`** (boolean, required): Confirmation flag (must be True)
 - **`dry_run`** (boolean, optional): Preview without creating
@@ -2840,9 +2853,21 @@ Update an existing wireless network.
 - `wpa_mode` (string, optional): New WPA mode
 - `wpa_enc` (string, optional): New WPA encryption
 - `vlan_id` (integer, optional): New VLAN ID
+- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Updates an exclusive linked AP group or creates a new group when the current one is shared or uses all APs. Reads the WLAN and group back; attempts to restore or remove the AP group if the WLAN write or verification fails. The legacy endpoint and payload are assumed and need live confirmation.
 - `hide_ssid` (boolean, optional): Hide/show SSID
 - **`confirm`** (boolean, required): Confirmation flag
 - **`dry_run`** (boolean, optional): Preview without updating
+
+When targeting APs, `update_wlan` adopts an existing `devices`-mode group only
+when no other WLAN references it, regardless of the group's name; it replaces
+that group's member list. A group used by an `all`-mode WLAN or by another WLAN
+is left untouched.
+
+AP-targeted create/update currently reject a duplicate WLAN name on the site.
+UniFi can allow the same SSID on different networks, but these tools derive the
+group name from the WLAN name, so they reject that case to avoid sharing a
+group accidentally. Including `networkconf_id` in the deterministic group name
+is a possible future refinement.
 
 #### `delete_wlan`
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `list_ap_groups` and AP name/MAC targeting for `create_wlan` and `update_wlan`. Live read-only verification confirmed the v2 AP-group GET route and plain-list shape. Create/update/delete payloads remain assumed; protected, shared, and all-AP groups are not modified, and WLAN/group membership is read back with rollback on failed writes or verification.
+
 ## [0.13.0] - 2026-11-30
 
 ### Added

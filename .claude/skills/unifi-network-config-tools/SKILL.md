@@ -13,7 +13,7 @@ These tools read and change network configuration on the local gateway. Most of 
 |--------|-------|----------|
 | `src/tools/networks.py` | 4 | `get_network_details`, `list_vlans`, `get_subnet_info` |
 | `src/tools/network_config.py` | 3 | `create_network`, `update_network`, `delete_network` |
-| `src/tools/wifi.py` | 5 | `list_wlans`, `update_wlan`, `get_wlan_statistics` |
+| `src/tools/wifi.py` | 6 | `list_wlans`, `list_ap_groups`, `update_wlan`, `get_wlan_statistics` |
 | `src/tools/wans.py` | 6 | `list_wan_connections`, `create_dynamic_dns` |
 | `src/tools/dhcp_reservations.py` | 5 | `create_dhcp_reservation`, `remove_dhcp_reservation` |
 | `src/tools/dns_management.py` | 4 | `list_wan_dns`, `update_dns_filter` |
@@ -69,6 +69,8 @@ Do not hardcode `/proxy/network/api/s/...`. The client passes such a path throug
 
 - `update_network`
 - `update_wlan`
+- `create_wlan` and `update_wlan` accept `ap_names_or_macs` to resolve exact AP names or case-insensitive MACs. Live read-only verification confirmed GET `/v2/api/site/{site}/apgroups` returns a plain list; create/update/delete use that v2 path, with the write body `{name, device_macs, for_wlanconf: true}` still assumed. Never modify groups with `attr_hidden_id`, `attr_no_delete=true`, or `for_wlanconf=false`.
+- These AP-scoped WLAN writes reuse only an unshared linked group marked `for_wlanconf=true`. They never modify groups with `attr_hidden_id`, `attr_no_delete=true`, or `for_wlanconf=false`, or groups used by another WLAN or an `all`-mode WLAN. Dry runs read and validate APs without writes. After a write, read back the WLAN and group members; if verification or the WLAN write fails, delete a newly created group or restore the previous members. The GET path is confirmed by live read-only verification; write payload and behavior remain assumed.
 - `update_port_profile`
 - `set_device_port_overrides` (PUTs the whole device)
 - `update_site_to_site_vpn`

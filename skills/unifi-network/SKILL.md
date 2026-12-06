@@ -46,10 +46,17 @@ skills).
 | Tool | Description |
 |---|---|
 | `list_wlans` | List all wireless networks on a site |
+| `list_ap_groups` | List AP groups used to scope SSIDs to selected access points |
 | `get_wlan_statistics` | Client counts and traffic stats per SSID |
 | `create_wlan` | Create a new SSID |
 | `update_wlan` | Modify SSID (password, band, VLAN, guest policy…) |
 | `delete_wlan` | Delete an SSID (requires `confirm=True`) |
+
+For `create_wlan` and `update_wlan`, `ap_names_or_macs` can target exact AP
+names or MAC addresses. The legacy AP-group endpoint and payload are assumed
+and need live confirmation. Dry runs resolve APs without writing. Writes avoid
+shared and all-AP groups, read the WLAN and group back, and attempt to undo the
+group change if the WLAN write or verification fails.
 
 ## DHCP Reservations
 

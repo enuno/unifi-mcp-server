@@ -199,6 +199,7 @@
   "list_active_clients": "read",
   "list_alarms": "read",
   "list_all_sites_aggregated": "read",
+  "list_ap_groups": "read",
   "list_ap_neighbors_v2": "read",
   "list_backups": "read",
   "list_blocked_applications": "read",

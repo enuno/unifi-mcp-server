@@ -65,6 +65,7 @@ The integration API needs a site UUID; get it with `await client.resolve_site_id
 - **Full-object policy updates.** The v2 policy PUT needs the whole object. `update_firewall_policy` GETs the policy, merges the changes, removes `_id` and `predefined`, then PUTs. `create_firewall_policy` always sends a schedule with mode `ALWAYS`.
 - **Lockout protection is thin.** The only guard is that predefined policies cannot be updated or deleted. Nothing stops a rule that blocks management access. When you add a tool that can block traffic, make the dry run show exactly what will be blocked.
 - **Zones.** The API rejects a zone `description` (`api.request.unknown-property`), so the tool drops it. Every zone PUT must include `networkIds` and `name`.
+- **Network identifiers.** Zone create/update/assignment accepts a network `_id` or `external_id`, validates it against `/rest/networkconf` in dry runs and writes, and sends the matching `external_id` as integration `networkIds`. Firewall policy create/update accepts either ID form, validates it against the same list, and sends the internal `_id` in v2 `network_ids`. Policy targets must exist in `networkconf`, so VPN/WAN pseudo-networks absent from that list are rejected. These mappings are mock-tested; live controller acceptance is pending.
 - In `update_firewall_policy`, `port` and `port_group_id` cannot both be set.
 - Content filters cannot be created; the v2 endpoint returns 405 on POST.
 

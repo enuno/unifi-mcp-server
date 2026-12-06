@@ -86,6 +86,13 @@ def _patch(client: AsyncMock):
 
 def _router(policy: Any):
     async def get(endpoint: str) -> Any:
+        if endpoint.endswith("/rest/networkconf"):
+            return {
+                "data": [
+                    {"_id": "net-1", "external_id": "network-ext-1"},
+                    {"_id": "net-2", "external_id": "network-ext-2"},
+                ]
+            }
         if endpoint.endswith("/firewall/zone"):
             return ZONES
         return policy

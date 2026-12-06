@@ -9,6 +9,7 @@ from ..models.firewall_policy import FirewallPolicy, FirewallPolicyCreate, Firew
 from ..utils import (
     APIError,
     ResourceNotFoundError,
+    ValidationError,
     get_logger,
     log_audit,
     sanitize_log_message,
@@ -28,6 +29,41 @@ _zone_cache: dict[str, dict[str, str]] = {}
 _VALID_IP_VERSIONS = ("IPV4", "IPV6", "BOTH")
 _VALID_PORT_MATCHING_TYPES = ("ANY", "SPECIFIC", "OBJECT")
 _VALID_CONNECTION_STATE_TYPES = ("ALL", "RESPOND_ONLY", "CUSTOM")
+
+
+async def _load_network_id_map(client: UniFiClient, site_id: str) -> dict[str, str]:
+    """Load legacy network IDs and map both forms to the v2 internal ID."""
+    response = await client.get(f"/ea/sites/{site_id}/rest/networkconf")
+    items = response if isinstance(response, list) else response.get("data", [])
+    if isinstance(items, dict):
+        items = [items]
+    mapping: dict[str, str] = {}
+    for network in items:
+        if not isinstance(network, dict):
+            continue
+        internal_id = network.get("_id")
+        if not internal_id:
+            continue
+        internal_id = str(internal_id)
+        mapping[internal_id] = internal_id
+        if external_id := network.get("external_id"):
+            mapping[str(external_id)] = internal_id
+    return mapping
+
+
+def _resolve_policy_network_ids(
+    network_ids: list[str], mapping: dict[str, str], site_id: str
+) -> list[str]:
+    """Validate requested network IDs and return the v2 internal-ID form."""
+    resolved: list[str] = []
+    for network_id in network_ids:
+        internal_id = mapping.get(network_id)
+        if internal_id is None:
+            raise ValidationError(
+                f"Network identifier '{network_id}' was not found on site '{site_id}'"
+            )
+        resolved.append(internal_id)
+    return resolved
 
 
 def _build_match_target(
@@ -691,6 +727,17 @@ async def create_firewall_policy(
             if not client.is_authenticated:
                 await client.authenticate()
 
+            if source_network_ids or destination_network_ids:
+                network_id_map = await _load_network_id_map(client, site_id)
+                if source_network_ids is not None:
+                    source_network_ids = _resolve_policy_network_ids(
+                        source_network_ids, network_id_map, site_id
+                    )
+                if destination_network_ids is not None:
+                    destination_network_ids = _resolve_policy_network_ids(
+                        destination_network_ids, network_id_map, site_id
+                    )
+
             # Resolve zone identifiers to the internal _ids the v2 API
             # requires (accepting zone name / external UUID / internal _id).
             resolved_source_zone = (
@@ -1078,6 +1125,17 @@ async def update_firewall_policy(
 
         # Normalize site UUID to short-name for API endpoint (Bug #73)
         normalized_site_id = client._site_uuid_to_name.get(site_id, site_id)
+
+        if source_network_ids or destination_network_ids:
+            network_id_map = await _load_network_id_map(client, normalized_site_id)
+            if source_network_ids is not None:
+                source_target_overrides["network_ids"] = _resolve_policy_network_ids(
+                    source_network_ids, network_id_map, normalized_site_id
+                )
+            if destination_network_ids is not None:
+                destination_target_overrides["network_ids"] = _resolve_policy_network_ids(
+                    destination_network_ids, network_id_map, normalized_site_id
+                )
 
         # Resolve zone identifiers to internal _ids (accepts name, UUID, or
         # ObjectId — same flexibility as create_firewall_policy).

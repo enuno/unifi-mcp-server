@@ -1507,6 +1507,8 @@ Create a new firewall policy on a site.
 
 **Response:** Returns created policy with all fields including `id`, `index`, and `metadata`.
 
+**Network ID mapping:** The MCP firewall policy tools accept either the legacy network `_id` or `external_id`, validate each against `/ea/sites/{site}/rest/networkconf`, and send the internal `_id` in v2 `source.network_ids` and `destination.network_ids`. Policy targets must be present in `networkconf`; VPN/WAN pseudo-networks that are not listed there are rejected. Zone create/update/assignment uses the same legacy list to validate IDs, then sends `external_id` values as integration `networkIds`. These mappings are covered by mocked unit tests; controller acceptance remains open.
+
 ### Get Firewall Policy
 
 Retrieve specific firewall policy.

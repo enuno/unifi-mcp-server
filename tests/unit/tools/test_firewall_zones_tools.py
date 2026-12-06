@@ -184,6 +184,14 @@ class TestCreateFirewallZone:
             mock_instance.is_authenticated = False
             mock_instance.authenticate = AsyncMock()
             mock_instance.resolve_site_id = AsyncMock(return_value="default")
+            mock_instance.get = AsyncMock(
+                return_value={
+                    "data": [
+                        {"_id": "net-001", "external_id": "network-ext-001"},
+                        {"_id": "net-002", "external_id": "network-ext-002"},
+                    ]
+                }
+            )
             mock_instance.post = AsyncMock(return_value={"data": created_zone})
 
             result = await create_firewall_zone(
@@ -195,6 +203,10 @@ class TestCreateFirewallZone:
             )
 
             assert "net-001" in result["networks"]
+            assert mock_instance.post.await_args.kwargs["json_data"]["networkIds"] == [
+                "network-ext-001",
+                "network-ext-002",
+            ]
 
 
 class TestUpdateFirewallZone:
@@ -366,8 +378,7 @@ class TestAssignNetworkToZone:
     async def test_assign_network_to_zone_success(self, mock_settings, sample_firewall_zones):
         from src.tools.firewall_zones import assign_network_to_zone
 
-        # Use UUID-format IDs so _resolve_network_uuid passes through
-        # without hitting the legacy API.
+        # UUIDs still need to match a network in the legacy list.
         net_existing = "aaaaaaaa-bbbb-cccc-dddd-000000000001"
         net_new = "aaaaaaaa-bbbb-cccc-dddd-000000000099"
         zone_data = {"networkIds": [net_existing], "name": "LAN"}
@@ -384,6 +395,13 @@ class TestAssignNetworkToZone:
             mock_instance.resolve_site_id = AsyncMock(return_value="default")
 
             def get_side_effect(endpoint):
+                if endpoint.endswith("/rest/networkconf"):
+                    return {
+                        "data": [
+                            {"_id": "net-existing", "external_id": net_existing},
+                            {"_id": "net-new", "external_id": net_new},
+                        ]
+                    }
                 if f"networks/{net_new}" in endpoint:
                     return network_data
                 return zone_data
@@ -423,7 +441,18 @@ class TestAssignNetworkToZone:
             mock_instance.is_authenticated = False
             mock_instance.authenticate = AsyncMock()
             mock_instance.resolve_site_id = AsyncMock(return_value="default")
-            mock_instance.get = AsyncMock(return_value=zone_data)
+            mock_instance.get = AsyncMock(
+                side_effect=[
+                    {
+                        "data": [
+                            {"_id": "net-001", "external_id": net_001},
+                            {"_id": "net-002", "external_id": net_002},
+                        ]
+                    },
+                    {"data": {"name": "Test Network"}},
+                    zone_data,
+                ]
+            )
 
             result = await assign_network_to_zone(
                 "default",
@@ -449,7 +478,13 @@ class TestAssignNetworkToZone:
             mock_instance.is_authenticated = False
             mock_instance.authenticate = AsyncMock()
             mock_instance.resolve_site_id = AsyncMock(return_value="default")
-            mock_instance.get = AsyncMock(return_value=zone_data)
+            mock_instance.get = AsyncMock(
+                side_effect=[
+                    {"data": [{"_id": "net-new", "external_id": net_new}]},
+                    {"data": {"name": "Test Network"}},
+                    zone_data,
+                ]
+            )
 
             result = await assign_network_to_zone(
                 "default",

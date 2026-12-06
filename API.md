@@ -2350,6 +2350,7 @@ Zone-Based Firewall provides modern, scalable network security by grouping netwo
 
 - **Zones:** Logical groups of networks (e.g., Internal, External, Gateway, VPN, Hotspot, DMZ)
 - **Network Assignment:** Assign networks to zones for organization
+- **Network identifiers:** Zone create/update/assignment accepts a network `_id` or `external_id` and validates it against the site's `networkconf` list, including during dry runs. Firewall policy create/update accepts either form and sends the internal `_id` required by the v2 policy API. Policy targets must be actual entries in `networkconf`; VPN/WAN pseudo-networks are rejected.
 - **Zone-to-Zone Policies:** Must be configured manually in UniFi Console UI
 - **Application Blocking:** Use DPI categories at network level instead
 
@@ -2404,7 +2405,7 @@ Create a new firewall zone.
 - `site_id` (string, required): Site identifier
 - `name` (string, required): Zone name
 - `description` (string, optional): Zone description
-- `network_ids` (array, optional): Network IDs to assign
+- `network_ids` (array, optional): Existing network `_id` or `external_id` values to assign. IDs are checked against the site's networks during dry runs and writes; the zone API receives `external_id` values. An empty list clears all networks.
 - `confirm` (boolean, required): Must be `true`
 - `dry_run` (boolean, optional): Preview changes
 
@@ -2444,7 +2445,7 @@ Update an existing zone's name, description, or networks.
 - `firewall_zone_id` (string, required): Zone ID
 - `name` (string, optional): New zone name
 - `description` (string, optional): New description
-- `network_ids` (array, optional): Updated network list
+- `network_ids` (array, optional): Replacement list of existing network `_id` or `external_id` values. IDs are checked against the site's networks during dry runs and writes; `[]` clears the zone's network list.
 - `confirm` (boolean, required): Must be `true`
 - `dry_run` (boolean, optional): Preview changes
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `list_ap_groups` and AP name/MAC targeting for `create_wlan` and `update_wlan`. Live read-only verification confirmed the v2 AP-group GET route and plain-list shape. Create/update/delete payloads remain assumed; protected, shared, and all-AP groups are not modified, and WLAN/group membership is read back with rollback on failed writes or verification.
+- Firewall zone create/update/assignment and firewall policy create/update validate network identifiers in dry runs and writes. They accept network `_id` or `external_id`, translating to the identifier form required by each API. Firewall policy targets must be in `networkconf`, so VPN/WAN pseudo-networks are rejected.
 
 ## [0.13.0] - 2026-11-30
 

@@ -130,6 +130,7 @@
           "locate_device",
           "run_speed_test",
           "set_ap_radio_channel",
+          "set_device_port_native_network",
           "set_device_port_overrides",
           "update_port_profile"
         ]
@@ -284,6 +285,7 @@
           "create_dhcp_reservation",
           "create_dynamic_dns",
           "create_network",
+          "set_device_port_native_network",
           "set_device_port_overrides",
           "update_dns_filter",
           "update_network",

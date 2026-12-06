@@ -686,6 +686,13 @@
         "destructive": false,
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
+        "toolName": "set_device_port_native_network"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
         "toolName": "set_device_port_overrides"
       },
       {
@@ -1171,9 +1178,9 @@
         "toolName": "health_check"
       }
     ],
-    "toolCount": 367,
+    "toolCount": 368,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 97
+    "writeToolCount": 98
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",
@@ -22446,6 +22453,115 @@
         "type": "object"
       },
       "name": "set_current_protect_arm_profile",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Set one switch port's native network using an existing suitable profile.\n\nA suitable profile already targets the requested native network, uses\n``tagged_vlan_mgmt='block_all'``, and has no tagged networks. If multiple\nprofiles qualify, pass ``portconf_id`` to select one explicitly. This tool\nnever creates or edits port profiles.",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": true,
+            "device_id": "example-id",
+            "dry_run": true,
+            "native_networkconf_id": "example-id",
+            "port_idx": 1,
+            "site_id": "example-id"
+          },
+          "tool": "set_device_port_native_network"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_tagged_loss": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "If true, allow switching when tagged-network loss is possible"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Must be true to apply the change (required unless dry_run)"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "device_id": {
+            "description": "Device ID, external ID, or MAC address",
+            "type": "string"
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview the profile assignment without writing"
+          },
+          "native_networkconf_id": {
+            "description": "Network ID to use as the port's native network",
+            "type": "string"
+          },
+          "port_idx": {
+            "description": "1-based device port index",
+            "type": "integer"
+          },
+          "portconf_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional existing profile ID to select explicitly"
+          },
+          "site_id": {
+            "description": "Site identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "device_id",
+          "port_idx",
+          "native_networkconf_id"
+        ],
+        "type": "object"
+      },
+      "name": "set_device_port_native_network",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"

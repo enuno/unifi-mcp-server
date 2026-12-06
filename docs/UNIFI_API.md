@@ -485,6 +485,10 @@ Retrieve a paginated list of local sites managed by this Network application.
 
 Endpoints to list, inspect, and interact with UniFi devices.
 
+### Legacy Switch Port Profile Implementation
+
+The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile, reads the device and profile back, and checks that other port overrides remain unchanged. These tool behaviors are covered by mocked unit tests; the legacy endpoint payloads have not been accepted against a live controller as part of this change.
+
 ### List Devices Pending Adoption
 
 - **Method:** `GET`

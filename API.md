@@ -1061,6 +1061,44 @@ Snapshot capture, media stream helpers, talkback, and PTZ operations remain road
 
 ### Device Management Tools
 
+#### `get_device_port_overrides`
+
+Read a switch's port overrides and port table. Each override is joined to its existing port profile and includes `profile_name`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`, while retaining the original override fields.
+
+**Parameters:** `site_id`, `device_id`
+
+`set_device_port_overrides` PUTs the full device record and reads `stat/device` back to verify that requested override fields appeared. A mismatch raises an error stating that the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch.
+
+#### `set_device_port_native_network`
+
+Set one switch port's native network by assigning an existing port profile. It does not create or edit profiles. The selected profile must already target the requested network, use `tagged_vlan_mgmt="block_all"`, and have no tagged networks. If several profiles qualify, pass `portconf_id`; otherwise the tool reports the candidate IDs and names. If no profile qualifies, it reports matching profiles and why they were rejected.
+
+**Parameters:**
+
+- `site_id` (string, required): Site identifier
+- `device_id` (string, required): Device ID, external ID, or MAC address
+- `port_idx` (integer, required): 1-based port index
+- `native_networkconf_id` (string, required): Target native network ID
+- `portconf_id` (string, optional): Existing profile ID to select explicitly
+- `allow_tagged_loss` (boolean, optional): Default `false`; must be explicitly enabled if the current profile may carry tagged networks or cannot be determined. String values `"true"` and `"false"` are accepted.
+- `confirm` (boolean, required): Must be `true` to apply
+- `dry_run` (boolean, optional): Preview the old and new profile IDs, profile summaries, and native network
+
+The result and dry-run plan include old/new profile summaries (name, native network, tagged mode and IDs, and PoE mode). The effective current profile comes from the port override or, if absent, the matching `port_table` entry. A profile whose `tagged_vlan_mgmt` is not `block_all`, has tagged network IDs, or cannot be identified requires `allow_tagged_loss=true`. The write merges only the selected port's `portconf_id` into the full override list, preserves other port fields, then reads the device and profile back. It verifies the target port's other override fields and all other ports stayed unchanged. Verification errors say the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch.
+
+**Example:**
+
+```python
+preview = await mcp.call_tool("set_device_port_native_network", {
+    "site_id": "default",
+    "device_id": "device-id",
+    "port_idx": 3,
+    "native_networkconf_id": "network-target",
+    "portconf_id": "profile-id",
+    "dry_run": True
+})
+```
+
 #### `get_device_details`
 
 Get detailed information for a specific device.

@@ -18,7 +18,7 @@ These tools read and change network configuration on the local gateway. Most of 
 | `src/tools/dhcp_reservations.py` | 5 | `create_dhcp_reservation`, `remove_dhcp_reservation` |
 | `src/tools/dns_management.py` | 4 | `list_wan_dns`, `update_dns_filter` |
 | `src/tools/qos.py` | 3 | `list_traffic_routes`, `configure_smart_queue` |
-| `src/tools/port_profiles.py` | 8 | `update_port_profile`, `set_device_port_overrides` |
+| `src/tools/port_profiles.py` | 9 | `update_port_profile`, `set_device_port_overrides`, `set_device_port_native_network` |
 | `src/tools/switching.py` | 6 | `list_switch_stacks`, `get_lag_details` (reads only) |
 | `src/tools/vpn.py` | 2 | `list_vpn_tunnels`, `list_vpn_servers` |
 | `src/tools/site_vpn.py` | 3 | `get_site_to_site_vpn`, `update_site_to_site_vpn` |
@@ -72,7 +72,8 @@ Do not hardcode `/proxy/network/api/s/...`. The client passes such a path throug
 - `create_wlan` and `update_wlan` accept `ap_names_or_macs` to resolve exact AP names or case-insensitive MACs. Live read-only verification confirmed GET `/v2/api/site/{site}/apgroups` returns a plain list; create/update/delete use that v2 path, with the write body `{name, device_macs, for_wlanconf: true}` still assumed. Never modify groups with `attr_hidden_id`, `attr_no_delete=true`, or `for_wlanconf=false`.
 - These AP-scoped WLAN writes reuse only an unshared linked group marked `for_wlanconf=true`. They never modify groups with `attr_hidden_id`, `attr_no_delete=true`, or `for_wlanconf=false`, or groups used by another WLAN or an `all`-mode WLAN. Dry runs read and validate APs without writes. After a write, read back the WLAN and group members; if verification or the WLAN write fails, delete a newly created group or restore the previous members. The GET path is confirmed by live read-only verification; write payload and behavior remain assumed.
 - `update_port_profile`
-- `set_device_port_overrides` (PUTs the whole device)
+- `set_device_port_overrides` (PUTs the whole device and verifies requested fields using `stat/device` read-back; mismatch means the write was applied and state was not rolled back)
+- `set_device_port_native_network` (assigns one existing port profile, then reads the device and profile back)
 - `update_site_to_site_vpn`
 
 Rules for them:
@@ -81,6 +82,8 @@ Rules for them:
 - Take a record from a list reply with `first_response_item()` (`src/utils/helpers.py`), never with `[0]`.
 - The controller rewrites some fields on its own. `port_profiles` re-reads the record and reports the differences (`_stored_value_warnings`). Do the same when you add a read-modify-write tool.
 - `set_device_port_overrides(merge=False)` replaces every override, and the `dns_filters` list in `update_dns_filter` replaces the whole list. Say so in the docstring of any argument that replaces a list.
+- `get_device_port_overrides` joins each override to its existing profile and preserves raw override fields while adding profile name, native network, tagged VLAN, and excluded-network details.
+- `set_device_port_native_network` only uses existing profiles with the requested native network, `tagged_vlan_mgmt="block_all"`, and no tagged networks. Multiple suitable profiles require an explicit `portconf_id`; no match fails with rejected profile details. The effective old profile comes from the override or the matching `port_table` entry. If it is unknown, has tagged network IDs, or its tagged mode is not `block_all`, the caller must explicitly set `allow_tagged_loss=True` (string booleans are coerced too). The plan and result include old/new profile summaries. It changes only one port, preserves other target-port fields and the complete list, then reads the device and profile back. Verification errors say the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch. No profile is created implicitly. Mock-tested; live acceptance remains open.
 
 **Partial updates.** `update_wan_dns` and `configure_smart_queue` send only the changed fields to `rest/networkconf`. DHCP sends partial fields to `rest/user`.
 

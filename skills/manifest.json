@@ -217,6 +217,7 @@
           "remove_dhcp_reservation"
         ],
         "read": [
+          "get_client_ap_lock",
           "get_client_details",
           "get_client_statistics",
           "get_dhcp_reservation",
@@ -239,12 +240,14 @@
         ],
         "write": [
           "authorize_guest",
+          "clear_client_ap_lock",
           "create_dhcp_reservation",
           "create_network",
           "create_vouchers",
           "create_wlan",
           "limit_bandwidth",
           "reconnect_client",
+          "set_client_ap_lock",
           "unblock_client",
           "update_dhcp_reservation",
           "update_dns_filter",

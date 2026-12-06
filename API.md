@@ -2678,6 +2678,24 @@ Force a client to reconnect.
 
 **Parameters:** `site_id`, `client_mac`, **`confirm`**, **`dry_run`**
 
+#### Client AP lock
+
+`get_client_ap_lock(site_id, client_mac)` reads the saved fixed-AP lock and the current AP association from `stat/sta`; it also resolves the configured AP name when the AP is present. `set_client_ap_lock(site_id, client_mac, ap_name_or_mac, confirm=False, dry_run=False, allow_offline_ap=False)` accepts an exact AP name or MAC and only resolves UAP devices. Its dry-run and applied result include the resolved AP name, MAC, and AP state. By default, only an online AP can be selected; `allow_offline_ap=True` explicitly permits adopting or offline APs. `clear_client_ap_lock(site_id, client_mac, confirm=False, dry_run=False)` disables the lock.
+
+The assumed legacy `rest/user` fields are `fixed_ap_enabled` and `fixed_ap_mac`, written with PUT to `rest/user/{_id}`. Clearing sends `fixed_ap_enabled=false` and retains the saved MAC in the request, but the controller may blank it; clear verification checks only the disabled flag. Set verifies both lock fields, and both writes verify that all other user fields remain unchanged. The fixed-AP fields/write shape and mapping of `stat/device` state 1 to online, 2 to adopting, and other or missing states to offline are assumed, to be confirmed live. A locked client cannot roam and loses WiFi connectivity if the selected AP is offline.
+
+**Example:**
+
+```python
+preview = await mcp.call_tool("set_client_ap_lock", {
+    "site_id": "default",
+    "client_mac": "aa:bb:cc:00:00:01",
+    "ap_name_or_mac": "Test AP",
+    "allow_offline_ap": False,
+    "dry_run": True
+})
+```
+
 #### `bulk_client_action`
 
 Apply one action to several clients at once, reporting each client

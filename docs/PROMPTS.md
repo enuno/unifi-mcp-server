@@ -231,7 +231,9 @@ The rendered plan covers the current-state evidence to gather, the exact
 scope, the dependencies and risks, the tool calls that would apply the change,
 the dry-run procedure, the validation checks, the rollback plan and the
 approval required. For gateway-wide mDNS proxy changes, it calls out that
-casting and service discovery are affected across all networks. It calls no
+casting and service discovery are affected across all networks. For client AP
+locks, it explains that the client cannot roam and loses WiFi if the AP is
+offline, and includes the original lock state in rollback. It calls no
 mutating tool.
 
 ### protect_health_check

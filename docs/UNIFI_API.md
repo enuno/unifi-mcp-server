@@ -4674,3 +4674,18 @@ unconfirmed. Other combinations are returned as `mode="unknown"` with the raw
 record. Tools accept `_id` or `external_id` as input, preserve the full record,
 and verify unrelated fields after writes. Mode and PUT behavior still need
 live acceptance.
+
+## Client fixed-AP lock (MCP assumption)
+
+The MCP tools assume the legacy `rest/user` client record contains
+`fixed_ap_enabled` and `fixed_ap_mac`, updated with PUT to
+`rest/user/{_id}`. Clearing sends `fixed_ap_enabled=false` and includes the
+saved MAC in the request, but the controller may blank that MAC on read-back;
+clear verification checks only the disabled flag. Set verifies both fixed-AP
+fields, and both operations compare all other user fields with the pre-write
+record. AP selection reuses the shared UAP-only resolver over one
+`stat/device` read; `stat/sta` supplies the currently associated `ap_mac`
+separately from the saved lock. State 1 is assumed online, state 2 adopting,
+and other or missing states offline; this mapping needs live confirmation.
+Non-online APs require explicit `allow_offline_ap=True`. A locked client
+cannot roam and loses WiFi if the selected AP is offline.

@@ -57,7 +57,7 @@
       "For destructive skills, supply confirm=true and optional dry_run=true for preview."
     ],
     "readOnly": false,
-    "readToolCount": 218,
+    "readToolCount": 219,
     "resourceCount": 6,
     "resources": [
       {
@@ -301,6 +301,13 @@
         "destructive": false,
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
+        "toolName": "clear_client_ap_lock"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
         "toolName": "limit_bandwidth"
       },
       {
@@ -309,6 +316,13 @@
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
         "toolName": "reconnect_client"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
+        "toolName": "set_client_ap_lock"
       },
       {
         "confirmationLevel": "required",
@@ -1185,9 +1199,9 @@
         "toolName": "health_check"
       }
     ],
-    "toolCount": 370,
+    "toolCount": 373,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 99
+    "writeToolCount": 101
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",
@@ -2341,6 +2355,79 @@
         "type": "object"
       },
       "name": "cancel_device_migration",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Clear a client's fixed-AP lock.\n\nThe assumed clear operation disables the lock and includes the saved AP\nMAC in the request. The controller may blank that MAC on read-back; only\nthe disabled flag and preservation of other user fields are verified.",
+      "examples": [
+        {
+          "arguments": {
+            "client_mac": "example-client_mac",
+            "confirm": true,
+            "dry_run": true,
+            "site_id": "example-id"
+          },
+          "tool": "clear_client_ap_lock"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client_mac": {
+            "description": "Existing client MAC address",
+            "type": "string"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Must be true to apply the change"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview without writing"
+          },
+          "site_id": {
+            "description": "Site identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "client_mac"
+        ],
+        "type": "object"
+      },
+      "name": "clear_client_ap_lock",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"
@@ -9809,6 +9896,53 @@
         "type": "object"
       },
       "name": "get_carrier_subscriber",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Read a client's fixed-AP lock and current station association.",
+      "examples": [
+        {
+          "arguments": {
+            "client_mac": "example-client_mac",
+            "site_id": "example-id"
+          },
+          "tool": "get_client_ap_lock"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client_mac": {
+            "description": "Client MAC address",
+            "type": "string"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "description": "Site identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "client_mac"
+        ],
+        "type": "object"
+      },
+      "name": "get_client_ap_lock",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"
@@ -22434,6 +22568,97 @@
         "type": "object"
       },
       "name": "set_ap_radio_channel",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Lock a wireless client to a specific AP.\n\nA locked client cannot roam and loses WiFi connectivity if that AP is\noffline. AP selectors resolve against UAP devices by exact name or MAC.\nThe legacy state mapping treats stat/device state 1 as online, 2 as\nadopting, and other or missing states as offline; this is assumed, to be\nconfirmed live. Non-online APs require allow_offline_ap=True.\nThe legacy user-record fields and write shape are assumed, to be\nconfirmed live.",
+      "examples": [
+        {
+          "arguments": {
+            "ap_name_or_mac": "example-ap_name_or_mac",
+            "client_mac": "example-client_mac",
+            "confirm": true,
+            "dry_run": true,
+            "site_id": "example-id"
+          },
+          "tool": "set_client_ap_lock"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_offline_ap": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Permit selecting an adopting or offline AP"
+          },
+          "ap_name_or_mac": {
+            "description": "Exact AP name or case-insensitive AP MAC",
+            "type": "string"
+          },
+          "client_mac": {
+            "description": "Existing client MAC address",
+            "type": "string"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Must be true to apply the change"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Resolve the client/AP and preview without writing"
+          },
+          "site_id": {
+            "description": "Site identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "client_mac",
+          "ap_name_or_mac"
+        ],
+        "type": "object"
+      },
+      "name": "set_client_ap_lock",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"

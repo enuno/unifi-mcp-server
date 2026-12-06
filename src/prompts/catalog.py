@@ -922,6 +922,8 @@ WORKFLOWS: tuple[WorkflowSpec, ...] = (
             "what stays untouched. Note explicitly anything you could not read.",
             "List the dependencies and risks of the change, including which clients, "
             "SSIDs, policies or reservations are affected, and what could break.",
+            "If a client is locked to an AP, explain that it cannot roam and loses WiFi "
+            "if that AP is offline; include the client's original lock state in rollback.",
             "If the change is gateway-wide mDNS proxy configuration, explicitly state "
             "that it affects casting and service discovery across all networks.",
             "Name the exact tool calls that would apply the change, with their "
@@ -957,6 +959,8 @@ WORKFLOWS: tuple[WorkflowSpec, ...] = (
             "update_port_forward",
             "update_dns_filter",
             "update_wan_dns",
+            "set_client_ap_lock",
+            "clear_client_ap_lock",
         ),
         planning_only=True,
     ),

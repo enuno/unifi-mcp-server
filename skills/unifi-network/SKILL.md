@@ -24,10 +24,22 @@ skills).
 | `block_client` | Block a client from the network |
 | `unblock_client` | Remove a block from a client |
 | `reconnect_client` | Force reconnect a wireless client |
+| `get_client_ap_lock` | Read saved AP lock and current station AP |
+| `set_client_ap_lock` | Lock a wireless client to a named or identified AP |
+| `clear_client_ap_lock` | Clear the fixed-AP lock |
 | `bulk_client_action` | Block, unblock, reconnect or forget several clients at once, reported per client |
 | `list_client_connection_events` | Client connection and disconnection events, with the AP, WLAN and channel used |
 | `authorize_guest` | Authorize a guest client through the captive portal |
 | `limit_bandwidth` | Apply upload/download bandwidth limits to a client |
+
+A locked client cannot roam and loses WiFi if the selected AP is offline.
+Setting a lock reports the resolved AP name, MAC, and state, and rejects an
+adopting/offline AP unless `allow_offline_ap=True` is explicit. AP state mapping
+(state 1 online, 2 adopting, other/missing offline) is assumed and needs live
+acceptance. Before setting a lock, confirm the selected AP and record the
+client's original lock state; restore that state after the change. Clear sends
+the previous MAC but the controller may blank it; only the disabled flag is
+verified.
 
 ## Networks & VLANs
 

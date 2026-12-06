@@ -16,6 +16,7 @@ from ..utils import (
     validate_limit_offset,
     validate_site_id,
 )
+from ..utils.access_points import resolve_ap_macs as _resolve_ap_macs
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.verify import poll_until
 
@@ -289,35 +290,6 @@ async def _rollback_unidentified_ap_group(
         return True
     except Exception:
         return False
-
-
-async def _resolve_ap_macs(
-    client: UniFiClient, site_id: str, ap_names_or_macs: list[str]
-) -> list[str]:
-    """Resolve exact AP names or case-insensitive MACs against UAP devices."""
-    if not ap_names_or_macs:
-        raise ValidationError("ap_names_or_macs must contain at least one access point")
-    devices = _response_items(await client.get(f"/ea/sites/{site_id}/stat/device"))
-    aps = [device for device in devices if str(device.get("type", "")).lower() == "uap"]
-    resolved: list[str] = []
-    for identifier in ap_names_or_macs:
-        by_mac = [
-            device
-            for device in aps
-            if str(device.get("mac", "")).casefold() == identifier.casefold()
-        ]
-        matches = by_mac or [device for device in aps if device.get("name") == identifier]
-        if not matches:
-            raise ResourceNotFoundError("access point", identifier)
-        if len(matches) > 1:
-            raise ValidationError(f"Access point name '{identifier}' is ambiguous")
-        mac = matches[0].get("mac")
-        if not mac:
-            raise ValidationError(f"Access point '{identifier}' has no MAC address")
-        normalized_mac = str(mac).lower()
-        if normalized_mac not in resolved:
-            resolved.append(normalized_mac)
-    return resolved
 
 
 async def _prepare_ap_group(

@@ -4653,3 +4653,24 @@ parameter per tool (from `list_hosts`), no writes:
 - `POST /v1/carrier/subscribers/{id}/suspend` (optional `reason`) → `suspend_carrier_subscriber`
 
 New tool exposure profiles `mobility`, `innerspace`, `carrier` (via `UNIFI_PROFILE`).
+
+## Gateway-wide mDNS proxy setting (GET confirmed; PUT and mode mapping partly assumed)
+
+Live read-only verification confirmed GET at `/proxy/network/api/s/{site}/rest/setting/mdns`.
+It returns `{meta:{rc:"ok"}, data:[{_id,key:"mdns",site_id,mode,
+predefined_services,custom_services,enabled_for_network_ids,enabled_for}]}`.
+The write path `/proxy/network/api/s/{site}/rest/setting/mdns/{_id}` remains
+assumed; if it is rejected, try PUT to the collection
+`/proxy/network/api/s/{site}/rest/setting/mdns`. The separate
+`mdnsProxyConfiguration` field in WiFi Broadcast applies to an individual
+broadcast and does not confirm this gateway-wide setting.
+
+Live read-only verification confirmed custom mode uses `mode="all"`, `enabled_for="some"`,
+and internal network `_id` values in `enabled_for_network_ids`; a two-network
+custom setting remains `mode="all"`. `enabled_for="all"` is presumed to mean
+all networks and maps to public `auto` when the ID list is empty. Public `off`
+maps to `enabled_for="none"` with an empty ID list as a best guess; this is
+unconfirmed. Other combinations are returned as `mode="unknown"` with the raw
+record. Tools accept `_id` or `external_id` as input, preserve the full record,
+and verify unrelated fields after writes. Mode and PUT behavior still need
+live acceptance.

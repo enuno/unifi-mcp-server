@@ -13,6 +13,7 @@ These tools read and change network configuration on the local gateway. Most of 
 |--------|-------|----------|
 | `src/tools/networks.py` | 4 | `get_network_details`, `list_vlans`, `get_subnet_info` |
 | `src/tools/network_config.py` | 3 | `create_network`, `update_network`, `delete_network` |
+| `src/tools/mdns_proxy.py` | 2 | `get_mdns_proxy_settings`, `set_mdns_proxy_settings` |
 | `src/tools/wifi.py` | 6 | `list_wlans`, `list_ap_groups`, `update_wlan`, `get_wlan_statistics` |
 | `src/tools/wans.py` | 6 | `list_wan_connections`, `create_dynamic_dns` |
 | `src/tools/dhcp_reservations.py` | 5 | `create_dhcp_reservation`, `remove_dhcp_reservation` |
@@ -26,7 +27,7 @@ These tools read and change network configuration on the local gateway. Most of 
 ## Registration and modes
 
 - Every public `async def` is a tool (`register_module_tools()` in `src/tool_registry.py`). `port_profiles.get_device_by_mac` is public, so it is a tool too. Name helpers with a leading `_`.
-- All 11 modules are in `_LOCAL_TOOL_MODULES` (`src/main.py`). None of them exists in cloud modes.
+- The network configuration modules are in `_LOCAL_TOOL_MODULES` (`src/main.py`). None of them exists in cloud modes.
 - Some tools also refuse non-local modes at run time with a `_ensure_local_api()` helper: DHCP, DNS, Dynamic DNS and traffic routes.
 - `UNIFI_PROFILE` sets in `src/main.py`:
 
@@ -69,6 +70,7 @@ Do not hardcode `/proxy/network/api/s/...`. The client passes such a path throug
 
 - `update_network`
 - `update_wlan`
+- `set_mdns_proxy_settings` (gateway-wide mode/network update; preserves other setting keys and reads back to verify; legacy GET is confirmed, PUT path and off/auto mapping are partly assumed)
 - `create_wlan` and `update_wlan` accept `ap_names_or_macs` to resolve exact AP names or case-insensitive MACs. Live read-only verification confirmed GET `/v2/api/site/{site}/apgroups` returns a plain list; create/update/delete use that v2 path, with the write body `{name, device_macs, for_wlanconf: true}` still assumed. Never modify groups with `attr_hidden_id`, `attr_no_delete=true`, or `for_wlanconf=false`.
 - These AP-scoped WLAN writes reuse only an unshared linked group marked `for_wlanconf=true`. They never modify groups with `attr_hidden_id`, `attr_no_delete=true`, or `for_wlanconf=false`, or groups used by another WLAN or an `all`-mode WLAN. Dry runs read and validate APs without writes. After a write, read back the WLAN and group members; if verification or the WLAN write fails, delete a newly created group or restore the previous members. The GET path is confirmed by live read-only verification; write payload and behavior remain assumed.
 - `update_port_profile`
@@ -84,6 +86,7 @@ Rules for them:
 - `set_device_port_overrides(merge=False)` replaces every override, and the `dns_filters` list in `update_dns_filter` replaces the whole list. Say so in the docstring of any argument that replaces a list.
 - `get_device_port_overrides` joins each override to its existing profile and preserves raw override fields while adding profile name, native network, tagged VLAN, and excluded-network details.
 - `set_device_port_native_network` only uses existing profiles with the requested native network, `tagged_vlan_mgmt="block_all"`, and no tagged networks. Multiple suitable profiles require an explicit `portconf_id`; no match fails with rejected profile details. The effective old profile comes from the override or the matching `port_table` entry. If it is unknown, has tagged network IDs, or its tagged mode is not `block_all`, the caller must explicitly set `allow_tagged_loss=True` (string booleans are coerced too). The plan and result include old/new profile summaries. It changes only one port, preserves other target-port fields and the complete list, then reads the device and profile back. Verification errors say the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch. No profile is created implicitly. Mock-tested; live acceptance remains open.
+- `get_mdns_proxy_settings` and `set_mdns_proxy_settings` use confirmed GET `/rest/setting/mdns` with the legacy `{meta, data:[record]}` shape. PUT `/rest/setting/mdns/{_id}` is assumed; try PUT to the collection as the fallback. This gateway-wide setting affects casting and service discovery across all networks. Inputs accept network `_id` or `external_id`, and the custom wire list uses internal `_id` values. Custom is confirmed as `mode=all, enabled_for=some`; `enabled_for=all` with no IDs mapping to auto is presumed. Off as `enabled_for=none` is an unconfirmed best guess. Unknown current combinations remain readable with raw settings. Writes preserve unrelated keys and verify them on read-back.
 
 **Partial updates.** `update_wan_dns` and `configure_smart_queue` send only the changed fields to `rest/networkconf`. DHCP sends partial fields to `rest/user`.
 

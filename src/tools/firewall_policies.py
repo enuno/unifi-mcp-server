@@ -15,6 +15,7 @@ from ..utils import (
     sanitize_log_message,
     validate_site_id,
 )
+from ..utils.network_ids import load_network_id_map
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.validators import coerce_bool, validate_limit_offset
 
@@ -29,26 +30,6 @@ _zone_cache: dict[str, dict[str, str]] = {}
 _VALID_IP_VERSIONS = ("IPV4", "IPV6", "BOTH")
 _VALID_PORT_MATCHING_TYPES = ("ANY", "SPECIFIC", "OBJECT")
 _VALID_CONNECTION_STATE_TYPES = ("ALL", "RESPOND_ONLY", "CUSTOM")
-
-
-async def _load_network_id_map(client: UniFiClient, site_id: str) -> dict[str, str]:
-    """Load legacy network IDs and map both forms to the v2 internal ID."""
-    response = await client.get(f"/ea/sites/{site_id}/rest/networkconf")
-    items = response if isinstance(response, list) else response.get("data", [])
-    if isinstance(items, dict):
-        items = [items]
-    mapping: dict[str, str] = {}
-    for network in items:
-        if not isinstance(network, dict):
-            continue
-        internal_id = network.get("_id")
-        if not internal_id:
-            continue
-        internal_id = str(internal_id)
-        mapping[internal_id] = internal_id
-        if external_id := network.get("external_id"):
-            mapping[str(external_id)] = internal_id
-    return mapping
 
 
 def _resolve_policy_network_ids(
@@ -728,7 +709,7 @@ async def create_firewall_policy(
                 await client.authenticate()
 
             if source_network_ids or destination_network_ids:
-                network_id_map = await _load_network_id_map(client, site_id)
+                network_id_map = await load_network_id_map(client, site_id)
                 if source_network_ids is not None:
                     source_network_ids = _resolve_policy_network_ids(
                         source_network_ids, network_id_map, site_id
@@ -1127,7 +1108,7 @@ async def update_firewall_policy(
         normalized_site_id = client._site_uuid_to_name.get(site_id, site_id)
 
         if source_network_ids or destination_network_ids:
-            network_id_map = await _load_network_id_map(client, normalized_site_id)
+            network_id_map = await load_network_id_map(client, normalized_site_id)
             if source_network_ids is not None:
                 source_target_overrides["network_ids"] = _resolve_policy_network_ids(
                     source_network_ids, network_id_map, normalized_site_id

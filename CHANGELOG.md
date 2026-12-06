@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added gateway-wide mDNS proxy read/write tools with dry-run network validation, full-setting preservation, and read-back verification. Live read-only verification confirmed GET `rest/setting/mdns` and custom scope as `mode=all`, `enabled_for=some`, and internal network `_id` values. PUT by record `_id` is assumed, with collection PUT as the fallback. Auto mapping is presumed; off mapping remains unconfirmed.
 - `set_device_port_native_network` assigns one switch port to an existing suitable profile, and `get_device_port_overrides` now joins profile network settings into each port record. The native-network plan reports old/new profile summaries, requires explicit permission when the effective old profile is unknown or may carry tagged traffic (including non-`block_all` profiles), and verifies the target override and other ports after write. `set_device_port_overrides` also verifies requested fields using `stat/device` read-back. These request shapes and read-back checks are mock-tested; live controller acceptance is pending.
 
 - `list_ap_groups` and AP name/MAC targeting for `create_wlan` and `update_wlan`. Live read-only verification confirmed the v2 AP-group GET route and plain-list shape. Create/update/delete payloads remain assumed; protected, shared, and all-AP groups are not modified, and WLAN/group membership is read back with rollback on failed writes or verification.

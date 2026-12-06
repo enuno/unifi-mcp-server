@@ -63,6 +63,7 @@ from .tools import integration_api as integration_api_tools
 from .tools import inventory_evidence as inventory_evidence_tools
 from .tools import mac_tags as mac_tags_tools
 from .tools import matter as matter_tools
+from .tools import mdns_proxy as mdns_proxy_tools
 from .tools import mobility as mobility_tools
 from .tools import netflow as netflow_tools
 from .tools import network_config as network_config_tools
@@ -616,6 +617,7 @@ _LOCAL_TOOL_MODULES = [
     firewall_zones_tools,
     mac_tags_tools,
     matter_tools,
+    mdns_proxy_tools,
     network_config_tools,
     netflow_tools,
     networks_tools,
@@ -674,6 +676,7 @@ _PROFILE_MODULES: dict[str, list[Any]] = {
         dhcp_tools,
         dns_tools,
         matter_tools,
+        mdns_proxy_tools,
         network_config_tools,
         netflow_tools,
         networks_tools,

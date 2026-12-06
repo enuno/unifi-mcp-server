@@ -922,6 +922,8 @@ WORKFLOWS: tuple[WorkflowSpec, ...] = (
             "what stays untouched. Note explicitly anything you could not read.",
             "List the dependencies and risks of the change, including which clients, "
             "SSIDs, policies or reservations are affected, and what could break.",
+            "If the change is gateway-wide mDNS proxy configuration, explicitly state "
+            "that it affects casting and service discovery across all networks.",
             "Name the exact tool calls that would apply the change, with their "
             "arguments. Every mutating tool on this server still requires its own "
             "confirmation, and it supports a dry run where it changes nothing.",

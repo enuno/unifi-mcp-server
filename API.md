@@ -2609,6 +2609,23 @@ networks = await mcp.call_tool("get_zone_networks", {
 
 ### Network Configuration
 
+#### Gateway-wide mDNS proxy
+
+`get_mdns_proxy_settings(site_id, settings)` reads the gateway-wide mDNS proxy mode and selected networks. `set_mdns_proxy_settings(site_id, settings, mode, network_ids=None, confirm=False, dry_run=False)` accepts case-insensitive `off`, `auto`, or `custom`; custom requires a non-empty list of network `_id` or `external_id` values, while off/auto reject `network_ids`. Network IDs are validated against `rest/networkconf`, including in dry runs.
+
+Live read-only verification confirmed GET `/proxy/network/api/s/{site}/rest/setting/mdns`, returning a `meta` envelope and a `data` list containing the setting record (`_id`, `key="mdns"`, `site_id`, mode, service lists, and network fields). PUT `/proxy/network/api/s/{site}/rest/setting/mdns/{_id}` is assumed; if rejected, try PUT to the collection path without the ID. Custom is confirmed as `mode="all"`, `enabled_for="some"`, and internal network `_id` values in `enabled_for_network_ids`. `enabled_for="all"` with an empty ID list is presumed to mean all networks and maps to `auto`; `enabled_for="none"` with an empty list is the unconfirmed best guess for `off`. Other combinations return `mode="unknown"` with the raw settings. Both `_id` and `external_id` inputs are accepted. Writes preserve all other record keys and verify the mode, network set, and unchanged unrelated keys. This setting is gateway-wide and affects casting and service discovery across all networks.
+
+**Example:**
+
+```python
+preview = await mcp.call_tool("set_mdns_proxy_settings", {
+    "site_id": "default",
+    "mode": "custom",
+    "network_ids": ["network-external-id"],
+    "dry_run": True
+})
+```
+
 #### `create_network`
 
 Create a new network/VLAN.

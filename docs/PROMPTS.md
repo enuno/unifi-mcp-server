@@ -230,7 +230,9 @@ Needs: `get_site_details`, and `list_vlans` or `list_wlans`.
 The rendered plan covers the current-state evidence to gather, the exact
 scope, the dependencies and risks, the tool calls that would apply the change,
 the dry-run procedure, the validation checks, the rollback plan and the
-approval required. It calls no mutating tool.
+approval required. For gateway-wide mDNS proxy changes, it calls out that
+casting and service discovery are affected across all networks. It calls no
+mutating tool.
 
 ### protect_health_check
 

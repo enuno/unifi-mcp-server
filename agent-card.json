@@ -616,13 +616,6 @@
         "destructive": false,
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
-        "toolName": "set_mdns_proxy_settings"
-      },
-      {
-        "confirmationLevel": "required",
-        "destructive": false,
-        "reason": "Mutating controller state requires explicit confirmation.",
-        "sensitiveFields": [],
         "toolName": "create_network"
       },
       {
@@ -1199,9 +1192,9 @@
         "toolName": "health_check"
       }
     ],
-    "toolCount": 373,
+    "toolCount": 372,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 101
+    "writeToolCount": 100
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",
@@ -6896,7 +6889,7 @@
               }
             ],
             "default": null,
-            "description": "Access point names (exact match) or MAC addresses to target.\nGET uses the v2 `/apgroups` route confirmed by live read-only verification;\ncreate/update payload `{name, device_macs, for_wlanconf: true}` remains assumed."
+            "description": "Exact AP names or MAC addresses to target. POST/PUT\nbodies and DELETE 204 behavior are confirmed live."
           },
           "client_isolation": {
             "default": false,
@@ -11794,7 +11787,7 @@
       }
     },
     {
-      "description": "Read gateway-wide mDNS proxy settings.\n\nThis setting affects casting and service discovery across all networks on\nthe gateway.",
+      "description": "Read the derived gateway-wide mDNS view and per-network flag state.\n\nThis tool is read-only. The reachable controller APIs expose a derived\n`/rest/setting/mdns` view and per-network `mdns_enabled` flags, but writes\ntried against those endpoints were accepted and ignored. No supported mDNS\nwrite endpoint is known. The setting affects casting and service discovery\nacross networks. Custom mapping is confirmed; auto/off names are inferred\nfrom the view and remain assumptions.",
       "examples": [
         {
           "arguments": {
@@ -22574,7 +22567,7 @@
       }
     },
     {
-      "description": "Lock a wireless client to a specific AP.\n\nA locked client cannot roam and loses WiFi connectivity if that AP is\noffline. AP selectors resolve against UAP devices by exact name or MAC.\nThe legacy state mapping treats stat/device state 1 as online, 2 as\nadopting, and other or missing states as offline; this is assumed, to be\nconfirmed live. Non-online APs require allow_offline_ap=True.\nThe legacy user-record fields and write shape are assumed, to be\nconfirmed live.",
+      "description": "Lock a wireless client to a specific AP.\n\nA locked client cannot roam and loses WiFi connectivity if that AP is\noffline. AP selectors resolve against UAP devices and gateway radios listed\nin the default All APs group, by exact name or MAC.\nThe legacy state mapping treats stat/device state 1 as online, 2 as\nadopting, and other or missing states as offline; this is assumed, to be\nconfirmed live. Non-online APs require allow_offline_ap=True.\nThe legacy user-record fields and write shape are assumed, to be\nconfirmed live.",
       "examples": [
         {
           "arguments": {
@@ -22925,94 +22918,6 @@
         "type": "object"
       },
       "name": "set_device_port_overrides",
-      "outputSchema": {
-        "additionalProperties": true,
-        "type": "object"
-      }
-    },
-    {
-      "description": "Set gateway-wide mDNS proxy settings.\n\nGET /rest/setting/mdns is confirmed. PUT to\n/rest/setting/mdns/{_id} is assumed; if unavailable, try PUT to the\ncollection endpoint. This gateway-wide setting affects casting and\nservice discovery across all networks.",
-      "examples": [
-        {
-          "arguments": {
-            "confirm": true,
-            "dry_run": true,
-            "mode": "example-mode",
-            "site_id": "example-id"
-          },
-          "tool": "set_mdns_proxy_settings"
-        }
-      ],
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "confirm": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "default": false,
-            "description": "Must be true to apply the change"
-          },
-          "controller": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
-          },
-          "dry_run": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "default": false,
-            "description": "Preview old and new state without writing"
-          },
-          "mode": {
-            "description": "Public mode: off, auto, or custom (case-insensitive)",
-            "type": "string"
-          },
-          "network_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Networks for custom mode; accepts network _id or external_id"
-          },
-          "site_id": {
-            "description": "Site identifier",
-            "type": "string"
-          }
-        },
-        "required": [
-          "site_id",
-          "mode"
-        ],
-        "type": "object"
-      },
-      "name": "set_mdns_proxy_settings",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"
@@ -29718,7 +29623,7 @@
               }
             ],
             "default": null,
-            "description": "Access point names (exact match) or MAC addresses to target.\nGET uses the v2 `/apgroups` route confirmed by live read-only verification;\ncreate/update payload `{name, device_macs, for_wlanconf: true}` remains assumed."
+            "description": "Exact AP names or MAC addresses to target. POST/PUT\nbodies and DELETE 204 behavior are confirmed live."
           },
           "bss_transition": {
             "anyOf": [

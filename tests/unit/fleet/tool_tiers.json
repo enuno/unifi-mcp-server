@@ -318,7 +318,6 @@
   "set_current_protect_arm_profile": "destructive",
   "set_device_port_native_network": "write",
   "set_device_port_overrides": "write",
-  "set_mdns_proxy_settings": "write",
   "start_gateway_packet_capture": "write",
   "start_spectrum_scan": "write",
   "stop_gateway_packet_capture": "write",

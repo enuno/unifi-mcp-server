@@ -987,7 +987,7 @@ Endpoints to create, update, or remove WiFi networks (SSIDs). Supports configura
 
 ---
 
-### AP Groups (v2 GET confirmed; writes assumed)
+### AP Groups (GET, POST, PUT, and DELETE confirmed)
 
 Live read-only verification confirmed that the legacy `/api/s/{site}/rest/apgroup`
 route returns `400 api.err.InvalidObject`. The working local GET is
@@ -1000,14 +1000,23 @@ records containing `_id`, `name`, `device_macs`, `for_wlanconf`,
 | Method | Endpoint | Payload/status |
 |---|---|---|
 | `GET` | `/proxy/network/v2/api/site/{site}/apgroups` | Confirmed route and plain-list response |
-| `POST` | `/proxy/network/v2/api/site/{site}/apgroups` | Assumed: `{ "name": "<group name>", "device_macs": ["<AP MAC>"], "for_wlanconf": true }` |
-| `PUT` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Assumed same body as `POST` |
-| `DELETE` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Assumed; used only for safe rollback |
+| `POST` | `/proxy/network/v2/api/site/{site}/apgroups` | Confirmed HTTP 201: `{ "name": "<group name>", "device_macs": ["<AP MAC>"], "for_wlanconf": true }`; response is an object containing `_id` |
+| `PUT` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Confirmed HTTP 200: same body as `POST`; returns the updated plain object |
+| `DELETE` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Confirmed HTTP 204 with empty body; used only for safe rollback |
 
-The POST/PUT/DELETE bodies and behavior remain unverified. The MCP never adopts,
-updates, restores, or deletes groups with `attr_hidden_id` set,
+PUT to a nonexistent group ID returns HTTP 404 with `api.err.ApGroupDoesNotExist`.
+A deleted group can remain in subsequent list results for about a minute.
+Read-back and rollback must not depend on the list hiding a deleted group
+immediately. Write verification retries stale reads up to six times with 2.5
+seconds between checks. WLAN create/update can chain checks and take about 40
+seconds in the worst case, so MCP clients should set a suitable tool timeout.
+The MCP never adopts, updates, restores, or deletes groups with `attr_hidden_id` set,
 `attr_no_delete=true`, or `for_wlanconf=false`; it also avoids shared groups.
-The implementation is mock-tested and awaits live acceptance for writes.
+Gateway devices whose MAC appears in the default All APs group are also treated
+as access points by AP selectors. A WLAN group is updated in place only when it
+is linked to that WLAN, unshared, mutable, and named for the tool-created WLAN;
+UI-created groups stay untouched and a new group is created instead. These
+selection and rollback behaviors are mock-tested.
 
 ---
 
@@ -4654,26 +4663,23 @@ parameter per tool (from `list_hosts`), no writes:
 
 New tool exposure profiles `mobility`, `innerspace`, `carrier` (via `UNIFI_PROFILE`).
 
-## Gateway-wide mDNS proxy setting (GET confirmed; PUT and mode mapping partly assumed)
+## Gateway-wide mDNS proxy setting (read-only derived view)
 
-Live read-only verification confirmed GET at `/proxy/network/api/s/{site}/rest/setting/mdns`.
+Live read-only probes confirmed GET at `/proxy/network/api/s/{site}/rest/setting/mdns`.
 It returns `{meta:{rc:"ok"}, data:[{_id,key:"mdns",site_id,mode,
 predefined_services,custom_services,enabled_for_network_ids,enabled_for}]}`.
-The write path `/proxy/network/api/s/{site}/rest/setting/mdns/{_id}` remains
-assumed; if it is rejected, try PUT to the collection
-`/proxy/network/api/s/{site}/rest/setting/mdns`. The separate
-`mdnsProxyConfiguration` field in WiFi Broadcast applies to an individual
-broadcast and does not confirm this gateway-wide setting.
+This setting endpoint is a derived, read-only view; `mdns_enabled` on each
+`rest/networkconf` record is the stored per-network flag. The custom view is
+`mode="all"`, `enabled_for="some"`, with internal network `_id` values in
+`enabled_for_network_ids`. The read tool returns both the raw setting and
+per-network summaries, including records without a boolean `mdns_enabled` flag.
 
-Live read-only verification confirmed custom mode uses `mode="all"`, `enabled_for="some"`,
-and internal network `_id` values in `enabled_for_network_ids`; a two-network
-custom setting remains `mode="all"`. `enabled_for="all"` is presumed to mean
-all networks and maps to public `auto` when the ID list is empty. Public `off`
-maps to `enabled_for="none"` with an empty ID list as a best guess; this is
-unconfirmed. Other combinations are returned as `mode="unknown"` with the raw
-record. Tools accept `_id` or `external_id` as input, preserve the full record,
-and verify unrelated fields after writes. Mode and PUT behavior still need
-live acceptance.
+Writes to the setting record, setting collection, and networkconf records were
+accepted but ignored. `/v2/api/site/{site}/settings/mdns` returned 404. The UI's
+write request is unknown and was not captured; no mDNS write operation is
+supported. The separate `mdnsProxyConfiguration` field in WiFi Broadcast
+applies to an individual broadcast and does not describe this gateway-wide
+setting.
 
 ## Client fixed-AP lock (MCP assumption)
 
@@ -4683,9 +4689,10 @@ The MCP tools assume the legacy `rest/user` client record contains
 saved MAC in the request, but the controller may blank that MAC on read-back;
 clear verification checks only the disabled flag. Set verifies both fixed-AP
 fields, and both operations compare all other user fields with the pre-write
-record. AP selection reuses the shared UAP-only resolver over one
+record. AP selection reuses the shared resolver over one
 `stat/device` read; `stat/sta` supplies the currently associated `ap_mac`
-separately from the saved lock. State 1 is assumed online, state 2 adopting,
+separately from the saved lock. Devices listed in the default All APs group,
+including a gateway with a built-in radio, resolve as access points. State 1 is assumed online, state 2 adopting,
 and other or missing states offline; this mapping needs live confirmation.
 Non-online APs require explicit `allow_offline_ap=True`. A locked client
 cannot roam and loses WiFi if the selected AP is offline.

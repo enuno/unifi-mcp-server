@@ -2611,19 +2611,14 @@ networks = await mcp.call_tool("get_zone_networks", {
 
 #### Gateway-wide mDNS proxy
 
-`get_mdns_proxy_settings(site_id, settings)` reads the gateway-wide mDNS proxy mode and selected networks. `set_mdns_proxy_settings(site_id, settings, mode, network_ids=None, confirm=False, dry_run=False)` accepts case-insensitive `off`, `auto`, or `custom`; custom requires a non-empty list of network `_id` or `external_id` values, while off/auto reject `network_ids`. Network IDs are validated against `rest/networkconf`, including in dry runs.
+`get_mdns_proxy_settings(site_id, settings)` is read-only. It returns the derived gateway mDNS view and a summary of each network's stored `mdns_enabled` flag.
 
-Live read-only verification confirmed GET `/proxy/network/api/s/{site}/rest/setting/mdns`, returning a `meta` envelope and a `data` list containing the setting record (`_id`, `key="mdns"`, `site_id`, mode, service lists, and network fields). PUT `/proxy/network/api/s/{site}/rest/setting/mdns/{_id}` is assumed; if rejected, try PUT to the collection path without the ID. Custom is confirmed as `mode="all"`, `enabled_for="some"`, and internal network `_id` values in `enabled_for_network_ids`. `enabled_for="all"` with an empty ID list is presumed to mean all networks and maps to `auto`; `enabled_for="none"` with an empty list is the unconfirmed best guess for `off`. Other combinations return `mode="unknown"` with the raw settings. Both `_id` and `external_id` inputs are accepted. Writes preserve all other record keys and verify the mode, network set, and unchanged unrelated keys. This setting is gateway-wide and affects casting and service discovery across all networks.
+Live read-only probes confirmed GET `/proxy/network/api/s/{site}/rest/setting/mdns` returns a derived settings view, and its enabled network IDs correspond to the internal `_id` records with `rest/networkconf.mdns_enabled=true`. The custom view is `mode="all"`, `enabled_for="some"`, with those internal IDs in `enabled_for_network_ids`. The tool also returns per-network summaries, including networks whose `mdns_enabled` flag is absent. Writes to the setting record, the setting collection, and networkconf records were accepted but ignored; `/v2/api/site/{site}/settings/mdns` returned 404. The UI's write request is unknown, so mDNS writes are not supported. The setting affects casting and service discovery across networks.
 
 **Example:**
 
 ```python
-preview = await mcp.call_tool("set_mdns_proxy_settings", {
-    "site_id": "default",
-    "mode": "custom",
-    "network_ids": ["network-external-id"],
-    "dry_run": True
-})
+state = await mcp.call_tool("get_mdns_proxy_settings", {"site_id": "default"})
 ```
 
 #### `create_network`
@@ -2680,7 +2675,7 @@ Force a client to reconnect.
 
 #### Client AP lock
 
-`get_client_ap_lock(site_id, client_mac)` reads the saved fixed-AP lock and the current AP association from `stat/sta`; it also resolves the configured AP name when the AP is present. `set_client_ap_lock(site_id, client_mac, ap_name_or_mac, confirm=False, dry_run=False, allow_offline_ap=False)` accepts an exact AP name or MAC and only resolves UAP devices. Its dry-run and applied result include the resolved AP name, MAC, and AP state. By default, only an online AP can be selected; `allow_offline_ap=True` explicitly permits adopting or offline APs. `clear_client_ap_lock(site_id, client_mac, confirm=False, dry_run=False)` disables the lock.
+`get_client_ap_lock(site_id, client_mac)` reads the saved fixed-AP lock and the current AP association from `stat/sta`; it also resolves the configured AP name when the AP is present. `set_client_ap_lock(site_id, client_mac, ap_name_or_mac, confirm=False, dry_run=False, allow_offline_ap=False)` accepts an exact AP name or MAC and resolves access points, including a gateway with a built-in radio listed in the default All APs group. Its dry-run and applied result include the resolved AP name, MAC, and AP state. By default, only an online AP can be selected; `allow_offline_ap=True` explicitly permits adopting or offline APs. `clear_client_ap_lock(site_id, client_mac, confirm=False, dry_run=False)` disables the lock.
 
 The assumed legacy `rest/user` fields are `fixed_ap_enabled` and `fixed_ap_mac`, written with PUT to `rest/user/{_id}`. Clearing sends `fixed_ap_enabled=false` and retains the saved MAC in the request, but the controller may blank it; clear verification checks only the disabled flag. Set verifies both lock fields, and both writes verify that all other user fields remain unchanged. The fixed-AP fields/write shape and mapping of `stat/device` state 1 to online, 2 to adopting, and other or missing states to offline are assumed, to be confirmed live. A locked client cannot roam and loses WiFi connectivity if the selected AP is offline.
 
@@ -2863,11 +2858,14 @@ result = await mcp.call_tool("list_wlans", {
 
 #### `list_ap_groups`
 
-List AP groups for a site. Live read-only verification confirmed the local v2
+List AP groups for a site. Live verification confirmed the local v2
 `/proxy/network/v2/api/site/{site}/apgroups` route and plain-list response.
-Create/update/delete use this route too, but the write payload remains assumed
-as `{name, device_macs, for_wlanconf: true}` and needs live acceptance. The
-all-AP group and protected groups are never modified or deleted.
+POST create with `{name, device_macs, for_wlanconf: true}` returns HTTP 201 and
+a plain object containing `_id`; PUT update with the same body returns HTTP 200
+and the updated plain object; DELETE succeeds with an empty 204 response. A
+deleted group can remain visible in list results for about a minute. The all-AP
+group and protected groups are never modified or deleted. AP selection includes
+gateway devices listed in the default All APs group.
 
 **Parameters:** `site_id` (string, required).
 
@@ -2888,7 +2886,7 @@ Create a new wireless network/SSID.
 - `wpa_mode` (string, optional): WPA mode (wpa, wpa2, wpa3) (default: wpa2)
 - `wpa_enc` (string, optional): WPA encryption (tkip, ccmp, ccmp-tkip) (default: ccmp)
 - `vlan_id` (integer, optional): VLAN ID for network isolation (1-4094)
-- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Resolves devices and creates or safely reuses an unshared per-WLAN AP group. Dry runs read and validate APs without writing. The legacy endpoint and payload are assumed and need live confirmation.
+- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Resolves access points, including a gateway with a built-in radio listed in the default All APs group, and creates or safely reuses an unshared per-WLAN AP group. Dry runs read and validate APs without writing. POST/PUT bodies and DELETE behavior are confirmed.
 - `hide_ssid` (boolean, optional): Hide SSID from broadcast (default: false)
 - **`confirm`** (boolean, required): Confirmation flag (must be True)
 - **`dry_run`** (boolean, optional): Preview without creating
@@ -2927,21 +2925,34 @@ Update an existing wireless network.
 - `wpa_mode` (string, optional): New WPA mode
 - `wpa_enc` (string, optional): New WPA encryption
 - `vlan_id` (integer, optional): New VLAN ID
-- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Updates an exclusive linked AP group or creates a new group when the current one is shared or uses all APs. Reads the WLAN and group back; attempts to restore or remove the AP group if the WLAN write or verification fails. The legacy endpoint and payload are assumed and need live confirmation.
+- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Resolves access points, including a gateway with a built-in radio listed in the default All APs group. Updates a linked, unshared tool-created group (deterministic name, `for_wlanconf=true`) in place; otherwise creates a new group and reports `ap_group_action="created"`. UI-created, shared, default, and protected groups are not modified. Reads the WLAN and group back; failures identify the step and controller status/error, then report rollback status.
 - `hide_ssid` (boolean, optional): Hide/show SSID
 - **`confirm`** (boolean, required): Confirmation flag
 - **`dry_run`** (boolean, optional): Preview without updating
 
-When targeting APs, `update_wlan` adopts an existing `devices`-mode group only
-when no other WLAN references it, regardless of the group's name; it replaces
-that group's member list. A group used by an `all`-mode WLAN or by another WLAN
-is left untouched.
+When targeting APs, `update_wlan` updates a group in place only when the WLAN
+references an unshared, mutable tool-created group with the deterministic name
+for that WLAN. It reports `ap_group_action="updated"`; otherwise it creates a
+new group and reports `ap_group_action="created"` plus a reason. UI-created,
+shared, default, and protected groups stay untouched. A deleted group may remain
+visible in list results for about a minute; rollback treats a DELETE 404 as
+already removed and does not wait for the list to hide it.
 
 AP-targeted create/update currently reject a duplicate WLAN name on the site.
 UniFi can allow the same SSID on different networks, but these tools derive the
 group name from the WLAN name, so they reject that case to avoid sharing a
 group accidentally. Including `networkconf_id` in the deterministic group name
 is a possible future refinement.
+
+UniFi also enforces a per-radio WLAN limit. When an AP has reached that limit,
+the controller can reject a WLAN update with `api.err.TooManyWirelessNetwork`;
+the tool reports that controller error and leaves the existing WLAN/group state
+intact.
+
+Write verification retries stale reads up to six times with 2.5 seconds between
+attempts (about 12.5 seconds per check). WLAN create/update can chain checks and
+take about 40 seconds in the worst case; MCP clients should allow a suitable
+tool timeout.
 
 #### `delete_wlan`
 

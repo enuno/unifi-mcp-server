@@ -4,6 +4,16 @@ from typing import Any
 
 from ..utils.exceptions import ResourceNotFoundError, ValidationError
 
+_DEVICE_STATE_NAMES = {
+    0: "disconnected",
+    1: "connected",
+    2: "pending",
+    4: "upgrading",
+    5: "provisioning",
+    6: "heartbeat missed",
+    7: "adopting",
+}
+
 
 async def _default_ap_group_macs(client: Any, site_id: str) -> set[str]:
     """Best-effort read of gateway radios listed in the default All APs group."""
@@ -94,15 +104,20 @@ async def resolve_ap_macs(
 
 
 def ap_connection_state(device: dict[str, Any]) -> str:
-    """Map legacy ``stat/device`` state to online, adopting, or offline.
+    """Map legacy ``stat/device`` state to a distinct connection state label.
 
-    Numeric state 1 is treated as connected, state 2 as adopting, and other
-    numeric/missing values as offline. String states are normalized when
-    present. This mapping is an assumption to confirm during live acceptance.
+    Numeric values follow aiounifi ``DeviceState`` names. The labels used for
+    numeric states are assumed from that enum; the raw state was not captured
+    during the reported gateway provisioning issue.
     """
     raw_state = device.get("state")
-    if raw_state == 1 or str(raw_state).casefold() in {"online", "connected"}:
-        return "online"
-    if raw_state == 2 or str(raw_state).casefold() == "adopting":
-        return "adopting"
+    if isinstance(raw_state, int) and not isinstance(raw_state, bool):
+        return _DEVICE_STATE_NAMES.get(raw_state, "offline")
+    state_text = str(raw_state).casefold().replace("_", " ").replace("-", " ")
+    if state_text.isdecimal():
+        return _DEVICE_STATE_NAMES.get(int(state_text), "offline")
+    if state_text in {"online", "connected"}:
+        return "connected"
+    if state_text in _DEVICE_STATE_NAMES.values():
+        return state_text
     return "offline"

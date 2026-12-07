@@ -111,7 +111,7 @@ async def test_set_client_ap_lock_dry_run_resolves_ap_and_has_no_writes(
     assert result["new"] == {"enabled": True, "ap_mac": "00:00:5e:00:53:41"}
     assert result["ap_name"] == "Gateway AP"
     assert result["ap_mac"] == "00:00:5e:00:53:41"
-    assert result["ap_state"] == "online"
+    assert result["ap_state"] == "connected"
     assert client.get.await_args_list[2].args[0] == "/proxy/network/v2/api/site/default/apgroups"
     client.put.assert_not_awaited()
     client.post.assert_not_awaited()
@@ -219,7 +219,7 @@ async def test_set_client_ap_lock_puts_full_record_and_verifies(
     assert result["enabled"] is True
     assert result["ap_mac"] == "00:00:5e:00:53:41"
     assert result["ap_name"] == "Test AP"
-    assert result["ap_state"] == "online"
+    assert result["ap_state"] == "connected"
 
 
 @pytest.mark.asyncio
@@ -231,7 +231,7 @@ async def test_set_client_ap_lock_rejects_non_online_ap_unless_explicitly_allowe
     with patch("src.tools.client_management.UniFiClient") as mock_client:
         client = _client([{"data": [_user()]}, {"data": [{**_ap(), "state": 2}]}])
         mock_client.return_value = client
-        with pytest.raises(ValidationError, match="adopting"):
+        with pytest.raises(ValidationError, match="pending"):
             await set_client_ap_lock(
                 "default", "aa:bb:cc:00:00:01", "Test AP", local_settings, dry_run=True
             )
@@ -248,7 +248,7 @@ async def test_set_client_ap_lock_rejects_non_online_ap_unless_explicitly_allowe
             dry_run=True,
             allow_offline_ap="true",
         )
-    assert result["ap_state"] == "offline"
+    assert result["ap_state"] == "disconnected"
 
 
 @pytest.mark.asyncio
@@ -260,7 +260,7 @@ async def test_set_client_ap_lock_string_false_does_not_allow_offline_ap(
     with patch("src.tools.client_management.UniFiClient") as mock_client:
         client = _client([{"data": [_user()]}, {"data": [{**_ap(), "state": 0}]}])
         mock_client.return_value = client
-        with pytest.raises(ValidationError, match="offline"):
+        with pytest.raises(ValidationError, match="disconnected"):
             await set_client_ap_lock(
                 "default",
                 "aa:bb:cc:00:00:01",
@@ -269,6 +269,169 @@ async def test_set_client_ap_lock_string_false_does_not_allow_offline_ap(
                 dry_run=True,
                 allow_offline_ap="false",
             )
+
+
+@pytest.mark.asyncio
+async def test_set_client_ap_lock_waits_for_gateway_ap_provisioning_to_finish(
+    local_settings: Settings,
+) -> None:
+    from src.tools.client_management import set_client_ap_lock
+
+    user = _user()
+    gateway = {
+        **_ap("Gateway AP"),
+        "type": "ugw",
+        "radio_table": [{"radio": "na"}],
+        "state": 5,
+    }
+    connected_gateway = {**gateway, "state": 1}
+    group = {
+        "_id": "group-all-aps",
+        "device_macs": [gateway["mac"]],
+        "for_wlanconf": False,
+        "attr_hidden_id": "default",
+    }
+    updated = {
+        **user,
+        "fixed_ap_enabled": True,
+        "fixed_ap_mac": gateway["mac"],
+    }
+    with patch("src.tools.client_management.UniFiClient") as mock_client:
+        client = _client(
+            [
+                {"data": [user]},
+                {"data": [gateway]},
+                [group],
+                {"data": [gateway]},
+                {"data": [connected_gateway]},
+                {"data": [updated]},
+            ]
+        )
+        client.settings = local_settings
+        mock_client.return_value = client
+
+        result = await set_client_ap_lock(
+            "default", "aa:bb:cc:00:00:01", "Gateway AP", local_settings, confirm=True
+        )
+
+    assert result["ap_state"] == "connected"
+    assert client.get.await_count == 6
+    client.put.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_set_client_ap_lock_refuses_gateway_ap_still_provisioning(
+    local_settings: Settings,
+) -> None:
+    from src.tools.client_management import set_client_ap_lock
+
+    gateway = {
+        **_ap("Gateway AP"),
+        "type": "ugw",
+        "radio_table": [{"radio": "na"}],
+        "state": 5,
+    }
+    group = {
+        "_id": "group-all-aps",
+        "device_macs": [gateway["mac"]],
+        "for_wlanconf": False,
+        "attr_hidden_id": "default",
+    }
+    with patch("src.tools.client_management.UniFiClient") as mock_client:
+        client = _client(
+            [
+                {"data": [_user()]},
+                {"data": [gateway]},
+                [group],
+                *[{"data": [gateway]} for _ in range(6)],
+            ]
+        )
+        client.settings = local_settings
+        mock_client.return_value = client
+
+        with pytest.raises(ValidationError, match="provisioning.*retry"):
+            await set_client_ap_lock(
+                "default", "aa:bb:cc:00:00:01", "Gateway AP", local_settings, confirm=True
+            )
+
+    assert client.get.await_count == 9
+    client.put.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_set_client_ap_lock_refuses_when_provisioning_ap_becomes_disconnected(
+    local_settings: Settings,
+) -> None:
+    from src.tools.client_management import set_client_ap_lock
+
+    gateway = {
+        **_ap("Gateway AP"),
+        "type": "ugw",
+        "radio_table": [{"radio": "na"}],
+        "state": 5,
+    }
+    group = {
+        "_id": "group-all-aps",
+        "device_macs": [gateway["mac"]],
+        "for_wlanconf": False,
+        "attr_hidden_id": "default",
+    }
+    disconnected_gateway = {**gateway, "state": 0}
+    with patch("src.tools.client_management.UniFiClient") as mock_client:
+        client = _client(
+            [
+                {"data": [_user()]},
+                {"data": [gateway]},
+                [group],
+                *[{"data": [disconnected_gateway]} for _ in range(6)],
+            ]
+        )
+        client.settings = local_settings
+        mock_client.return_value = client
+
+        with pytest.raises(ValidationError, match="disconnected"):
+            await set_client_ap_lock(
+                "default", "aa:bb:cc:00:00:01", "Gateway AP", local_settings, confirm=True
+            )
+
+    assert client.get.await_count == 9
+    client.put.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_set_client_ap_lock_dry_run_does_not_poll_provisioning_ap(
+    local_settings: Settings,
+) -> None:
+    from src.tools.client_management import set_client_ap_lock
+
+    gateway = {
+        **_ap("Gateway AP"),
+        "type": "ugw",
+        "radio_table": [{"radio": "na"}],
+        "state": 5,
+    }
+    group = {
+        "_id": "group-all-aps",
+        "device_macs": [gateway["mac"]],
+        "for_wlanconf": False,
+        "attr_hidden_id": "default",
+    }
+    with patch("src.tools.client_management.UniFiClient") as mock_client:
+        client = _client([{"data": [_user()]}, {"data": [gateway]}, [group]])
+        client.settings = local_settings
+        mock_client.return_value = client
+
+        result = await set_client_ap_lock(
+            "default",
+            "aa:bb:cc:00:00:01",
+            "Gateway AP",
+            local_settings,
+            dry_run=True,
+        )
+
+    assert result["ap_state"] == "provisioning"
+    assert client.get.await_count == 3
+    client.put.assert_not_awaited()
 
 
 @pytest.mark.asyncio

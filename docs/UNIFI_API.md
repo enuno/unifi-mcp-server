@@ -4692,7 +4692,15 @@ fields, and both operations compare all other user fields with the pre-write
 record. AP selection reuses the shared resolver over one
 `stat/device` read; `stat/sta` supplies the currently associated `ap_mac`
 separately from the saved lock. Devices listed in the default All APs group,
-including a gateway with a built-in radio, resolve as access points. State 1 is assumed online, state 2 adopting,
-and other or missing states offline; this mapping needs live confirmation.
-Non-online APs require explicit `allow_offline_ap=True`. A locked client
-cannot roam and loses WiFi if the selected AP is offline.
+including a gateway with a built-in radio, resolve as access points. The AP
+state labels follow the aiounifi `DeviceState` mapping: 0 disconnected, 1
+connected, 2 pending, 4 upgrading, 5 provisioning, 6 heartbeat missed, and 7
+adopting. These labels are assumed from the enum because the raw state code
+from the reported live issue was not captured. When an applied lock targets an
+AP in provisioning state, the tool polls `stat/device` until it reports
+connected (up to about 12.5 seconds); dry runs do not wait. If the AP remains in
+a transitional state, the tool refuses the lock and suggests retrying. An
+`allow_offline_ap=True` flag does not override a still-provisioning AP; it waits
+and then refuses if the AP remains busy. Disconnected or other non-connected
+states require explicit `allow_offline_ap=True`. A locked client cannot roam
+and loses WiFi if the selected AP is offline.

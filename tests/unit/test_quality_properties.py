@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 from src.tools.firewall_policies import _resolve_policy_network_ids
 from src.tools.mdns_proxy import _public_mdns_state
 from src.tools.port_profiles import set_device_port_native_network
-from src.utils.access_points import resolve_ap_macs
+from src.utils.access_points import ap_connection_state, resolve_ap_macs
 from src.utils.exceptions import ValidationError
 from src.utils.network_ids import network_id_map_from_records
 from src.utils.verify import poll_until
@@ -39,6 +39,21 @@ def test_ap_resolution_normalizes_mac_and_deduplicates_selectors(
     result = asyncio.run(resolve_ap_macs(client, "default", selectors, devices=[device]))
 
     assert result == [mac]
+
+
+@hypothesis_settings(max_examples=14, deadline=None)
+@given(state=st.sampled_from([0, 1, 2, 4, 5, 6, 7]))
+def test_device_state_codes_have_distinct_ap_connection_names(state: int) -> None:
+    expected = {
+        0: "disconnected",
+        1: "connected",
+        2: "pending",
+        4: "upgrading",
+        5: "provisioning",
+        6: "heartbeat missed",
+        7: "adopting",
+    }
+    assert ap_connection_state({"state": state}) == expected[state]
 
 
 @hypothesis_settings(max_examples=40, deadline=None)

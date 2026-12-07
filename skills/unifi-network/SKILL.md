@@ -33,13 +33,15 @@ skills).
 | `limit_bandwidth` | Apply upload/download bandwidth limits to a client |
 
 A locked client cannot roam and loses WiFi if the selected AP is offline.
-Setting a lock reports the resolved AP name, MAC, and state, and rejects an
-adopting/offline AP unless `allow_offline_ap=True` is explicit. AP state mapping
-(state 1 online, 2 adopting, other/missing offline) is assumed and needs live
-acceptance. Before setting a lock, confirm the selected AP and record the
-client's original lock state; restore that state after the change. Clear sends
-the previous MAC but the controller may blank it; only the disabled flag is
-verified.
+Setting a lock reports the resolved AP name, MAC, and state. Applied writes
+wait for a provisioning AP to connect; dry runs do not wait. Other
+non-connected states require `allow_offline_ap=True`. State labels follow the
+aiounifi `DeviceState` mapping (0 disconnected, 1 connected, 2 pending, 4
+upgrading, 5 provisioning, 6 heartbeat missed, 7 adopting). The raw state code
+from the reported live issue was not captured, so this mapping is assumed.
+Before setting a lock, confirm the selected AP and record the client's original
+lock state; restore that state after the change. Clear sends the previous MAC
+but the controller may blank it; only the disabled flag is verified.
 
 ## Networks & VLANs
 

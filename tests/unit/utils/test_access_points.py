@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from src.config import Settings
-from src.utils.access_points import resolve_ap_macs
+from src.utils.access_points import ap_connection_state, resolve_ap_macs
 from src.utils.exceptions import ResourceNotFoundError, ValidationError
 
 
@@ -126,3 +126,38 @@ async def test_rejects_selected_ap_without_mac(local_settings: Settings) -> None
     devices = [{"type": "uap", "name": "Unaddressed AP"}]
     with pytest.raises(ValidationError, match="has no MAC address"):
         await resolve_ap_macs(AsyncMock(), "default", ["Unaddressed AP"], devices=devices)
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (0, "disconnected"),
+        (1, "connected"),
+        (2, "pending"),
+        (4, "upgrading"),
+        (5, "provisioning"),
+        (6, "heartbeat missed"),
+        (7, "adopting"),
+    ],
+)
+def test_ap_connection_state_names_each_device_state(code: int, expected: str) -> None:
+    assert ap_connection_state({"state": code}) == expected
+
+
+@pytest.mark.parametrize(
+    ("device", "expected"),
+    [
+        ({}, "offline"),
+        ({"state": None}, "offline"),
+        ({"state": 99}, "offline"),
+        ({"state": False}, "offline"),
+        ({"state": "7"}, "adopting"),
+        ({"state": "online"}, "connected"),
+        ({"state": "heartbeat_missed"}, "heartbeat missed"),
+        ({"state": "unknown-status"}, "offline"),
+    ],
+)
+def test_ap_connection_state_handles_missing_and_textual_values(
+    device: dict[str, object], expected: str
+) -> None:
+    assert ap_connection_state(device) == expected

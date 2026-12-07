@@ -693,6 +693,29 @@ async def _resolve_ap_device(
     )
 
 
+async def _read_ap_connection_state(
+    client: UniFiClient, site_id: str, ap_mac: str
+) -> tuple[bool, str]:
+    """Re-read one AP's state and report whether it is connected."""
+    devices = _ap_response_items(await client.get(f"/ea/sites/{site_id}/stat/device"))
+    ap = next(
+        (
+            device
+            for device in devices
+            if str(device.get("mac", "")).casefold() == ap_mac.casefold()
+        ),
+        None,
+    )
+    state = ap_connection_state(ap or {})
+    return state == "connected", state
+
+
+async def _wait_for_provisioning_ap(client: UniFiClient, site_id: str, ap_mac: str) -> str:
+    """Wait for a provisioning AP to report connected, returning its last state."""
+    connected, state = await poll_until(lambda: _read_ap_connection_state(client, site_id, ap_mac))
+    return "connected" if connected else state
+
+
 async def _ap_name_for_mac(client: UniFiClient, site_id: str, ap_mac: str | None) -> str | None:
     """Resolve a saved AP MAC to its current AP name with one inventory read."""
     ap = await _resolve_ap_device(client, site_id, ap_mac)
@@ -940,9 +963,12 @@ async def set_client_ap_lock(
     A locked client cannot roam and loses WiFi connectivity if that AP is
     offline. AP selectors resolve against UAP devices and gateway radios listed
     in the default All APs group, by exact name or MAC.
-    The legacy state mapping treats stat/device state 1 as online, 2 as
-    adopting, and other or missing states as offline; this is assumed, to be
-    confirmed live. Non-online APs require allow_offline_ap=True.
+    Numeric stat/device state names follow the aiounifi DeviceState enum: 0
+    disconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6
+    heartbeat missed, and 7 adopting. The raw state code from the reported
+    gateway issue was not captured, so this mapping is assumed. A provisioning
+    AP is re-read until connected before an applied lock; dry runs never wait.
+    Other non-connected states require allow_offline_ap=True.
     The legacy user-record fields and write shape are assumed, to be
     confirmed live.
 
@@ -951,7 +977,7 @@ async def set_client_ap_lock(
         client_mac: Existing client MAC address
         ap_name_or_mac: Exact AP name or case-insensitive AP MAC
         settings: Application settings
-        allow_offline_ap: Permit selecting an adopting or offline AP
+        allow_offline_ap: Permit selecting an AP not currently connected
         confirm: Must be true to apply the change
         dry_run: Resolve the client/AP and preview without writing
 
@@ -977,14 +1003,26 @@ async def set_client_ap_lock(
         target_ap_mac = str(ap["mac"]).lower()
         target_ap_name = str(ap.get("name") or target_ap_mac)
         target_ap_state = ap_connection_state(ap)
-        if target_ap_state != "online" and not coerce_bool(allow_offline_ap):
+        is_dry_run = coerce_bool(dry_run)
+        if target_ap_state == "provisioning" and not is_dry_run:
+            target_ap_state = await _wait_for_provisioning_ap(client, site_id, target_ap_mac)
+            if target_ap_state in {"pending", "upgrading", "provisioning", "adopting"}:
+                raise ValidationError(
+                    f"Access point '{target_ap_name}' is still {target_ap_state}; "
+                    "retry after it finishes provisioning"
+                )
+        if (
+            target_ap_state != "connected"
+            and not (is_dry_run and target_ap_state == "provisioning")
+            and not coerce_bool(allow_offline_ap)
+        ):
             raise ValidationError(
                 f"Access point '{target_ap_name}' is {target_ap_state}; "
                 "set allow_offline_ap=True to proceed"
             )
         old_state = _client_ap_lock_state(user)
         new_state = {"enabled": True, "ap_mac": target_ap_mac}
-        if coerce_bool(dry_run):
+        if is_dry_run:
             return {
                 "dry_run": True,
                 "operation": "set_client_ap_lock",

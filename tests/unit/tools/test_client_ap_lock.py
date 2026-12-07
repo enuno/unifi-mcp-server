@@ -343,7 +343,7 @@ async def test_set_client_ap_lock_refuses_gateway_ap_still_provisioning(
                 {"data": [_user()]},
                 {"data": [gateway]},
                 [group],
-                *[{"data": [gateway]} for _ in range(6)],
+                *[{"data": [gateway]} for _ in range(25)],
             ]
         )
         client.settings = local_settings
@@ -354,7 +354,7 @@ async def test_set_client_ap_lock_refuses_gateway_ap_still_provisioning(
                 "default", "aa:bb:cc:00:00:01", "Gateway AP", local_settings, confirm=True
             )
 
-    assert client.get.await_count == 9
+    assert client.get.await_count == 28
     client.put.assert_not_awaited()
 
 
@@ -383,7 +383,7 @@ async def test_set_client_ap_lock_refuses_when_provisioning_ap_becomes_disconnec
                 {"data": [_user()]},
                 {"data": [gateway]},
                 [group],
-                *[{"data": [disconnected_gateway]} for _ in range(6)],
+                *[{"data": [disconnected_gateway]} for _ in range(25)],
             ]
         )
         client.settings = local_settings
@@ -394,7 +394,7 @@ async def test_set_client_ap_lock_refuses_when_provisioning_ap_becomes_disconnec
                 "default", "aa:bb:cc:00:00:01", "Gateway AP", local_settings, confirm=True
             )
 
-    assert client.get.await_count == 9
+    assert client.get.await_count == 28
     client.put.assert_not_awaited()
 
 

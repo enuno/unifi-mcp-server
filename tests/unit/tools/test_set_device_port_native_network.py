@@ -635,6 +635,161 @@ async def test_native_network_readback_detects_dropped_target_override_fields(
 
 
 @pytest.mark.asyncio
+async def test_native_network_readback_allows_missing_profile_governed_fields(
+    local_settings: Settings,
+) -> None:
+    from src.tools.port_profiles import set_device_port_native_network
+
+    existing = [
+        {
+            "port_idx": 2,
+            "portconf_id": "old-profile",
+            "name": "Desk",
+            "poe_mode": "off",
+            "autoneg": True,
+            "voice_networkconf_id": "",
+            "forward": "native",
+            "native_networkconf_id": "network-old",
+            "tagged_vlan_mgmt": "block_all",
+            "tagged_networkconf_ids": [],
+            "excluded_networkconf_ids": [],
+        }
+    ]
+    actual = [
+        {
+            "port_idx": 2,
+            "portconf_id": "profile-target",
+            "name": "Desk",
+            "poe_mode": "off",
+        }
+    ]
+    target_profile = _profile("profile-target", "Target Access")
+    with patch("src.tools.port_profiles.UniFiClient") as mock_client:
+        client = _client(
+            [
+                _device(existing),
+                {"data": [_profile("old-profile", "Old", native="network-old"), target_profile]},
+                *[
+                    record
+                    for _ in range(6)
+                    for record in (_device(actual), {"data": [target_profile]})
+                ],
+            ]
+        )
+        mock_client.return_value = client
+
+        result = await set_device_port_native_network(
+            "default",
+            "device-1",
+            2,
+            "network-target",
+            local_settings,
+            portconf_id="profile-target",
+            confirm=True,
+        )
+
+    assert result["native_networkconf_id"] == "network-target"
+    assert result["port_overrides"][0] == actual[0]
+    assert client.put.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_native_network_readback_still_rejects_changed_governed_value(
+    local_settings: Settings,
+) -> None:
+    from src.tools.port_profiles import set_device_port_native_network
+
+    existing = [
+        {
+            "port_idx": 2,
+            "portconf_id": "old-profile",
+            "name": "Desk",
+            "poe_mode": "off",
+            "autoneg": True,
+        }
+    ]
+    actual = [{**existing[0], "portconf_id": "profile-target", "autoneg": False}]
+    target_profile = _profile("profile-target", "Target Access")
+    with patch("src.tools.port_profiles.UniFiClient") as mock_client:
+        client = _client(
+            [
+                _device(existing),
+                {"data": [_profile("old-profile", "Old", native="network-old"), target_profile]},
+                *[
+                    record
+                    for _ in range(6)
+                    for record in (_device(actual), {"data": [target_profile]})
+                ],
+            ]
+        )
+        mock_client.return_value = client
+
+        with pytest.raises(ValidationError, match="write was applied; state not rolled back"):
+            await set_device_port_native_network(
+                "default",
+                "device-1",
+                2,
+                "network-target",
+                local_settings,
+                portconf_id="profile-target",
+                confirm=True,
+            )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing_key", ["poe_mode", "name"])
+async def test_native_network_readback_rejects_missing_non_profile_target_fields(
+    local_settings: Settings, missing_key: str
+) -> None:
+    from src.tools.port_profiles import set_device_port_native_network
+
+    existing = [
+        {
+            "port_idx": 2,
+            "portconf_id": "old-profile",
+            "name": "Desk",
+            "poe_mode": "off",
+            "autoneg": True,
+            "forward": "native",
+            "native_networkconf_id": "network-old",
+            "tagged_vlan_mgmt": "block_all",
+        }
+    ]
+    observed_target = {
+        key: value for key, value in existing[0].items() if key not in {"portconf_id", missing_key}
+    }
+    observed_target["portconf_id"] = "profile-target"
+    actual = [observed_target]
+    target_profile = _profile("profile-target", "Target Access")
+    with patch("src.tools.port_profiles.UniFiClient") as mock_client:
+        client = _client(
+            [
+                _device(existing),
+                {"data": [_profile("old-profile", "Old", native="network-old"), target_profile]},
+                *[
+                    record
+                    for _ in range(6)
+                    for record in (_device(actual), {"data": [target_profile]})
+                ],
+            ]
+        )
+        mock_client.return_value = client
+
+        with pytest.raises(ValidationError, match="write was applied; state not rolled back"):
+            await set_device_port_native_network(
+                "default",
+                "device-1",
+                2,
+                "network-target",
+                local_settings,
+                portconf_id="profile-target",
+                confirm=True,
+            )
+
+    assert client.put.await_count == 1
+
+
+@pytest.mark.asyncio
 async def test_native_network_readback_detects_other_port_changes(local_settings: Settings) -> None:
     from src.tools.port_profiles import set_device_port_native_network
 

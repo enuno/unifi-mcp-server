@@ -846,6 +846,73 @@ async def test_set_device_port_overrides_raises_when_readback_does_not_apply_wri
 
 
 @pytest.mark.asyncio
+async def test_set_device_port_overrides_ignores_dropped_unrequested_profile_fields(
+    mock_settings,
+):
+    existing = {
+        "data": [
+            {
+                "_id": "dev1",
+                "port_overrides": [
+                    {
+                        "port_idx": 1,
+                        "portconf_id": "old-profile",
+                        "autoneg": True,
+                        "native_networkconf_id": "network-old",
+                        "tagged_vlan_mgmt": "block_all",
+                    }
+                ],
+            }
+        ]
+    }
+    observed = {
+        "data": [{"_id": "dev1", "port_overrides": [{"port_idx": 1, "portconf_id": "new-profile"}]}]
+    }
+    client = _make_client(get_return=existing)
+    client.get.side_effect = [existing, observed]
+
+    with patch.object(port_profiles_module, "UniFiClient", return_value=client):
+        result = await set_device_port_overrides(
+            site_id="default",
+            device_id="dev1",
+            port_overrides=[{"port_idx": 1, "portconf_id": "new-profile"}],
+            settings=mock_settings,
+            merge=True,
+            confirm=True,
+        )
+
+    assert result["port_overrides"] == [{"port_idx": 1, "portconf_id": "new-profile"}]
+    assert client.put.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_set_device_port_overrides_still_verifies_explicit_autoneg(
+    mock_settings,
+):
+    existing = {
+        "data": [{"_id": "dev1", "port_overrides": [{"port_idx": 1, "portconf_id": "old-profile"}]}]
+    }
+    observed = {
+        "data": [{"_id": "dev1", "port_overrides": [{"port_idx": 1, "portconf_id": "new-profile"}]}]
+    }
+    client = _make_client(get_return=existing)
+    client.get.side_effect = [existing, *[observed for _ in range(6)]]
+
+    with patch.object(port_profiles_module, "UniFiClient", return_value=client):
+        with pytest.raises(ValidationError, match="autoneg"):
+            await set_device_port_overrides(
+                site_id="default",
+                device_id="dev1",
+                port_overrides=[{"port_idx": 1, "portconf_id": "new-profile", "autoneg": False}],
+                settings=mock_settings,
+                merge=True,
+                confirm=True,
+            )
+
+    assert client.put.await_count == 1
+
+
+@pytest.mark.asyncio
 async def test_set_device_port_overrides_dry_run(mock_settings):
     """Test setting port overrides in dry-run mode."""
     existing_device = {

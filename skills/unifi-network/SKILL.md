@@ -34,8 +34,9 @@ skills).
 
 A locked client cannot roam and loses WiFi if the selected AP is offline.
 Setting a lock reports the resolved AP name, MAC, and state. Applied writes
-wait for a provisioning AP to connect; dry runs do not wait. Other
-non-connected states require `allow_offline_ap=True`. State labels follow the
+wait up to about 60 seconds at 2.5-second intervals for a provisioning AP to
+connect; choose an MCP tool timeout that allows this wait. Dry runs do not
+wait. Other non-connected states require `allow_offline_ap=True`. State labels follow the
 aiounifi `DeviceState` mapping (0 disconnected, 1 connected, 2 pending, 4
 upgrading, 5 provisioning, 6 heartbeat missed, 7 adopting). The raw state code
 from the reported live issue was not captured, so this mapping is assumed.

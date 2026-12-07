@@ -21,6 +21,8 @@ from ..utils.tool_kind import read_tool, write_tool
 from ..utils.validators import coerce_bool
 from ..utils.verify import poll_until
 
+_AP_PROVISIONING_POLL_ATTEMPTS = 25
+
 
 @write_tool
 async def block_client(
@@ -712,7 +714,10 @@ async def _read_ap_connection_state(
 
 async def _wait_for_provisioning_ap(client: UniFiClient, site_id: str, ap_mac: str) -> str:
     """Wait for a provisioning AP to report connected, returning its last state."""
-    connected, state = await poll_until(lambda: _read_ap_connection_state(client, site_id, ap_mac))
+    connected, state = await poll_until(
+        lambda: _read_ap_connection_state(client, site_id, ap_mac),
+        attempts=_AP_PROVISIONING_POLL_ATTEMPTS,
+    )
     return "connected" if connected else state
 
 
@@ -967,8 +972,10 @@ async def set_client_ap_lock(
     disconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6
     heartbeat missed, and 7 adopting. The raw state code from the reported
     gateway issue was not captured, so this mapping is assumed. A provisioning
-    AP is re-read until connected before an applied lock; dry runs never wait.
-    Other non-connected states require allow_offline_ap=True.
+    AP is re-read for up to about 60 seconds at 2.5-second intervals until
+    connected before an applied lock; dry runs never wait. Clients should set
+    an MCP tool timeout long enough for this wait. Other non-connected states
+    require allow_offline_ap=True.
     The legacy user-record fields and write shape are assumed, to be
     confirmed live.
 

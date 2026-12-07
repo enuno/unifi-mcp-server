@@ -30,6 +30,21 @@ from ..utils.verify import poll_until
 # case: native network untagged, no tagged VLANs carried.
 VALID_TAGGED_VLAN_MGMT = ["auto", "block_all", "custom"]
 
+# PortProfile explicitly models the tagged/excluded network ID arrays and the
+# native/tagging/forward fields; it also models autoneg. The controller's
+# voice_networkconf_id is another profile-governed per-port duplicate.
+_PROFILE_GOVERNED_OVERRIDE_FIELDS = frozenset(
+    {
+        "autoneg",
+        "voice_networkconf_id",
+        "forward",
+        "native_networkconf_id",
+        "tagged_vlan_mgmt",
+        "tagged_networkconf_ids",
+        "excluded_networkconf_ids",
+    }
+)
+
 
 def _stored_value_warnings(requested: dict[str, Any], stored: dict[str, Any]) -> list[str]:
     """Report requested fields the controller did not store as asked.
@@ -934,6 +949,28 @@ def _other_port_changes(
     )
 
 
+def _expected_native_target_fields(
+    previous_target: list[dict[str, Any]],
+    observed_target: dict[str, Any] | None,
+    observed_profile_id: Any,
+    expected_profile_id: str,
+    port_idx: int,
+) -> dict[str, Any]:
+    """Drop absent profile-governed duplicates only after confirming the profile."""
+    expected = (
+        {key: value for key, value in previous_target[0].items() if key != "portconf_id"}
+        if previous_target
+        else {"port_idx": port_idx}
+    )
+    if observed_profile_id == expected_profile_id and observed_target is not None:
+        expected = {
+            key: value
+            for key, value in expected.items()
+            if key not in _PROFILE_GOVERNED_OVERRIDE_FIELDS or key in observed_target
+        }
+    return expected
+
+
 def _native_port_observed_state(
     verified_device: dict[str, Any] | None,
     verified_profiles: list[dict[str, Any]],
@@ -959,13 +996,11 @@ def _native_port_observed_state(
     profile = profiles_by_id.get(str(profile_id))
     observed_network = profile.get("native_networkconf_id") if profile else None
     changed_other = _other_port_changes(previous_overrides, overrides, port_idx)
-    expected_target = (
-        {key: value for key, value in previous_target[0].items() if key != "portconf_id"}
-        if previous_target
-        else {"port_idx": port_idx}
-    )
     observed_target = (
         {key: value for key, value in target.items() if key != "portconf_id"} if target else None
+    )
+    expected_target = _expected_native_target_fields(
+        previous_target, observed_target, profile_id, expected_profile_id, port_idx
     )
     observed_state = {
         "target_override": _safe_port_override_state(target),

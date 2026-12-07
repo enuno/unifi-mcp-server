@@ -1084,7 +1084,7 @@ Set one switch port's native network by assigning an existing port profile. It d
 - `confirm` (boolean, required): Must be `true` to apply
 - `dry_run` (boolean, optional): Preview the old and new profile IDs, profile summaries, and native network
 
-The result and dry-run plan include old/new profile summaries (name, native network, tagged mode and IDs, and PoE mode). The effective current profile comes from the port override or, if absent, the matching `port_table` entry. A profile whose `tagged_vlan_mgmt` is not `block_all`, has tagged network IDs, or cannot be identified requires `allow_tagged_loss=true`. The write merges only the selected port's `portconf_id` into the full override list, preserves other port fields, then reads the device and profile back. It verifies the target port's other override fields and all other ports stayed unchanged. Verification errors say the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch.
+The result and dry-run plan include old/new profile summaries (name, native network, tagged mode and IDs, and PoE mode). The effective current profile comes from the port override or, if absent, the matching `port_table` entry. A profile whose `tagged_vlan_mgmt` is not `block_all`, has tagged network IDs, or cannot be identified requires `allow_tagged_loss=true`. The write merges only the selected port's `portconf_id` into the full override list, then reads the device and profile back. After the expected `portconf_id` is observed, disappearance is tolerated only for these target-port duplicates: `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. Changed values, disappearance of any other target-port key (including `poe_mode` or `name`), and changes to other ports fail verification. Verification errors say the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch.
 
 **Example:**
 
@@ -2675,7 +2675,7 @@ Force a client to reconnect.
 
 #### Client AP lock
 
-`get_client_ap_lock(site_id, client_mac)` reads the saved fixed-AP lock and the current AP association from `stat/sta`; it also resolves the configured AP name when the AP is present. `set_client_ap_lock(site_id, client_mac, ap_name_or_mac, confirm=False, dry_run=False, allow_offline_ap=False)` accepts an exact AP name or MAC and resolves access points, including a gateway with a built-in radio listed in the default All APs group. Its dry-run and applied result include the resolved AP name, MAC, and AP state. A provisioning AP is re-read until connected before an applied lock (up to about 12.5 seconds); dry runs do not wait. A still-provisioning AP is refused with a retry message, even when `allow_offline_ap=True`; that flag does not bypass the wait or refusal. Other non-connected states require `allow_offline_ap=True`. `clear_client_ap_lock(site_id, client_mac, confirm=False, dry_run=False)` disables the lock.
+`get_client_ap_lock(site_id, client_mac)` reads the saved fixed-AP lock and the current AP association from `stat/sta`; it also resolves the configured AP name when the AP is present. `set_client_ap_lock(site_id, client_mac, ap_name_or_mac, confirm=False, dry_run=False, allow_offline_ap=False)` accepts an exact AP name or MAC and resolves access points, including a gateway with a built-in radio listed in the default All APs group. Its dry-run and applied result include the resolved AP name, MAC, and AP state. A provisioning AP is re-read until connected before an applied lock (up to about 60 seconds at 2.5-second intervals); dry runs do not wait. MCP clients should set a suitable tool timeout. A still-provisioning AP is refused with a retry message, even when `allow_offline_ap=True`; that flag does not bypass the wait or refusal. Other non-connected states require `allow_offline_ap=True`. `clear_client_ap_lock(site_id, client_mac, confirm=False, dry_run=False)` disables the lock.
 
 The assumed legacy `rest/user` fields are `fixed_ap_enabled` and `fixed_ap_mac`, written with PUT to `rest/user/{_id}`. Clearing sends `fixed_ap_enabled=false` and retains the saved MAC in the request, but the controller may blank it; clear verification checks only the disabled flag. Set verifies both lock fields, and both writes verify that all other user fields remain unchanged. The AP state labels follow the aiounifi `DeviceState` mapping: 0 disconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6 heartbeat missed, and 7 adopting. These labels are assumed from the enum because the raw state code from the reported live issue was not captured; the lock behavior is mock-tested. A locked client cannot roam and loses WiFi connectivity if the selected AP is offline.
 
@@ -2951,8 +2951,9 @@ intact.
 
 Write verification retries stale reads up to six times with 2.5 seconds between
 attempts (about 12.5 seconds per check). WLAN create/update can chain checks and
-take about 40 seconds in the worst case; MCP clients should allow a suitable
-tool timeout.
+take about 40 seconds in the worst case. The separate provisioning wait for a
+client AP lock can take about 60 seconds; MCP clients should set a suitable
+tool timeout for the selected operation.
 
 #### `delete_wlan`
 

@@ -487,7 +487,7 @@ Endpoints to list, inspect, and interact with UniFi devices.
 
 ### Legacy Switch Port Profile Implementation
 
-The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile, reads the device and profile back, and checks that other port overrides remain unchanged. These tool behaviors are covered by mocked unit tests; the legacy endpoint payloads have not been accepted against a live controller as part of this change.
+The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile and reads the device and profile back. Once the expected `portconf_id` is observed, disappearance is tolerated only for the target port's profile-governed duplicate keys `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. A changed value, any other missing target key (including `poe_mode` or `name`), or any change to another port still fails verification. These tool behaviors are covered by mocked unit tests; the legacy endpoint payloads have not been accepted against a live controller as part of this change.
 
 ### List Devices Pending Adoption
 
@@ -4697,10 +4697,11 @@ state labels follow the aiounifi `DeviceState` mapping: 0 disconnected, 1
 connected, 2 pending, 4 upgrading, 5 provisioning, 6 heartbeat missed, and 7
 adopting. These labels are assumed from the enum because the raw state code
 from the reported live issue was not captured. When an applied lock targets an
-AP in provisioning state, the tool polls `stat/device` until it reports
-connected (up to about 12.5 seconds); dry runs do not wait. If the AP remains in
-a transitional state, the tool refuses the lock and suggests retrying. An
-`allow_offline_ap=True` flag does not override a still-provisioning AP; it waits
-and then refuses if the AP remains busy. Disconnected or other non-connected
-states require explicit `allow_offline_ap=True`. A locked client cannot roam
-and loses WiFi if the selected AP is offline.
+AP in provisioning state, the tool polls `stat/device` every 2.5 seconds until
+connected (up to about 60 seconds); dry runs do not wait. MCP clients should
+set a suitable tool timeout. If the AP remains in a transitional state, the
+tool refuses the lock and suggests retrying. An `allow_offline_ap=True` flag
+does not override a still-provisioning AP; it waits and then refuses if the AP
+remains busy. Disconnected or other non-connected states require explicit
+`allow_offline_ap=True`. A locked client cannot roam and loses WiFi if the
+selected AP is offline.

@@ -591,6 +591,24 @@ def _client_ap_lock_state(user: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_CLIENT_CONFIG_FIELDS = frozenset(
+    {
+        "name",
+        "note",
+        "noted",
+        "usergroup_id",
+        "use_fixedip",
+        "fixed_ip",
+        "network_id",
+        "local_dns_record",
+        "local_dns_record_enabled",
+        "blocked",
+        "virtual_network_override_enabled",
+        "virtual_network_override_id",
+    }
+)
+
+
 def _verify_client_ap_lock(
     user: dict[str, Any],
     before: dict[str, Any],
@@ -599,16 +617,13 @@ def _verify_client_ap_lock(
     ap_mac: str | None,
     verify_mac: bool = True,
 ) -> dict[str, Any]:
-    """Verify lock fields and that unrelated fields survived the full-record write."""
+    """Verify lock fields and preservation of explicitly configured user fields."""
     observed = _client_ap_lock_state(user)
     mac_matches = observed["ap_mac"] == (ap_mac.lower() if ap_mac else None)
-    lock_fields = {"fixed_ap_enabled", "fixed_ap_mac"}
-    before_other = {key: value for key, value in before.items() if key not in lock_fields}
-    observed_other = {key: value for key, value in user.items() if key not in lock_fields}
     changed_other = sorted(
         key
-        for key in before_other.keys() | observed_other.keys()
-        if before_other.get(key) != observed_other.get(key)
+        for key in _CLIENT_CONFIG_FIELDS.intersection(before)
+        if key not in user or before[key] != user[key]
     )
     if observed["enabled"] != enabled or (verify_mac and not mac_matches) or changed_other:
         observed_wire = {
@@ -975,7 +990,9 @@ async def set_client_ap_lock(
     AP is re-read for up to about 60 seconds at 2.5-second intervals until
     connected before an applied lock; dry runs never wait. Clients should set
     an MCP tool timeout long enough for this wait. Other non-connected states
-    require allow_offline_ap=True.
+    require allow_offline_ap=True. Read-back verifies the requested lock
+    fields and preservation of the explicit user-configuration field allowlist;
+    changing runtime fields such as disconnect_timestamp is allowed.
     The legacy user-record fields and write shape are assumed, to be
     confirmed live.
 
@@ -1072,7 +1089,8 @@ async def clear_client_ap_lock(
 
     The assumed clear operation disables the lock and includes the saved AP
     MAC in the request. The controller may blank that MAC on read-back; only
-    the disabled flag and preservation of other user fields are verified.
+    the disabled flag and preservation of explicitly configured user fields
+    are verified. Runtime fields may change during the write.
 
     Args:
         site_id: Site identifier

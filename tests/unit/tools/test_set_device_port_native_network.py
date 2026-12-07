@@ -582,6 +582,69 @@ async def test_native_network_readback_mismatch_reports_observed_port(
 
 
 @pytest.mark.asyncio
+async def test_native_network_readback_allows_governed_keys_dropped_on_other_profile_port(
+    local_settings: Settings,
+) -> None:
+    from src.tools.port_profiles import set_device_port_native_network
+
+    governed = {
+        "autoneg": True,
+        "voice_networkconf_id": "",
+        "forward": "native",
+        "native_networkconf_id": "network-old",
+        "tagged_vlan_mgmt": "block_all",
+        "tagged_networkconf_ids": [],
+        "excluded_networkconf_ids": [],
+    }
+    existing = [
+        {"port_idx": 1, "portconf_id": "old-profile", "name": "Uplink", "poe_mode": "off"},
+        {
+            "port_idx": 3,
+            "portconf_id": "other-profile",
+            "name": "Desk",
+            "poe_mode": "off",
+            **governed,
+        },
+    ]
+    actual = [
+        {"port_idx": 1, "portconf_id": "profile-target", "name": "Uplink", "poe_mode": "off"},
+        {key: value for key, value in existing[1].items() if key not in governed},
+    ]
+    target_profile = _profile("profile-target", "Target Access")
+    with patch("src.tools.port_profiles.UniFiClient") as mock_client:
+        client = _client(
+            [
+                _device(existing),
+                {
+                    "data": [
+                        _profile("old-profile", "Old", native="network-old"),
+                        _profile("other-profile", "Other", native="network-old"),
+                        target_profile,
+                    ]
+                },
+                *[item for _ in range(6) for item in (_device(actual), {"data": [target_profile]})],
+            ]
+        )
+        mock_client.return_value = client
+        result = await set_device_port_native_network(
+            "default",
+            "device-1",
+            1,
+            "network-target",
+            local_settings,
+            portconf_id="profile-target",
+            confirm=True,
+        )
+    assert result["portconf_id"] == "profile-target"
+    assert result["port_overrides"][1] == {
+        "port_idx": 3,
+        "portconf_id": "other-profile",
+        "name": "Desk",
+        "poe_mode": "off",
+    }
+
+
+@pytest.mark.asyncio
 async def test_native_network_readback_detects_dropped_target_override_fields(
     local_settings: Settings,
 ) -> None:

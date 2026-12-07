@@ -933,20 +933,51 @@ def _merge_device_port_overrides(
 def _other_port_changes(
     before: list[dict[str, Any]], after: list[dict[str, Any]], target_port_idx: int
 ) -> list[str]:
-    """List ports whose override records changed outside the target port."""
-    before_by_port: dict[str, list[dict[str, Any]]] = {}
-    after_by_port: dict[str, list[dict[str, Any]]] = {}
-    for override in before:
-        if override.get("port_idx") != target_port_idx:
-            before_by_port.setdefault(str(override.get("port_idx")), []).append(override)
-    for override in after:
-        if override.get("port_idx") != target_port_idx:
-            after_by_port.setdefault(str(override.get("port_idx")), []).append(override)
+    """List changed ports, allowing absent profile-governed duplicate fields."""
+    before_by_port = _index_other_port_overrides(before, target_port_idx)
+    after_by_port = _index_other_port_overrides(after, target_port_idx)
     return sorted(
         port
         for port in set(before_by_port) | set(after_by_port)
-        if before_by_port.get(port) != after_by_port.get(port)
+        if not _other_port_records_match(before_by_port.get(port, []), after_by_port.get(port, []))
     )
+
+
+def _index_other_port_overrides(
+    overrides: list[dict[str, Any]], target_port_idx: int
+) -> dict[str, list[dict[str, Any]]]:
+    """Group non-target override records by port index."""
+    indexed: dict[str, list[dict[str, Any]]] = {}
+    for override in overrides:
+        port_idx = override.get("port_idx")
+        if port_idx != target_port_idx:
+            indexed.setdefault(str(port_idx), []).append(override)
+    return indexed
+
+
+def _other_port_records_match(
+    previous: list[dict[str, Any]], observed: list[dict[str, Any]]
+) -> bool:
+    """Compare non-target ports, allowing only absent governed duplicates."""
+    if len(previous) != len(observed):
+        return False
+    for before_record, after_record in zip(previous, observed, strict=True):
+        expected = _expected_other_port_record(before_record, after_record)
+        if expected != after_record:
+            return False
+    return True
+
+
+def _expected_other_port_record(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """Remove only governed keys dropped under the same existing profile."""
+    profile_id = before.get("portconf_id")
+    if not profile_id or after.get("portconf_id") != profile_id:
+        return before
+    return {
+        key: value
+        for key, value in before.items()
+        if key not in _PROFILE_GOVERNED_OVERRIDE_FIELDS or key in after
+    }
 
 
 def _expected_native_target_fields(

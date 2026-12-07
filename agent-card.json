@@ -2354,7 +2354,7 @@
       }
     },
     {
-      "description": "Clear a client's fixed-AP lock.\n\nThe assumed clear operation disables the lock and includes the saved AP\nMAC in the request. The controller may blank that MAC on read-back; only\nthe disabled flag and preservation of other user fields are verified.",
+      "description": "Clear a client's fixed-AP lock.\n\nThe assumed clear operation disables the lock and includes the saved AP\nMAC in the request. The controller may blank that MAC on read-back; only\nthe disabled flag and preservation of explicitly configured user fields\nare verified. Runtime fields may change during the write.",
       "examples": [
         {
           "arguments": {
@@ -22567,7 +22567,7 @@
       }
     },
     {
-      "description": "Lock a wireless client to a specific AP.\n\nA locked client cannot roam and loses WiFi connectivity if that AP is\noffline. AP selectors resolve against UAP devices and gateway radios listed\nin the default All APs group, by exact name or MAC.\nNumeric stat/device state names follow the aiounifi DeviceState enum: 0\ndisconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6\nheartbeat missed, and 7 adopting. The raw state code from the reported\ngateway issue was not captured, so this mapping is assumed. A provisioning\nAP is re-read for up to about 60 seconds at 2.5-second intervals until\nconnected before an applied lock; dry runs never wait. Clients should set\nan MCP tool timeout long enough for this wait. Other non-connected states\nrequire allow_offline_ap=True.\nThe legacy user-record fields and write shape are assumed, to be\nconfirmed live.",
+      "description": "Lock a wireless client to a specific AP.\n\nA locked client cannot roam and loses WiFi connectivity if that AP is\noffline. AP selectors resolve against UAP devices and gateway radios listed\nin the default All APs group, by exact name or MAC.\nNumeric stat/device state names follow the aiounifi DeviceState enum: 0\ndisconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6\nheartbeat missed, and 7 adopting. The raw state code from the reported\ngateway issue was not captured, so this mapping is assumed. A provisioning\nAP is re-read for up to about 60 seconds at 2.5-second intervals until\nconnected before an applied lock; dry runs never wait. Clients should set\nan MCP tool timeout long enough for this wait. Other non-connected states\nrequire allow_offline_ap=True. Read-back verifies the requested lock\nfields and preservation of the explicit user-configuration field allowlist;\nchanging runtime fields such as disconnect_timestamp is allowed.\nThe legacy user-record fields and write shape are assumed, to be\nconfirmed live.",
       "examples": [
         {
           "arguments": {

@@ -435,15 +435,15 @@ async def test_set_client_ap_lock_dry_run_does_not_poll_provisioning_ap(
 
 
 @pytest.mark.asyncio
-async def test_set_client_ap_lock_readback_preserves_other_user_fields(
+async def test_set_client_ap_lock_allows_runtime_fields_to_change(
     local_settings: Settings,
 ) -> None:
     from src.tools.client_management import set_client_ap_lock
 
-    current = _user(description="original")
+    current = _user(name="Test Client", use_fixedip=False)
     changed = {
         **current,
-        "description": "unexpected controller mutation",
+        "disconnect_timestamp": 1730000000,
         "fixed_ap_enabled": True,
         "fixed_ap_mac": "00:00:5e:00:53:41",
     }
@@ -452,10 +452,51 @@ async def test_set_client_ap_lock_readback_preserves_other_user_fields(
             [{"data": [current]}, {"data": [_ap()]}, *[{"data": [changed]} for _ in range(6)]]
         )
         mock_client.return_value = client
-        with pytest.raises(ValidationError, match="description"):
+        result = await set_client_ap_lock(
+            "default", "aa:bb:cc:00:00:01", "Test AP", local_settings, confirm=True
+        )
+    assert result["enabled"] is True
+
+
+@pytest.mark.asyncio
+async def test_set_client_ap_lock_still_verifies_configured_user_fields(
+    local_settings: Settings,
+) -> None:
+    from src.tools.client_management import set_client_ap_lock
+
+    current = _user(use_fixedip=False)
+    changed = {
+        **current,
+        "use_fixedip": True,
+        "fixed_ap_enabled": True,
+        "fixed_ap_mac": "00:00:5e:00:53:41",
+    }
+    with patch("src.tools.client_management.UniFiClient") as mock_client:
+        client = _client(
+            [{"data": [current]}, {"data": [_ap()]}, *[{"data": [changed]} for _ in range(6)]]
+        )
+        mock_client.return_value = client
+        with pytest.raises(ValidationError, match="use_fixedip"):
             await set_client_ap_lock(
                 "default", "aa:bb:cc:00:00:01", "Test AP", local_settings, confirm=True
             )
+
+
+@pytest.mark.asyncio
+async def test_clear_client_ap_lock_allows_runtime_fields_to_change(
+    local_settings: Settings,
+) -> None:
+    from src.tools.client_management import clear_client_ap_lock
+
+    current = _user(fixed_ap_enabled=True, fixed_ap_mac="00:00:5e:00:53:41")
+    changed = {**current, "disconnect_timestamp": 1730000000, "fixed_ap_enabled": False}
+    with patch("src.tools.client_management.UniFiClient") as mock_client:
+        client = _client([{"data": [current]}, *[{"data": [changed]} for _ in range(6)]])
+        mock_client.return_value = client
+        result = await clear_client_ap_lock(
+            "default", "aa:bb:cc:00:00:01", local_settings, confirm=True
+        )
+    assert result["enabled"] is False
 
 
 @pytest.mark.asyncio

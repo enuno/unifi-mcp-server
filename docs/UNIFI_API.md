@@ -487,7 +487,7 @@ Endpoints to list, inspect, and interact with UniFi devices.
 
 ### Legacy Switch Port Profile Implementation
 
-The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile and reads the device and profile back. Once the expected `portconf_id` is observed, disappearance is tolerated only for the target port's profile-governed duplicate keys `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. A changed value, any other missing target key (including `poe_mode` or `name`), or any change to another port still fails verification. These tool behaviors are covered by mocked unit tests; the legacy endpoint payloads have not been accepted against a live controller as part of this change.
+The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile and reads the device and profile back. Once the expected target `portconf_id` is observed, disappearance is tolerated only for the target port's profile-governed duplicate keys `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. Those same keys may disappear on another port only when that port's existing `portconf_id` is unchanged. Changed values, any other missing target key (including `poe_mode` or `name`), and any other port-field change still fail verification. `set_device_port_overrides` verifies only the fields explicitly requested by the caller. These tool behaviors are covered by mocked unit tests; the legacy endpoint payloads have not been accepted against a live controller as part of this change.
 
 ### List Devices Pending Adoption
 
@@ -1017,6 +1017,12 @@ as access points by AP selectors. A WLAN group is updated in place only when it
 is linked to that WLAN, unshared, mutable, and named for the tool-created WLAN;
 UI-created groups stay untouched and a new group is created instead. These
 selection and rollback behaviors are mock-tested.
+
+Write verification checks the WLAN's `ap_group_mode` and referenced group ID,
+then compares the group's case-insensitive `device_macs` set. Member list order
+and unrelated controller-added fields do not affect the check. Rollback locates
+the group by ID and verifies the restored member set rather than comparing the
+entire controller record.
 
 ---
 
@@ -4688,8 +4694,12 @@ The MCP tools assume the legacy `rest/user` client record contains
 `rest/user/{_id}`. Clearing sends `fixed_ap_enabled=false` and includes the
 saved MAC in the request, but the controller may blank that MAC on read-back;
 clear verification checks only the disabled flag. Set verifies both fixed-AP
-fields, and both operations compare all other user fields with the pre-write
-record. AP selection reuses the shared resolver over one
+fields. Set and clear preserve only the explicitly configured user fields
+present before the write: `name`, `note`, `noted`, `usergroup_id`,
+`use_fixedip`, `fixed_ip`, `network_id`, `local_dns_record`,
+`local_dns_record_enabled`, `blocked`, `virtual_network_override_enabled`,
+and `virtual_network_override_id`. Runtime fields such as
+`disconnect_timestamp` may change and are ignored. AP selection reuses the shared resolver over one
 `stat/device` read; `stat/sta` supplies the currently associated `ap_mac`
 separately from the saved lock. Devices listed in the default All APs group,
 including a gateway with a built-in radio, resolve as access points. The AP

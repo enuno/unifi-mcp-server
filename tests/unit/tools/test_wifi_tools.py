@@ -217,7 +217,8 @@ async def test_update_wlan_reuses_linked_group_and_verifies_membership(mock_sett
                         "_id": "group-1",
                         "name": "MCP AP group for Guest WiFi",
                         "for_wlanconf": True,
-                        "device_macs": ["00:00:5E:00:53:41", "00:00:5E:00:53:42"],
+                        "device_macs": ["00:00:5E:00:53:42", "00:00:5E:00:53:41"],
+                        "controller_added_field": "ignored during membership verification",
                     }
                 ]
             },

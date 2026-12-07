@@ -5,6 +5,22 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        ([{"_id": "zone-1"}], {"_id": "zone-1"}),
+        ([], {}),
+        ({"data": [{"_id": "zone-1"}]}, {"_id": "zone-1"}),
+        ({"data": {"_id": "zone-1"}}, {"_id": "zone-1"}),
+        ({"_id": "zone-1"}, {"_id": "zone-1"}),
+    ],
+)
+def test_firewall_zone_response_record_shapes(response, expected):
+    from src.tools.firewall_zones import _zone_response_record
+
+    assert _zone_response_record(response) == expected
+
+
 @pytest.fixture
 def mock_settings():
     from src.config import APIType

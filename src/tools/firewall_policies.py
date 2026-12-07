@@ -47,6 +47,43 @@ def _resolve_policy_network_ids(
     return resolved
 
 
+async def _resolve_policy_network_lists(
+    client: UniFiClient,
+    site_id: str,
+    source_ids: list[str] | None,
+    destination_ids: list[str] | None,
+) -> tuple[list[str] | None, list[str] | None]:
+    """Resolve network IDs to internal v2 IDs when either side is non-empty."""
+    if not source_ids and not destination_ids:
+        return source_ids, destination_ids
+    mapping = await load_network_id_map(client, site_id)
+    if source_ids is not None:
+        source_ids = _resolve_policy_network_ids(source_ids, mapping, site_id)
+    if destination_ids is not None:
+        destination_ids = _resolve_policy_network_ids(destination_ids, mapping, site_id)
+    return source_ids, destination_ids
+
+
+def _validated_policy_action(action: str | None) -> str | None:
+    """Normalize and validate an optional firewall policy action."""
+    if action is None:
+        return None
+    action_upper = action.upper()
+    if action_upper not in ("ALLOW", "BLOCK"):
+        raise ValueError(f"Invalid action '{action}'. Must be ALLOW or BLOCK.")
+    return action_upper
+
+
+def _validate_connection_state_options(
+    connection_state_type: str | None, connection_states: list[str] | None
+) -> None:
+    """Reject connection states without an explicit state matching mode."""
+    if connection_states and connection_state_type is None:
+        raise ValueError(
+            "connection_state_type='CUSTOM' is required when connection_states is provided"
+        )
+
+
 def _build_match_target(
     *,
     zone_id: str | None,
@@ -708,16 +745,9 @@ async def create_firewall_policy(
             if not client.is_authenticated:
                 await client.authenticate()
 
-            if source_network_ids or destination_network_ids:
-                network_id_map = await load_network_id_map(client, site_id)
-                if source_network_ids is not None:
-                    source_network_ids = _resolve_policy_network_ids(
-                        source_network_ids, network_id_map, site_id
-                    )
-                if destination_network_ids is not None:
-                    destination_network_ids = _resolve_policy_network_ids(
-                        destination_network_ids, network_id_map, site_id
-                    )
+            source_network_ids, destination_network_ids = await _resolve_policy_network_lists(
+                client, site_id, source_network_ids, destination_network_ids
+            )
 
             # Resolve zone identifiers to the internal _ids the v2 API
             # requires (accepting zone name / external UUID / internal _id).
@@ -977,11 +1007,7 @@ async def update_firewall_policy(
         )
 
     # Validate overrides up-front so we fail fast before hitting the API.
-    action_upper: str | None = None
-    if action is not None:
-        action_upper = action.upper()
-        if action_upper not in ("ALLOW", "BLOCK"):
-            raise ValueError(f"Invalid action '{action}'. Must be ALLOW or BLOCK.")
+    action_upper = _validated_policy_action(action)
 
     ip_version_upper: str | None = None
     if ip_version is not None:
@@ -1008,10 +1034,7 @@ async def update_firewall_policy(
             raise ValueError(
                 "connection_states must be non-empty when connection_state_type is 'CUSTOM'"
             )
-    if connection_states and connection_state_type is None:
-        raise ValueError(
-            "connection_state_type='CUSTOM' is required when connection_states is provided"
-        )
+    _validate_connection_state_options(connection_state_type_upper, connection_states)
 
     # Collect top-level overrides so we can both preview them and merge them.
     overrides: dict[str, Any] = {}
@@ -1108,15 +1131,13 @@ async def update_firewall_policy(
         normalized_site_id = client._site_uuid_to_name.get(site_id, site_id)
 
         if source_network_ids or destination_network_ids:
-            network_id_map = await load_network_id_map(client, normalized_site_id)
+            source_network_ids, destination_network_ids = await _resolve_policy_network_lists(
+                client, normalized_site_id, source_network_ids, destination_network_ids
+            )
             if source_network_ids is not None:
-                source_target_overrides["network_ids"] = _resolve_policy_network_ids(
-                    source_network_ids, network_id_map, normalized_site_id
-                )
+                source_target_overrides["network_ids"] = source_network_ids
             if destination_network_ids is not None:
-                destination_target_overrides["network_ids"] = _resolve_policy_network_ids(
-                    destination_network_ids, network_id_map, normalized_site_id
-                )
+                destination_target_overrides["network_ids"] = destination_network_ids
 
         # Resolve zone identifiers to internal _ids (accepts name, UUID, or
         # ObjectId — same flexibility as create_firewall_policy).

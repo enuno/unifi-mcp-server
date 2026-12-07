@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from src.config import Settings
+from src.utils.exceptions import ValidationError
 
 
 @pytest.fixture
@@ -40,6 +41,29 @@ def _client(networks: list[dict[str, object]], setting: dict[str, object]) -> As
     client.__aenter__ = AsyncMock(return_value=client)
     client.__aexit__ = AsyncMock(return_value=False)
     return client
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        ([{"_id": "setting-1"}], [{"_id": "setting-1"}]),
+        ({"data": [{"_id": "setting-1"}]}, [{"_id": "setting-1"}]),
+        ({"data": {"_id": "setting-1"}}, [{"_id": "setting-1"}]),
+        ({"_id": "setting-1"}, [{"_id": "setting-1"}]),
+        ({"meta": {}, "data": [{"_id": "setting-1"}, "skip"]}, [{"_id": "setting-1"}]),
+    ],
+)
+def test_extract_collection_accepts_supported_response_shapes(response, expected) -> None:
+    from src.tools.mdns_proxy import _extract_collection
+
+    assert _extract_collection(response, "mDNS settings") == expected
+
+
+def test_extract_collection_rejects_non_collection_shape() -> None:
+    from src.tools.mdns_proxy import _extract_collection
+
+    with pytest.raises(ValidationError, match="Unexpected mDNS settings response shape"):
+        _extract_collection("not-a-response", "mDNS settings")
 
 
 @pytest.mark.asyncio

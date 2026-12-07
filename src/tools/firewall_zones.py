@@ -69,6 +69,14 @@ async def _resolve_network_uuid(
     )
 
 
+def _zone_response_record(response: Any) -> Any:
+    """Extract the first firewall-zone record from supported response shapes."""
+    if isinstance(response, list):
+        return response[0] if response else {}
+    raw = response.get("data", response)
+    return raw[0] if isinstance(raw, list) else raw
+
+
 def _ensure_local_api(settings: Settings) -> None:
     """Ensure the UniFi controller is accessed via the local API for ZBF operations."""
     if settings.api_type != APIType.LOCAL:
@@ -188,12 +196,7 @@ async def create_firewall_zone(
             settings.get_integration_path(f"sites/{resolved_site_id}/firewall/zones"),
             json_data=payload,
         )
-        # Handle both list and dict responses - single object expected
-        if isinstance(response, list):
-            data = response[0] if response else {}
-        else:
-            _raw = response.get("data", response)
-            data = _raw[0] if isinstance(_raw, list) else _raw
+        data = _zone_response_record(response)
 
         # Audit the action
         await audit_action(
@@ -257,11 +260,7 @@ async def update_firewall_zone(
                 f"sites/{resolved_site_id}/firewall/zones/{firewall_zone_id}"
             )
         )
-        if isinstance(current_zone_response, list):
-            current_zone = current_zone_response[0] if current_zone_response else {}
-        else:
-            _raw = current_zone_response.get("data", current_zone_response)
-            current_zone = _raw[0] if isinstance(_raw, list) else _raw
+        current_zone = _zone_response_record(current_zone_response)
         current_network_ids = current_zone.get("networkIds", [])
 
         # Build request payload - networkIds is required by API. `description`
@@ -307,11 +306,7 @@ async def update_firewall_zone(
             ),
             json_data=payload,
         )
-        if isinstance(response, list):
-            data = response[0] if response else {}
-        else:
-            _raw = response.get("data", response)
-            data = _raw[0] if isinstance(_raw, list) else _raw
+        data = _zone_response_record(response)
 
         # Audit the action
         await audit_action(

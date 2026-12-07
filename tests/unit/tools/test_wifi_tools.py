@@ -1679,6 +1679,104 @@ async def test_created_group_missing_from_rollback_list_is_named_for_manual_chec
 
 
 @pytest.mark.asyncio
+async def test_prepare_ap_group_rejects_reserved_fallback_name(mock_settings):
+    mock_client = MagicMock()
+    mock_client.get = AsyncMock(
+        return_value=[
+            {
+                "_id": "base-group",
+                "name": "MCP AP group for test-wlan",
+                "for_wlanconf": False,
+                "device_macs": [],
+            },
+            {
+                "_id": "fallback-group",
+                "name": "MCP AP group for test-wlan [selected APs]",
+                "for_wlanconf": False,
+                "device_macs": [],
+            },
+        ]
+    )
+
+    with pytest.raises(ValidationError, match="reserved or already used by another WLAN"):
+        await wifi_module._prepare_ap_group(
+            mock_client,
+            mock_settings,
+            "default",
+            "test-wlan",
+            ["Test AP"],
+            [],
+            resolved_device_macs=["00:00:5e:00:53:41"],
+        )
+
+
+@pytest.mark.asyncio
+async def test_prepare_ap_group_reuses_safe_fallback_name(mock_settings):
+    fallback = {
+        "_id": "fallback-group",
+        "name": "MCP AP group for test-wlan [selected APs]",
+        "for_wlanconf": True,
+        "device_macs": ["00:00:5e:00:53:41"],
+    }
+    mock_client = MagicMock()
+    mock_client.get = AsyncMock(
+        return_value=[
+            {
+                "_id": "base-group",
+                "name": "MCP AP group for test-wlan",
+                "for_wlanconf": False,
+                "device_macs": [],
+            },
+            fallback,
+        ]
+    )
+
+    group_name, group_id, macs, selected = await wifi_module._prepare_ap_group(
+        mock_client,
+        mock_settings,
+        "default",
+        "test-wlan",
+        ["Test AP"],
+        [],
+        resolved_device_macs=["00:00:5e:00:53:41"],
+    )
+
+    assert group_name == fallback["name"]
+    assert group_id == "fallback-group"
+    assert macs == ["00:00:5e:00:53:41"]
+    assert selected == fallback
+
+
+@pytest.mark.asyncio
+async def test_rollback_ap_group_reports_failed_member_restore(mock_settings):
+    original_group = {
+        "_id": "group-1",
+        "name": "MCP AP group for test-wlan",
+        "for_wlanconf": True,
+        "device_macs": ["00:00:5e:00:53:42"],
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.get = AsyncMock(return_value=[original_group])
+    mock_client.put = AsyncMock(return_value={"_id": "group-1"})
+    error_details: list[str] = []
+
+    restored = await _rollback_ap_group(
+        mock_client,
+        mock_settings,
+        "default",
+        "group-1",
+        group_created=False,
+        previous_group={**original_group, "device_macs": ["00:00:5e:00:53:41"]},
+        error_details=error_details,
+    )
+
+    assert restored is False
+    assert mock_client.put.await_count == 1
+    assert mock_client.get.await_count == 7
+
+
+@pytest.mark.asyncio
 async def test_create_wlan_rejects_ambiguous_ap_name_before_writes(mock_settings):
     mock_client = MagicMock()
     mock_client.settings = mock_settings

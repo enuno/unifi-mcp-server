@@ -6,7 +6,7 @@ import pytest
 
 from src.config import Settings
 from src.utils.access_points import resolve_ap_macs
-from src.utils.exceptions import ResourceNotFoundError
+from src.utils.exceptions import ResourceNotFoundError, ValidationError
 
 
 @pytest.fixture
@@ -103,3 +103,26 @@ async def test_group_read_failure_falls_back_to_uap_only(local_settings: Setting
     ]
     with pytest.raises(ResourceNotFoundError, match="access point"):
         await resolve_ap_macs(client, "default", ["Gateway AP"], devices=[gateway])
+
+
+@pytest.mark.asyncio
+async def test_rejects_empty_ap_selector_list(local_settings: Settings) -> None:
+    with pytest.raises(ValidationError, match="at least one access point"):
+        await resolve_ap_macs(AsyncMock(), "default", [], devices=[])
+
+
+@pytest.mark.asyncio
+async def test_rejects_ambiguous_ap_name(local_settings: Settings) -> None:
+    devices = [
+        {"type": "uap", "mac": "00:00:5e:00:53:45", "name": "Office AP"},
+        {"type": "uap", "mac": "00:00:5e:00:53:46", "name": "Office AP"},
+    ]
+    with pytest.raises(ValidationError, match="ambiguous"):
+        await resolve_ap_macs(AsyncMock(), "default", ["Office AP"], devices=devices)
+
+
+@pytest.mark.asyncio
+async def test_rejects_selected_ap_without_mac(local_settings: Settings) -> None:
+    devices = [{"type": "uap", "name": "Unaddressed AP"}]
+    with pytest.raises(ValidationError, match="has no MAC address"):
+        await resolve_ap_macs(AsyncMock(), "default", ["Unaddressed AP"], devices=devices)

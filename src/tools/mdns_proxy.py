@@ -73,36 +73,17 @@ def _public_mdns_state(
     wire_ids = setting.get("enabled_for_network_ids")
     wire_ids = wire_ids if isinstance(wire_ids, list) else []
     normalized_wire_ids = {network_id_map.get(str(item), str(item)) for item in wire_ids}
-    enabled_id_set = set(enabled_ids)
     wire_mode = str(setting.get("mode", "")).casefold()
     enabled_for = str(setting.get("enabled_for", "")).casefold()
-
-    if (
-        known_flags
-        and enabled_ids
-        and wire_mode == "all"
-        and enabled_for == "some"
-        and normalized_wire_ids == enabled_id_set
-    ):
-        mode = "custom"
-    elif (
-        known_flags
-        and len(enabled_ids) == len(eligible)
-        and wire_mode == "all"
-        and enabled_for == "all"
-        and not wire_ids
-    ):
-        mode = "auto"
-    elif (
-        known_flags
-        and not enabled_ids
-        and wire_mode == "all"
-        and enabled_for == "none"
-        and not wire_ids
-    ):
-        mode = "off"
-    else:
-        mode = "unknown"
+    mode = _classify_mdns_mode(
+        bool(known_flags),
+        eligible,
+        enabled_ids,
+        normalized_wire_ids,
+        wire_ids,
+        wire_mode,
+        enabled_for,
+    )
 
     return {
         "mode": mode,
@@ -110,6 +91,77 @@ def _public_mdns_state(
         "settings": setting,
         "networks": summaries,
     }
+
+
+def _classify_mdns_mode(
+    known_flags: bool,
+    eligible: list[dict[str, Any]],
+    enabled_ids: list[str],
+    normalized_wire_ids: set[str],
+    wire_ids: list[Any],
+    wire_mode: str,
+    enabled_for: str,
+) -> str:
+    """Classify the known derived mDNS wire forms without rejecting unknown forms."""
+    if _is_custom_mdns_state(known_flags, enabled_ids, normalized_wire_ids, wire_mode, enabled_for):
+        return "custom"
+    if _is_auto_mdns_state(known_flags, eligible, enabled_ids, wire_ids, wire_mode, enabled_for):
+        return "auto"
+    if _is_off_mdns_state(known_flags, enabled_ids, wire_ids, wire_mode, enabled_for):
+        return "off"
+    return "unknown"
+
+
+def _is_custom_mdns_state(
+    known_flags: bool,
+    enabled_ids: list[str],
+    normalized_wire_ids: set[str],
+    wire_mode: str,
+    enabled_for: str,
+) -> bool:
+    """Check the confirmed custom-scope view."""
+    return bool(
+        known_flags
+        and enabled_ids
+        and wire_mode == "all"
+        and enabled_for == "some"
+        and normalized_wire_ids == set(enabled_ids)
+    )
+
+
+def _is_auto_mdns_state(
+    known_flags: bool,
+    eligible: list[dict[str, Any]],
+    enabled_ids: list[str],
+    wire_ids: list[Any],
+    wire_mode: str,
+    enabled_for: str,
+) -> bool:
+    """Check the assumed all-enabled view."""
+    return bool(
+        known_flags
+        and len(enabled_ids) == len(eligible)
+        and wire_mode == "all"
+        and enabled_for == "all"
+        and not wire_ids
+    )
+
+
+def _is_off_mdns_state(
+    known_flags: bool,
+    enabled_ids: list[str],
+    wire_ids: list[Any],
+    wire_mode: str,
+    enabled_for: str,
+) -> bool:
+    """Check the assumed all-disabled view."""
+    return bool(
+        known_flags
+        and not enabled_ids
+        and wire_mode == "all"
+        and enabled_for == "none"
+        and not wire_ids
+    )
 
 
 async def _read_networks(client: UniFiClient, site_id: str) -> list[dict[str, Any]]:

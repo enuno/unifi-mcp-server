@@ -34,6 +34,34 @@ def response_items(response: Any) -> list[dict[str, Any]]:
     return [item for item in data if isinstance(item, dict)]
 
 
+def _ap_capable_devices(
+    inventory: list[dict[str, Any]], default_group_macs: set[str]
+) -> list[dict[str, Any]]:
+    """Keep UAP devices and gateway radios present in the default AP group."""
+    return [
+        device
+        for device in inventory
+        if str(device.get("type", "")).lower() == "uap"
+        or str(device.get("mac", "")).casefold() in default_group_macs
+    ]
+
+
+def _resolve_ap_selector(identifier: str, aps: list[dict[str, Any]]) -> str:
+    """Resolve one exact AP name or case-insensitive MAC to a lowercase MAC."""
+    by_mac = [
+        device for device in aps if str(device.get("mac", "")).casefold() == identifier.casefold()
+    ]
+    matches = by_mac or [device for device in aps if device.get("name") == identifier]
+    if not matches:
+        raise ResourceNotFoundError("access point", identifier)
+    if len(matches) > 1:
+        raise ValidationError(f"Access point name '{identifier}' is ambiguous")
+    mac = matches[0].get("mac")
+    if not mac:
+        raise ValidationError(f"Access point '{identifier}' has no MAC address")
+    return str(mac).lower()
+
+
 async def resolve_ap_macs(
     client: Any,
     site_id: str,
@@ -56,28 +84,10 @@ async def resolve_ap_macs(
     default_group_macs = (
         await _default_ap_group_macs(client, site_id) if has_non_uap_devices else set()
     )
-    aps = [
-        device
-        for device in inventory
-        if str(device.get("type", "")).lower() == "uap"
-        or str(device.get("mac", "")).casefold() in default_group_macs
-    ]
+    aps = _ap_capable_devices(inventory, default_group_macs)
     resolved: list[str] = []
     for identifier in ap_names_or_macs:
-        by_mac = [
-            device
-            for device in aps
-            if str(device.get("mac", "")).casefold() == identifier.casefold()
-        ]
-        matches = by_mac or [device for device in aps if device.get("name") == identifier]
-        if not matches:
-            raise ResourceNotFoundError("access point", identifier)
-        if len(matches) > 1:
-            raise ValidationError(f"Access point name '{identifier}' is ambiguous")
-        mac = matches[0].get("mac")
-        if not mac:
-            raise ValidationError(f"Access point '{identifier}' has no MAC address")
-        normalized_mac = str(mac).lower()
+        normalized_mac = _resolve_ap_selector(identifier, aps)
         if normalized_mac not in resolved:
             resolved.append(normalized_mac)
     return resolved

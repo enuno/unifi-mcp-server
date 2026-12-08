@@ -19,7 +19,6 @@ from ..utils import (
     validate_site_id,
 )
 from ..utils.access_points import resolve_ap_macs as _resolve_ap_macs
-from ..utils.helpers import authenticated_get
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.tool_responses import dry_run_update_result
 from ..utils.verify import poll_until
@@ -118,6 +117,7 @@ class _WlanStepFailure(Exception):
         request_path: str | None = None,
         request_body_keys: list[str] | None = None,
     ) -> None:
+        """Capture the failed step and safe request metadata for diagnostics."""
         super().__init__(str(cause))
         self.step = step
         self.cause = cause
@@ -249,6 +249,7 @@ async def _rollback_unidentified_ap_group(
         expected_macs = {mac.casefold() for mac in device_macs}
 
         async def find_exact_group() -> tuple[bool, list[dict[str, Any]]]:
+            """Find one mutable group matching the exact name and member set."""
             matches = [
                 group
                 for group in await _read_ap_groups(client, settings, site_id)
@@ -282,6 +283,7 @@ async def _rollback_unidentified_ap_group(
             return True
 
         async def group_is_absent() -> tuple[bool, bool]:
+            """Check whether the deleted group is absent from the current list."""
             groups = await _read_ap_groups(client, settings, site_id)
             absent = not any(
                 str(group.get("_id") or group.get("id")) == str(group_id) for group in groups
@@ -755,6 +757,8 @@ async def _create_wlan_record(
         try:
             response = await client.post(f"/ea/sites/{site_id}/rest/wlanconf", json_data=wlan_data)
         except Exception as exc:
+            if ap_names_or_macs is None:
+                raise
             raise _step_failure("WLAN POST", exc) from exc
         write_succeeded = True
         created_wlan = first_response_item(response)
@@ -774,6 +778,7 @@ async def _create_wlan_record(
             failure = exc if isinstance(exc, _WlanStepFailure) else _step_failure("WLAN POST", exc)
 
             async def restore_wlan() -> None:
+                """Delete the newly created WLAN during rollback."""
                 await client.delete(f"/ea/sites/{site_id}/rest/wlanconf/{created_wlan_id}")
 
             await _rollback_scoped_wlan_failure(
@@ -814,6 +819,8 @@ async def _update_wlan_record(
                 f"/ea/sites/{site_id}/rest/wlanconf/{wlan_id}", json_data=update_data
             )
         except Exception as exc:
+            if ap_names_or_macs is None:
+                raise
             raise _step_failure("WLAN PUT", exc) from exc
         write_succeeded = True
         updated_wlan = first_response_item(response)
@@ -822,6 +829,8 @@ async def _update_wlan_record(
                 client, settings, site_id, wlan_id, group_id, device_macs
             )
     except Exception as caught:
+        if ap_names_or_macs is None:
+            raise
         if ap_names_or_macs is not None and group_id:
             failure = (
                 caught
@@ -830,6 +839,7 @@ async def _update_wlan_record(
             )
 
             async def restore_wlan() -> None:
+                """Restore the original WLAN record during rollback."""
                 await client.put(
                     f"/ea/sites/{site_id}/rest/wlanconf/{wlan_id}", json_data=current_wlan
                 )
@@ -1124,6 +1134,7 @@ async def _rollback_ap_group(
     try:
 
         async def read_group() -> tuple[bool, dict[str, Any] | None]:
+            """Read the group by ID and report whether it is visible."""
             groups = await _read_ap_groups(client, settings, site_id)
             group = next(
                 (item for item in groups if str(item.get("_id") or item.get("id")) == group_id),
@@ -1176,6 +1187,7 @@ async def _delete_ap_group_after_rollback(
         return
 
     async def group_is_absent() -> tuple[bool, bool]:
+        """Check whether the deleted group is absent from the current list."""
         groups = await _read_ap_groups(client, settings, site_id)
         absent = not any(str(item.get("_id") or item.get("id")) == group_id for item in groups)
         return absent, absent
@@ -1204,6 +1216,7 @@ async def _restore_ap_group_after_rollback(
     expected_macs = sorted(value.casefold() for value in previous_macs)
 
     async def group_members_restored() -> tuple[bool, bool]:
+        """Check whether the prior, case-insensitive AP member set is restored."""
         groups = await _read_ap_groups(client, settings, site_id)
         restored = next(
             (item for item in groups if str(item.get("_id") or item.get("id")) == group_id),
@@ -1602,7 +1615,8 @@ async def update_wlan(
     try:
         async with UniFiClient(settings) as client:
             # Get existing WLAN (response may be auto-unwrapped list or wrapped dict)
-            response = await authenticated_get(client, f"/ea/sites/{site_id}/rest/wlanconf")
+            await client.authenticate()
+            response = await client.get(f"/ea/sites/{site_id}/rest/wlanconf")
             if isinstance(response, list):
                 wlans_data: list[dict[str, Any]] = response
             else:

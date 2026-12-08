@@ -435,7 +435,11 @@ class UniFiClient:
         return result
 
     def _parse_success_response(self, response: httpx.Response) -> dict[str, Any]:
-        """Normalize a successful HTTP response, including empty or invalid JSON."""
+        """Normalize success bodies separately from transport and status handling.
+
+        This isolates the existing response-shape handling from ``_send``'s
+        request, retry, and error-status paths.
+        """
         try:
             if response.text and response.text.strip():
                 json_response: dict[str, Any] = response.json()
@@ -566,6 +570,7 @@ class UniFiClient:
                         error_data = payload
                 except Exception:
                     pass
+                # WLAN diagnostics use the structured controller code/message.
                 raise ResourceNotFoundError("resource", endpoint, response_data=error_data)
 
             # Handle authentication errors

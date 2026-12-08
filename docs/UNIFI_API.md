@@ -487,7 +487,7 @@ Endpoints to list, inspect, and interact with UniFi devices.
 
 ### Legacy Switch Port Profile Implementation
 
-The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile and reads the device and profile back. Once the expected target `portconf_id` is observed, disappearance is tolerated only for the target port's profile-governed duplicate keys `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. Those same keys may disappear on another port only when that port's existing `portconf_id` is unchanged. Changed values, any other missing target key (including `poe_mode` or `name`), and any other port-field change still fail verification. `set_device_port_overrides` verifies only the fields explicitly requested by the caller. These tool behaviors are covered by mocked unit tests; the legacy endpoint payloads have not been accepted against a live controller as part of this change.
+The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile and reads the device and profile back. Once the expected target `portconf_id` is observed, disappearance is tolerated only for the target port's profile-governed duplicate keys `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. Those same keys may disappear on another port only when that port's existing `portconf_id` is unchanged. Changed values, any other missing target key (including `poe_mode` or `name`), and any other port-field change still fail verification. `set_device_port_overrides` verifies only the fields explicitly requested by the caller. The native-network write and requested-field override read-back were confirmed live.
 
 ### List Devices Pending Adoption
 
@@ -1526,7 +1526,7 @@ Create a new firewall policy on a site.
 
 **Response:** Returns created policy with all fields including `id`, `index`, and `metadata`.
 
-**Network ID mapping:** The MCP firewall policy tools accept either the legacy network `_id` or `external_id`, validate each against `/ea/sites/{site}/rest/networkconf`, and send the internal `_id` in v2 `source.network_ids` and `destination.network_ids`. Policy targets must be present in `networkconf`; VPN/WAN pseudo-networks that are not listed there are rejected. Zone create/update/assignment uses the same legacy list to validate IDs, then sends `external_id` values as integration `networkIds`. These mappings are covered by mocked unit tests; controller acceptance remains open.
+**Network ID mapping:** The MCP firewall policy tools accept either the legacy network `_id` or `external_id`, validate each against `/ea/sites/{site}/rest/networkconf`, and send the internal `_id` in v2 `source.network_ids` and `destination.network_ids`. Policy targets must be present in `networkconf`; VPN/WAN pseudo-networks that are not listed there are rejected. Zone create/update/assignment uses the same legacy list to validate IDs, then sends `external_id` values as integration `networkIds`. Network identifiers are validated against the `networkconf` list before the mapped values are sent.
 
 ### Get Firewall Policy
 
@@ -4687,9 +4687,9 @@ supported. The separate `mdnsProxyConfiguration` field in WiFi Broadcast
 applies to an individual broadcast and does not describe this gateway-wide
 setting.
 
-## Client fixed-AP lock (MCP assumption)
+## Client fixed-AP lock
 
-The MCP tools assume the legacy `rest/user` client record contains
+On Network 11.1.61, the legacy `rest/user` client record contains
 `fixed_ap_enabled` and `fixed_ap_mac`, updated with PUT to
 `rest/user/{_id}`. Clearing sends `fixed_ap_enabled=false` and includes the
 saved MAC in the request, but the controller may blank that MAC on read-back;
@@ -4705,9 +4705,9 @@ separately from the saved lock. Devices listed in the default All APs group,
 including a gateway with a built-in radio, resolve as access points. The AP
 state labels follow the aiounifi `DeviceState` mapping: 0 disconnected, 1
 connected, 2 pending, 4 upgrading, 5 provisioning, 6 heartbeat missed, and 7
-adopting. These labels are assumed from the enum because the raw state code
-from the reported live issue was not captured. When an applied lock targets an
-AP in provisioning state, the tool polls `stat/device` every 2.5 seconds until
+adopting. States 1 (connected) and 5 (provisioning) were confirmed live; the
+other labels follow the aiounifi enum and remain unconfirmed. When an applied
+lock targets an AP in provisioning state, the tool polls `stat/device` every 2.5 seconds until
 connected (up to about 60 seconds); dry runs do not wait. MCP clients should
 set a suitable tool timeout. If the AP remains in a transitional state, the
 tool refuses the lock and suggests retrying. An `allow_offline_ap=True` flag

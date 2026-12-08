@@ -21,9 +21,9 @@ Network,client_management,unblock_client,write,implemented,current,na
 Network,client_management,reconnect_client,write,implemented,current,na
 Network,client_management,authorize_guest,write,implemented,current,na
 Network,client_management,limit_bandwidth,write,implemented,current,na
-Network,client_management,get_client_ap_lock,read,implemented (mock-tested; live acceptance open),current,assumed endpoint
-Network,client_management,set_client_ap_lock,write,implemented (mock-tested; live acceptance open),current,assumed endpoint
-Network,client_management,clear_client_ap_lock,write,implemented (mock-tested; live acceptance open),current,assumed endpoint
+Network,client_management,get_client_ap_lock,read,implemented (live-verified fields and write shape),current,fixed-AP fields confirmed on Network 11.1.61; other state labels remain unconfirmed
+Network,client_management,set_client_ap_lock,write,implemented (live-verified fields and write shape),current,fixed-AP fields confirmed on Network 11.1.61; other state labels remain unconfirmed
+Network,client_management,clear_client_ap_lock,write,implemented (live-verified fields and write shape),current,fixed-AP fields confirmed on Network 11.1.61; other state labels remain unconfirmed
 Network,clients,get_client_details,read,implemented,current,na
 Network,clients,get_client_statistics,read,implemented,current,na
 Network,clients,list_active_clients,read,implemented,current,na
@@ -118,7 +118,7 @@ Devices,port_profiles,update_port_profile,write,implemented,current,na
 Devices,port_profiles,delete_port_profile,write,implemented,current,na
 Devices,port_profiles,get_device_port_overrides,read,implemented,current,na
 Devices,port_profiles,set_device_port_overrides,write,implemented,current,na
-Devices,port_profiles,set_device_port_native_network,write,implemented (mock-tested; live acceptance open),current,assumed endpoint
+Devices,port_profiles,set_device_port_native_network,write,implemented (live-verified write),current,live acceptance confirmed
 Devices,port_profiles,get_device_by_mac,read,implemented,current,na
 System,qos,list_traffic_routes,read,implemented,current,na
 System,qos,create_traffic_route,write,missing,current,removed-issue-171-pending-v2-hardware-verification
@@ -219,7 +219,7 @@ Network,wifi,create_wlan,write,implemented,current,na
 Network,wifi,update_wlan,write,implemented,current,na
 Network,wifi,delete_wlan,write,implemented,current,na
 Network,wifi,get_wlan_statistics,read,implemented,current,na
-Network,wifi,list_ap_groups,read,implemented (mock-tested; live acceptance open),current,assumed endpoint
+Network,wifi,list_ap_groups,read,implemented (live-verified endpoint and response shapes),current,v2 AP-group paths and gateway-radio resolution confirmed
 Network,mdns_proxy,get_mdns_proxy_settings,read,implemented (live-verified read),current,derived setting plus network flags
 Security,zbf_matrix,get_zbf_matrix,read,implemented,current,na
 Security,zbf_matrix,get_zone_policies,read,implemented,current,na

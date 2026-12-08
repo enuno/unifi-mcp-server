@@ -564,9 +564,9 @@ def _client_ap_lock_wire_update(
     enabled: bool,
     ap_mac: str | None,
 ) -> tuple[str, dict[str, Any]]:
-    """Build the assumed legacy user update, assumed, to be confirmed live.
+    """Build the confirmed legacy user update.
 
-    The assumed record stores fixed_ap_enabled (bool) and fixed_ap_mac
+    The record stores fixed_ap_enabled (bool) and fixed_ap_mac
     (string). Set writes both fields. Clear sets fixed_ap_enabled false and
     deliberately leaves the existing fixed_ap_mac unchanged.
     """
@@ -650,6 +650,7 @@ async def _poll_client_ap_lock(
     """Poll the user record until the fixed-AP state and preserved fields match."""
 
     async def read_and_check() -> tuple[bool, dict[str, Any]]:
+        """Fetch one user record and compare the requested lock state."""
         response = await client.get(endpoint)
         observed_items = _client_user_items(response)
         observed_user = observed_items[0] if observed_items else {}
@@ -985,16 +986,17 @@ async def set_client_ap_lock(
     in the default All APs group, by exact name or MAC.
     Numeric stat/device state names follow the aiounifi DeviceState enum: 0
     disconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6
-    heartbeat missed, and 7 adopting. The raw state code from the reported
-    gateway issue was not captured, so this mapping is assumed. A provisioning
-    AP is re-read for up to about 60 seconds at 2.5-second intervals until
+    heartbeat missed, and 7 adopting. States other than connected and
+    provisioning are inferred from the aiounifi enum and have not been
+    confirmed live. A provisioning AP is re-read for up to about 60 seconds
+    at 2.5-second intervals until
     connected before an applied lock; dry runs never wait. Clients should set
     an MCP tool timeout long enough for this wait. Other non-connected states
     require allow_offline_ap=True. Read-back verifies the requested lock
     fields and preservation of the explicit user-configuration field allowlist;
     changing runtime fields such as disconnect_timestamp is allowed.
-    The legacy user-record fields and write shape are assumed, to be
-    confirmed live.
+    The fixed-AP user-record fields and write shape were confirmed on Network
+    11.1.61.
 
     Args:
         site_id: Site identifier
@@ -1087,7 +1089,7 @@ async def clear_client_ap_lock(
 ) -> dict[str, Any]:
     """Clear a client's fixed-AP lock.
 
-    The assumed clear operation disables the lock and includes the saved AP
+    The confirmed clear operation disables the lock and includes the saved AP
     MAC in the request. The controller may blank that MAC on read-back; only
     the disabled flag and preservation of explicitly configured user fields
     are verified. Runtime fields may change during the write.

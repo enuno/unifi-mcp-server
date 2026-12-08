@@ -106,9 +106,8 @@ async def resolve_ap_macs(
 def ap_connection_state(device: dict[str, Any]) -> str:
     """Map legacy ``stat/device`` state to a distinct connection state label.
 
-    Numeric values follow aiounifi ``DeviceState`` names. The labels used for
-    numeric states are assumed from that enum; the raw state was not captured
-    during the reported gateway provisioning issue.
+    Numeric values 1 (connected) and 5 (provisioning) were confirmed live.
+    Other numeric labels follow the aiounifi enum and remain unconfirmed.
     """
     raw_state = device.get("state")
     if isinstance(raw_state, int) and not isinstance(raw_state, bool):

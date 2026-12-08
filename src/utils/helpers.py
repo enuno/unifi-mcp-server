@@ -25,12 +25,6 @@ def get_timestamp() -> int:
     return int(time.time())
 
 
-async def authenticated_get(client: Any, endpoint: str) -> Any:
-    """Authenticate a client and GET one endpoint in the shared read order."""
-    await client.authenticate()
-    return await client.get(endpoint)
-
-
 def get_iso_timestamp() -> str:
     """Get current ISO 8601 formatted timestamp.
 

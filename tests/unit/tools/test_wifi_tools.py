@@ -15,7 +15,13 @@ from src.tools.wifi import (
     list_wlans,
     update_wlan,
 )
-from src.utils.exceptions import APIError, ResourceNotFoundError, ValidationError
+from src.utils.exceptions import (
+    APIError,
+    AuthenticationError,
+    RateLimitError,
+    ResourceNotFoundError,
+    ValidationError,
+)
 
 
 @pytest.fixture
@@ -1929,6 +1935,79 @@ async def test_list_wlans_empty(mock_settings):
 # =============================================================================
 # create_wlan Tests
 # =============================================================================
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error_type", "status_code"),
+    [
+        (APIError, 400),
+        (AuthenticationError, None),
+        (RateLimitError, 429),
+    ],
+)
+async def test_create_wlan_unscoped_write_propagates_original_error(
+    mock_settings, error_type, status_code
+):
+    """Keep the original controller exception when no AP scope is requested."""
+    if error_type is APIError:
+        original_error = APIError("request failed", status_code=400)
+    elif error_type is AuthenticationError:
+        original_error = AuthenticationError("authentication failed")
+    else:
+        original_error = RateLimitError()
+
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.post = AsyncMock(side_effect=original_error)
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(error_type) as raised:
+            await create_wlan("default", "test-wlan", "open", mock_settings, confirm=True)
+
+    assert raised.value is original_error
+    assert getattr(raised.value, "status_code", None) == status_code
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error_type", "status_code"),
+    [
+        (APIError, 400),
+        (AuthenticationError, None),
+        (RateLimitError, 429),
+    ],
+)
+async def test_update_wlan_unscoped_write_propagates_original_error(
+    mock_settings, error_type, status_code
+):
+    """Keep the original controller exception when no AP scope is requested."""
+    if error_type is APIError:
+        original_error = APIError("request failed", status_code=400)
+    elif error_type is AuthenticationError:
+        original_error = AuthenticationError("authentication failed")
+    else:
+        original_error = RateLimitError()
+
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        return_value={"data": [{"_id": "wlan-1", "name": "test-wlan", "security": "open"}]}
+    )
+    mock_client.put = AsyncMock(side_effect=original_error)
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(error_type) as raised:
+            await update_wlan("default", "wlan-1", mock_settings, name="renamed-wlan", confirm=True)
+
+    assert raised.value is original_error
+    assert getattr(raised.value, "status_code", None) == status_code
 
 
 @pytest.mark.asyncio

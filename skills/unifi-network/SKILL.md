@@ -38,8 +38,9 @@ wait up to about 60 seconds at 2.5-second intervals for a provisioning AP to
 connect; choose an MCP tool timeout that allows this wait. Dry runs do not
 wait. Other non-connected states require `allow_offline_ap=True`. State labels follow the
 aiounifi `DeviceState` mapping (0 disconnected, 1 connected, 2 pending, 4
-upgrading, 5 provisioning, 6 heartbeat missed, 7 adopting). The raw state code
-from the reported live issue was not captured, so this mapping is assumed.
+upgrading, 5 provisioning, 6 heartbeat missed, 7 adopting). States 1
+(connected) and 5 (provisioning) were confirmed live; other labels remain
+unconfirmed.
 Before setting a lock, confirm the selected AP and record the client's original
 lock state; restore that state after the change. Clear sends the previous MAC
 but the controller may blank it; only the disabled flag is verified.
@@ -68,8 +69,9 @@ but the controller may blank it; only the disabled flag is verified.
 | `delete_wlan` | Delete an SSID (requires `confirm=True`) |
 
 For `create_wlan` and `update_wlan`, `ap_names_or_macs` can target exact AP
-names or MAC addresses. The legacy AP-group endpoint and payload are assumed
-and need live confirmation. Dry runs resolve APs without writing. Writes avoid
+names or MAC addresses. Live checks confirmed the v2 AP-group GET/POST/PUT/DELETE
+paths and response shapes, including gateway radios in the default All APs
+group. Dry runs resolve APs without writing. Writes avoid
 shared and all-AP groups, read the WLAN and group back, and attempt to undo the
 group change if the WLAN write or verification fails.
 

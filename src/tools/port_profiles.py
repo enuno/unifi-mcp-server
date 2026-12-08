@@ -20,7 +20,6 @@ from ..utils import (
     validate_site_id,
 )
 from ..utils.device_lookup import find_device
-from ..utils.helpers import authenticated_get
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.tool_responses import dry_run_update_result
 from ..utils.verify import poll_until
@@ -415,9 +414,8 @@ async def update_port_profile(
     try:
         async with UniFiClient(settings) as client:
             # Fetch existing profile
-            response = await authenticated_get(
-                client, f"/ea/sites/{site_id}/rest/portconf/{profile_id}"
-            )
+            await client.authenticate()
+            response = await client.get(f"/ea/sites/{site_id}/rest/portconf/{profile_id}")
             profiles: list[dict[str, Any]] = (
                 response if isinstance(response, list) else response.get("data", [])
             )
@@ -1087,6 +1085,7 @@ async def _verify_native_port_change(
     """Poll device and profile records until the requested port state appears."""
 
     async def read_and_check() -> tuple[bool, dict[str, Any]]:
+        """Fetch the device and profiles, then compare the target port state."""
         device_response = await client.get(f"/ea/sites/{site_id}/stat/device")
         devices = (
             device_response
@@ -1367,6 +1366,7 @@ async def set_device_port_overrides(
             )
 
             async def read_and_check_overrides() -> tuple[bool, dict[str, Any]]:
+                """Re-read the device and compare caller-requested override fields."""
                 verified_response = await client.get(f"/ea/sites/{site_id}/stat/device")
                 verified_devices: list[dict[str, Any]] = (
                     verified_response

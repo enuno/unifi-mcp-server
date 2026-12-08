@@ -268,7 +268,9 @@
           "remove_dhcp_reservation"
         ],
         "read": [
+          "get_device_port_overrides",
           "get_lag_details",
+          "get_mdns_proxy_settings",
           "get_network_details",
           "get_site_to_site_vpn",
           "get_subnet_info",
@@ -288,6 +290,7 @@
           "create_dhcp_reservation",
           "create_dynamic_dns",
           "create_network",
+          "create_wlan",
           "set_device_port_native_network",
           "set_device_port_overrides",
           "update_dns_filter",

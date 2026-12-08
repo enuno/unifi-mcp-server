@@ -141,12 +141,12 @@ jobs:
           claude plugin validate .claude-plugin/marketplace.json --strict
 
       # The repository root is the plugin root, so it carries the
-      # repository's own CLAUDE.md. The docs state that a CLAUDE.md at the
-      # plugin root is not loaded as project context, and the validator warns
-      # about it, so --strict would fail on a warning about this repository's
-      # layout rather than about the plugin. Assert that this is the only
-      # warning and that there is no error, so any other finding still fails
-      # the build.
+      # repository's own CLAUDE.md and bin/unifi-cli. The validator warns that
+      # CLAUDE.md at the plugin root is not loaded as project context, and
+      # that claude.ai refuses a plugin with files in bin/ (Claude Code still
+      # loads it). --strict would fail on this repository's layout rather
+      # than on the plugin. Allow only those known warnings; any other
+      # finding still fails the build.
       - name: Validate the plugin at the repository root
         run: |
           claude plugin validate . --json > /tmp/plugin-validate.json
@@ -156,9 +156,15 @@ jobs:
 
           report = json.load(open("/tmp/plugin-validate.json"))
 
-          KNOWN = "CLAUDE.md at the plugin root is not loaded as project context"
+          KNOWN = (
+              "CLAUDE.md at the plugin root is not loaded as project context",
+              "claude.ai refuses a plugin with files in its bin/ folder",
+          )
 
           problems = []
+
+          def is_known(message: str) -> bool:
+              return any(text in message for text in KNOWN)
 
           # The manifest's own errors and warnings, and the same for every
           # content file the validator read.
@@ -166,13 +172,13 @@ jobs:
               for error in item.get("errors", []):
                   problems.append(("error", error.get("message", str(error))))
               for warning in item.get("warnings", []):
-                  if KNOWN not in warning.get("message", ""):
+                  if not is_known(warning.get("message", "")):
                       problems.append(("warning", warning.get("message", str(warning))))
 
           # The directory checks, which the validator reports separately.
           for finding in report.get("directory", {}).get("findings", []):
               message = finding.get("message", str(finding))
-              if finding.get("severity") == "warning" and KNOWN in message:
+              if finding.get("severity") == "warning" and is_known(message):
                   continue
               problems.append((finding.get("severity", "finding"), message))
 
@@ -182,7 +188,7 @@ jobs:
           if problems:
               sys.exit(1)
 
-          print("only the known CLAUDE.md warning was reported")
+          print("only the known plugin-root warnings were reported")
           PY
 
       - name: Validate the built Claude plugin package

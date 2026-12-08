@@ -664,6 +664,25 @@ class TestUniFiClientErrorHandling:
         await client.close()
 
     @pytest.mark.asyncio
+    async def test_not_found_error_keeps_none_when_body_is_not_json(self, mock_settings):
+        client = UniFiClient(mock_settings)
+
+        mock_response = MagicMock()
+        mock_response.status_code = 404
+        mock_response.json.side_effect = ValueError("No JSON")
+
+        with patch.object(client.client, "request", new_callable=AsyncMock) as mock_request:
+            mock_request.return_value = mock_response
+
+            with pytest.raises(ResourceNotFoundError) as error:
+                await client.get("/ea/sites/nonexistent")
+
+        assert error.value.status_code == 404
+        assert error.value.response_data is None
+
+        await client.close()
+
+    @pytest.mark.asyncio
     async def test_authentication_error_401(self, mock_settings):
         client = UniFiClient(mock_settings)
 

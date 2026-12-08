@@ -568,7 +568,8 @@ class UniFiClient:
                     payload = response.json()
                     if isinstance(payload, dict):
                         error_data = payload
-                except Exception:
+                except (ValueError, json.JSONDecodeError):
+                    # Non-JSON 404 bodies still raise ResourceNotFoundError.
                     pass
                 # WLAN diagnostics use the structured controller code/message.
                 raise ResourceNotFoundError("resource", endpoint, response_data=error_data)

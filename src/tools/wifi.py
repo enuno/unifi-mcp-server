@@ -1451,10 +1451,6 @@ async def create_wlan(
                 wlan_data["ap_group_mode"] = "devices"
                 wlan_data["ap_group_ids"] = [group_id]
 
-            if dry_run:
-                safe_data = {k: v for k, v in wlan_data.items() if k != "x_passphrase"}
-                return {"dry_run": True, "would_create": safe_data}
-
             created_wlan = await _create_wlan_record(
                 client,
                 settings,

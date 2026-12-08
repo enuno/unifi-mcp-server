@@ -577,7 +577,8 @@ async def test_get_device_port_overrides_success(mock_settings):
     assert len(result["port_overrides"]) == 2
     assert result["port_overrides"][0]["port_idx"] == 1
     assert len(result["port_table"]) == 2
-    client.get.assert_called_once_with("/ea/sites/default/stat/device")
+    assert client.get.call_args_list[0].args[0] == "/ea/sites/default/stat/device"
+    assert client.get.call_args_list[1].args[0] == "/ea/sites/default/rest/portconf"
 
 
 @pytest.mark.asyncio
@@ -646,6 +647,7 @@ async def test_set_device_port_overrides_accepts_integration_uuid(mock_settings)
             ]
         },
     )
+    client.get.side_effect = [mock_response, client.put.return_value]
 
     with patch.object(port_profiles_module, "UniFiClient", return_value=client):
         result = await set_device_port_overrides(
@@ -736,6 +738,7 @@ async def test_set_device_port_overrides_merge_mode(mock_settings):
         ]
     }
     client = _make_client(get_return=existing_device, put_return=updated_device)
+    client.get.side_effect = [existing_device, updated_device]
 
     new_overrides = [
         {"port_idx": 1, "portconf_id": "pp2", "name": "IoT Device"},
@@ -791,6 +794,7 @@ async def test_set_device_port_overrides_replace_mode(mock_settings):
         ]
     }
     client = _make_client(get_return=existing_device, put_return=updated_device)
+    client.get.side_effect = [existing_device, updated_device]
 
     new_overrides = [{"port_idx": 5, "portconf_id": "pp2"}]
 
@@ -808,6 +812,104 @@ async def test_set_device_port_overrides_replace_mode(mock_settings):
     put_data = client.put.call_args[1]["json_data"]
     assert len(put_data["port_overrides"]) == 1
     assert put_data["port_overrides"][0]["port_idx"] == 5
+
+
+@pytest.mark.asyncio
+async def test_set_device_port_overrides_raises_when_readback_does_not_apply_write(
+    mock_settings,
+):
+    from src.tools.port_profiles import set_device_port_overrides
+
+    current = {
+        "data": [
+            {
+                "_id": "dev1",
+                "port_overrides": [{"port_idx": 1, "portconf_id": "old-profile"}],
+            }
+        ]
+    }
+    client = _make_client(get_return=current, put_return={"data": []})
+
+    with patch.object(port_profiles_module, "UniFiClient", return_value=client):
+        with pytest.raises(ValidationError, match="write was applied; state not rolled back"):
+            await set_device_port_overrides(
+                site_id="default",
+                device_id="dev1",
+                port_overrides=[{"port_idx": 1, "portconf_id": "new-profile"}],
+                settings=mock_settings,
+                merge=True,
+                confirm=True,
+            )
+
+    client.put.assert_awaited_once()
+    assert client.get.await_count == 7
+
+
+@pytest.mark.asyncio
+async def test_set_device_port_overrides_ignores_dropped_unrequested_profile_fields(
+    mock_settings,
+):
+    existing = {
+        "data": [
+            {
+                "_id": "dev1",
+                "port_overrides": [
+                    {
+                        "port_idx": 1,
+                        "portconf_id": "old-profile",
+                        "autoneg": True,
+                        "native_networkconf_id": "network-old",
+                        "tagged_vlan_mgmt": "block_all",
+                    }
+                ],
+            }
+        ]
+    }
+    observed = {
+        "data": [{"_id": "dev1", "port_overrides": [{"port_idx": 1, "portconf_id": "new-profile"}]}]
+    }
+    client = _make_client(get_return=existing)
+    client.get.side_effect = [existing, observed]
+
+    with patch.object(port_profiles_module, "UniFiClient", return_value=client):
+        result = await set_device_port_overrides(
+            site_id="default",
+            device_id="dev1",
+            port_overrides=[{"port_idx": 1, "portconf_id": "new-profile"}],
+            settings=mock_settings,
+            merge=True,
+            confirm=True,
+        )
+
+    assert result["port_overrides"] == [{"port_idx": 1, "portconf_id": "new-profile"}]
+    assert client.put.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_set_device_port_overrides_still_verifies_explicit_autoneg(
+    mock_settings,
+):
+    existing = {
+        "data": [{"_id": "dev1", "port_overrides": [{"port_idx": 1, "portconf_id": "old-profile"}]}]
+    }
+    observed = {
+        "data": [{"_id": "dev1", "port_overrides": [{"port_idx": 1, "portconf_id": "new-profile"}]}]
+    }
+    client = _make_client(get_return=existing)
+    client.get.side_effect = [existing, *[observed for _ in range(6)]]
+
+    with patch.object(port_profiles_module, "UniFiClient", return_value=client):
+        with pytest.raises(ValidationError, match="autoneg"):
+            await set_device_port_overrides(
+                site_id="default",
+                device_id="dev1",
+                port_overrides=[{"port_idx": 1, "portconf_id": "new-profile", "autoneg": False}],
+                settings=mock_settings,
+                merge=True,
+                confirm=True,
+            )
+
+    assert client.put.await_count == 1
 
 
 @pytest.mark.asyncio
@@ -945,6 +1047,7 @@ async def test_set_device_port_overrides_merge_no_existing(mock_settings):
         ]
     }
     client = _make_client(get_return=existing_device, put_return=updated_device)
+    client.get.side_effect = [existing_device, updated_device]
 
     with patch.object(port_profiles_module, "UniFiClient", return_value=client):
         await set_device_port_overrides(
@@ -1233,6 +1336,7 @@ async def test_set_device_port_overrides_list_response(mock_settings):
         }
     ]
     client = _make_client(get_return=existing_device, put_return=updated_device)
+    client.get.side_effect = [existing_device, updated_device]
 
     with patch.object(port_profiles_module, "UniFiClient", return_value=client):
         result = await set_device_port_overrides(
@@ -1564,7 +1668,9 @@ async def test_set_device_port_overrides_allows_name_only(mock_settings):
         "mac": "00:11:22:33:44:55",
         "port_overrides": [{"port_idx": 6, "name": "Port 6"}],
     }
-    client = _make_client(get_return={"data": [device]}, put_return={"data": [device]})
+    updated = {**device, "port_overrides": [{"port_idx": 6, "name": "Port 6-Uplink"}]}
+    client = _make_client(get_return={"data": [device]}, put_return={"data": [updated]})
+    client.get.side_effect = [{"data": [device]}, {"data": [updated]}]
 
     with patch.object(port_profiles_module, "UniFiClient", return_value=client):
         await set_device_port_overrides(
@@ -1588,7 +1694,9 @@ async def test_set_device_port_overrides_allows_poe_only(mock_settings):
         "mac": "00:11:22:33:44:55",
         "port_overrides": [{"port_idx": 2, "poe_mode": "auto"}],
     }
-    client = _make_client(get_return={"data": [device]}, put_return={"data": [device]})
+    updated = {**device, "port_overrides": [{"port_idx": 2, "poe_mode": "off"}]}
+    client = _make_client(get_return={"data": [device]}, put_return={"data": [updated]})
+    client.get.side_effect = [{"data": [device]}, {"data": [updated]}]
 
     with patch.object(port_profiles_module, "UniFiClient", return_value=client):
         await set_device_port_overrides(
@@ -1611,7 +1719,9 @@ async def test_set_device_port_overrides_allows_speed_only(mock_settings):
         "mac": "00:11:22:33:44:55",
         "port_overrides": [{"port_idx": 4, "speed": 1000}],
     }
-    client = _make_client(get_return={"data": [device]}, put_return={"data": [device]})
+    updated = {**device, "port_overrides": [{"port_idx": 4, "speed": 100, "autoneg": False}]}
+    client = _make_client(get_return={"data": [device]}, put_return={"data": [updated]})
+    client.get.side_effect = [{"data": [device]}, {"data": [updated]}]
 
     with patch.object(port_profiles_module, "UniFiClient", return_value=client):
         await set_device_port_overrides(

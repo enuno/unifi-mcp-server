@@ -1061,6 +1061,44 @@ Snapshot capture, media stream helpers, talkback, and PTZ operations remain road
 
 ### Device Management Tools
 
+#### `get_device_port_overrides`
+
+Read a switch's port overrides and port table. Each override is joined to its existing port profile and includes `profile_name`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`, while retaining the original override fields.
+
+**Parameters:** `site_id`, `device_id`
+
+`set_device_port_overrides` PUTs the full device record and reads `stat/device` back to verify that requested override fields appeared. A mismatch raises an error stating that the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch.
+
+#### `set_device_port_native_network`
+
+Set one switch port's native network by assigning an existing port profile. It does not create or edit profiles. The selected profile must already target the requested network, use `tagged_vlan_mgmt="block_all"`, and have no tagged networks. If several profiles qualify, pass `portconf_id`; otherwise the tool reports the candidate IDs and names. If no profile qualifies, it reports matching profiles and why they were rejected.
+
+**Parameters:**
+
+- `site_id` (string, required): Site identifier
+- `device_id` (string, required): Device ID, external ID, or MAC address
+- `port_idx` (integer, required): 1-based port index
+- `native_networkconf_id` (string, required): Target native network ID
+- `portconf_id` (string, optional): Existing profile ID to select explicitly
+- `allow_tagged_loss` (boolean, optional): Default `false`; must be explicitly enabled if the current profile may carry tagged networks or cannot be determined. String values `"true"` and `"false"` are accepted.
+- `confirm` (boolean, required): Must be `true` to apply
+- `dry_run` (boolean, optional): Preview the old and new profile IDs, profile summaries, and native network
+
+The result and dry-run plan include old/new profile summaries (name, native network, tagged mode and IDs, and PoE mode). The effective current profile comes from the port override or, if absent, the matching `port_table` entry. A profile whose `tagged_vlan_mgmt` is not `block_all`, has tagged network IDs, or cannot be identified requires `allow_tagged_loss=true`. The write merges only the selected port's `portconf_id` into the full override list, then reads the device and profile back. After the expected `portconf_id` is observed, disappearance is tolerated only for these target-port duplicates: `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. The same seven keys may disappear from another port only when that port already has an unchanged `portconf_id`; all other fields and ports must remain unchanged. `set_device_port_overrides` verifies only fields explicitly requested by the caller. Changed governed values, disappearance of any other target-port key (including `poe_mode` or `name`), and changes to other fields fail verification. Verification errors say the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch.
+
+**Example:**
+
+```python
+preview = await mcp.call_tool("set_device_port_native_network", {
+    "site_id": "default",
+    "device_id": "device-id",
+    "port_idx": 3,
+    "native_networkconf_id": "network-target",
+    "portconf_id": "profile-id",
+    "dry_run": True
+})
+```
+
 #### `get_device_details`
 
 Get detailed information for a specific device.
@@ -2350,6 +2388,7 @@ Zone-Based Firewall provides modern, scalable network security by grouping netwo
 
 - **Zones:** Logical groups of networks (e.g., Internal, External, Gateway, VPN, Hotspot, DMZ)
 - **Network Assignment:** Assign networks to zones for organization
+- **Network identifiers:** Zone create/update/assignment accepts a network `_id` or `external_id` and validates it against the site's `networkconf` list, including during dry runs. Firewall policy create/update accepts either form and sends the internal `_id` required by the v2 policy API. Policy targets must be actual entries in `networkconf`; VPN/WAN pseudo-networks are rejected.
 - **Zone-to-Zone Policies:** Must be configured manually in UniFi Console UI
 - **Application Blocking:** Use DPI categories at network level instead
 
@@ -2404,7 +2443,7 @@ Create a new firewall zone.
 - `site_id` (string, required): Site identifier
 - `name` (string, required): Zone name
 - `description` (string, optional): Zone description
-- `network_ids` (array, optional): Network IDs to assign
+- `network_ids` (array, optional): Existing network `_id` or `external_id` values to assign. IDs are checked against the site's networks during dry runs and writes; the zone API receives `external_id` values. An empty list clears all networks.
 - `confirm` (boolean, required): Must be `true`
 - `dry_run` (boolean, optional): Preview changes
 
@@ -2444,7 +2483,7 @@ Update an existing zone's name, description, or networks.
 - `firewall_zone_id` (string, required): Zone ID
 - `name` (string, optional): New zone name
 - `description` (string, optional): New description
-- `network_ids` (array, optional): Updated network list
+- `network_ids` (array, optional): Replacement list of existing network `_id` or `external_id` values. IDs are checked against the site's networks during dry runs and writes; `[]` clears the zone's network list.
 - `confirm` (boolean, required): Must be `true`
 - `dry_run` (boolean, optional): Preview changes
 
@@ -2570,6 +2609,18 @@ networks = await mcp.call_tool("get_zone_networks", {
 
 ### Network Configuration
 
+#### Gateway-wide mDNS proxy
+
+`get_mdns_proxy_settings(site_id, settings)` is read-only. It returns the derived gateway mDNS view and a summary of each network's stored `mdns_enabled` flag.
+
+Live read-only probes confirmed GET `/proxy/network/api/s/{site}/rest/setting/mdns` returns a derived settings view, and its enabled network IDs correspond to the internal `_id` records with `rest/networkconf.mdns_enabled=true`. The custom view is `mode="all"`, `enabled_for="some"`, with those internal IDs in `enabled_for_network_ids`. The tool also returns per-network summaries, including networks whose `mdns_enabled` flag is absent. Writes to the setting record, the setting collection, and networkconf records were accepted but ignored; `/v2/api/site/{site}/settings/mdns` returned 404. The UI's write request is unknown, so mDNS writes are not supported. The setting affects casting and service discovery across networks.
+
+**Example:**
+
+```python
+state = await mcp.call_tool("get_mdns_proxy_settings", {"site_id": "default"})
+```
+
 #### `create_network`
 
 Create a new network/VLAN.
@@ -2621,6 +2672,24 @@ Block or unblock a client from the network.
 Force a client to reconnect.
 
 **Parameters:** `site_id`, `client_mac`, **`confirm`**, **`dry_run`**
+
+#### Client AP lock
+
+`get_client_ap_lock(site_id, client_mac)` reads the saved fixed-AP lock and the current AP association from `stat/sta`; it also resolves the configured AP name when the AP is present. `set_client_ap_lock(site_id, client_mac, ap_name_or_mac, confirm=False, dry_run=False, allow_offline_ap=False)` accepts an exact AP name or MAC and resolves access points, including a gateway with a built-in radio listed in the default All APs group. Its dry-run and applied result include the resolved AP name, MAC, and AP state. A provisioning AP is re-read until connected before an applied lock (up to about 60 seconds at 2.5-second intervals); dry runs do not wait. MCP clients should set a suitable tool timeout. A still-provisioning AP is refused with a retry message, even when `allow_offline_ap=True`; that flag does not bypass the wait or refusal. Other non-connected states require `allow_offline_ap=True`. `clear_client_ap_lock(site_id, client_mac, confirm=False, dry_run=False)` disables the lock.
+
+The legacy `rest/user` fields `fixed_ap_enabled` and `fixed_ap_mac`, and the PUT to `rest/user/{_id}`, were confirmed on Network 11.1.61. Clearing sends `fixed_ap_enabled=false` and retains the saved MAC in the request, but the controller may blank it; clear verification checks only the disabled flag. Set verifies both lock fields. Both writes also verify preservation of user configuration fields present before the write: `name`, `note`, `noted`, `usergroup_id`, `use_fixedip`, `fixed_ip`, `network_id`, `local_dns_record`, `local_dns_record_enabled`, `blocked`, `virtual_network_override_enabled`, and `virtual_network_override_id`. Runtime fields such as `disconnect_timestamp` may change and are ignored. State 1 (connected) and 5 (provisioning) were confirmed live; labels for other aiounifi `DeviceState` values remain unconfirmed. A locked client cannot roam and loses WiFi connectivity if the selected AP is offline.
+
+**Example:**
+
+```python
+preview = await mcp.call_tool("set_client_ap_lock", {
+    "site_id": "default",
+    "client_mac": "aa:bb:cc:00:00:01",
+    "ap_name_or_mac": "Test AP",
+    "allow_offline_ap": False,
+    "dry_run": True
+})
+```
 
 #### `bulk_client_action`
 
@@ -2787,6 +2856,21 @@ result = await mcp.call_tool("list_wlans", {
 ]
 ```
 
+#### `list_ap_groups`
+
+List AP groups for a site. Live verification confirmed the local v2
+`/proxy/network/v2/api/site/{site}/apgroups` route and plain-list response.
+POST create with `{name, device_macs, for_wlanconf: true}` returns HTTP 201 and
+a plain object containing `_id`; PUT update with the same body returns HTTP 200
+and the updated plain object; DELETE succeeds with an empty 204 response. A
+deleted group can remain visible in list results for about a minute. The all-AP
+group and protected groups are never modified or deleted. AP selection includes
+gateway devices listed in the default All APs group.
+
+**Parameters:** `site_id` (string, required).
+
+**Returns:** List of AP group records, including group identifiers and members.
+
 #### `create_wlan`
 
 Create a new wireless network/SSID.
@@ -2802,6 +2886,7 @@ Create a new wireless network/SSID.
 - `wpa_mode` (string, optional): WPA mode (wpa, wpa2, wpa3) (default: wpa2)
 - `wpa_enc` (string, optional): WPA encryption (tkip, ccmp, ccmp-tkip) (default: ccmp)
 - `vlan_id` (integer, optional): VLAN ID for network isolation (1-4094)
+- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Resolves access points, including a gateway with a built-in radio listed in the default All APs group, and creates or safely reuses an unshared per-WLAN AP group. Dry runs read and validate APs without writing. POST/PUT bodies and DELETE behavior are confirmed.
 - `hide_ssid` (boolean, optional): Hide SSID from broadcast (default: false)
 - **`confirm`** (boolean, required): Confirmation flag (must be True)
 - **`dry_run`** (boolean, optional): Preview without creating
@@ -2840,9 +2925,35 @@ Update an existing wireless network.
 - `wpa_mode` (string, optional): New WPA mode
 - `wpa_enc` (string, optional): New WPA encryption
 - `vlan_id` (integer, optional): New VLAN ID
+- `ap_names_or_macs` (array, optional): Exact AP names or MAC addresses to target. Resolves access points, including a gateway with a built-in radio listed in the default All APs group. Updates a linked, unshared tool-created group (deterministic name, `for_wlanconf=true`) in place; otherwise creates a new group and reports `ap_group_action="created"`. UI-created, shared, default, and protected groups are not modified. Reads the WLAN and group back; failures identify the step and controller status/error, then report rollback status.
 - `hide_ssid` (boolean, optional): Hide/show SSID
 - **`confirm`** (boolean, required): Confirmation flag
 - **`dry_run`** (boolean, optional): Preview without updating
+
+When targeting APs, `update_wlan` updates a group in place only when the WLAN
+references an unshared, mutable tool-created group with the deterministic name
+for that WLAN. It reports `ap_group_action="updated"`; otherwise it creates a
+new group and reports `ap_group_action="created"` plus a reason. UI-created,
+shared, default, and protected groups stay untouched. A deleted group may remain
+visible in list results for about a minute; rollback treats a DELETE 404 as
+already removed and does not wait for the list to hide it.
+
+AP-targeted create/update currently reject a duplicate WLAN name on the site.
+UniFi can allow the same SSID on different networks, but these tools derive the
+group name from the WLAN name, so they reject that case to avoid sharing a
+group accidentally. Including `networkconf_id` in the deterministic group name
+is a possible future refinement.
+
+UniFi also enforces a per-radio WLAN limit. When an AP has reached that limit,
+the controller can reject a WLAN update with `api.err.TooManyWirelessNetwork`;
+the tool reports that controller error and leaves the existing WLAN/group state
+intact.
+
+Write verification retries stale reads up to six times with 2.5 seconds between
+attempts (about 12.5 seconds per check). WLAN create/update can chain checks and
+take about 40 seconds in the worst case. The separate provisioning wait for a
+client AP lock can take about 60 seconds; MCP clients should set a suitable
+tool timeout for the selected operation.
 
 #### `delete_wlan`
 

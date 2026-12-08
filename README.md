@@ -42,7 +42,7 @@ An MCP server that exposes UniFi Network, UniFi Protect and the UniFi cloud APIs
 
 ## Features
 
-366 tools in local mode, from 65 modules.
+The live tool registry exposes the local tools from the modules selected in `src/main.py`.
 
 - **Network:** clients (search, block, reconnect), networks and VLANs, WiFi SSIDs, DHCP reservations, DNS, WAN, guest vouchers, QoS profiles and traffic routes, DPI statistics, traffic flows (including lookup by flow ID), client-connection events and bulk client editing, and Matter/Thread inventory on Network 11.
 - **Devices:** inventory, adoption, restart, locate, upgrade, radio settings, port profiles and per-port overrides, switching and stacks, topology export (JSON, GraphML, DOT), diagnostics, WiFi channel planning.

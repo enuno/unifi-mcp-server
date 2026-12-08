@@ -24,10 +24,26 @@ skills).
 | `block_client` | Block a client from the network |
 | `unblock_client` | Remove a block from a client |
 | `reconnect_client` | Force reconnect a wireless client |
+| `get_client_ap_lock` | Read saved AP lock and current station AP |
+| `set_client_ap_lock` | Lock a wireless client to a named or identified AP |
+| `clear_client_ap_lock` | Clear the fixed-AP lock |
 | `bulk_client_action` | Block, unblock, reconnect or forget several clients at once, reported per client |
 | `list_client_connection_events` | Client connection and disconnection events, with the AP, WLAN and channel used |
 | `authorize_guest` | Authorize a guest client through the captive portal |
 | `limit_bandwidth` | Apply upload/download bandwidth limits to a client |
+
+A locked client cannot roam and loses WiFi if the selected AP is offline.
+Setting a lock reports the resolved AP name, MAC, and state. Applied writes
+wait up to about 60 seconds at 2.5-second intervals for a provisioning AP to
+connect; choose an MCP tool timeout that allows this wait. Dry runs do not
+wait. Other non-connected states require `allow_offline_ap=True`. State labels follow the
+aiounifi `DeviceState` mapping (0 disconnected, 1 connected, 2 pending, 4
+upgrading, 5 provisioning, 6 heartbeat missed, 7 adopting). States 1
+(connected) and 5 (provisioning) were confirmed live; other labels remain
+unconfirmed.
+Before setting a lock, confirm the selected AP and record the client's original
+lock state; restore that state after the change. Clear sends the previous MAC
+but the controller may blank it; only the disabled flag is verified.
 
 ## Networks & VLANs
 
@@ -46,10 +62,18 @@ skills).
 | Tool | Description |
 |---|---|
 | `list_wlans` | List all wireless networks on a site |
+| `list_ap_groups` | List AP groups used to scope SSIDs to selected access points |
 | `get_wlan_statistics` | Client counts and traffic stats per SSID |
 | `create_wlan` | Create a new SSID |
 | `update_wlan` | Modify SSID (password, band, VLAN, guest policy…) |
 | `delete_wlan` | Delete an SSID (requires `confirm=True`) |
+
+For `create_wlan` and `update_wlan`, `ap_names_or_macs` can target exact AP
+names or MAC addresses. Live checks confirmed the v2 AP-group GET/POST/PUT/DELETE
+paths and response shapes, including gateway radios in the default All APs
+group. Dry runs resolve APs without writing. Writes avoid
+shared and all-AP groups, read the WLAN and group back, and attempt to undo the
+group change if the WLAN write or verification fails.
 
 ## DHCP Reservations
 

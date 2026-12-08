@@ -6,6 +6,7 @@ from ..api import UniFiClient
 from ..config import Settings
 from ..utils import (
     ResourceNotFoundError,
+    ValidationError,
     get_logger,
     log_audit,
     sanitize_log_message,
@@ -13,8 +14,14 @@ from ..utils import (
     validate_mac_address,
     validate_site_id,
 )
-from ..utils.tool_kind import write_tool
+from ..utils.access_points import ap_connection_state
+from ..utils.access_points import resolve_ap_macs as _resolve_ap_macs
+from ..utils.access_points import response_items as _ap_response_items
+from ..utils.tool_kind import read_tool, write_tool
 from ..utils.validators import coerce_bool
+from ..utils.verify import poll_until
+
+_AP_PROVISIONING_POLL_ATTEMPTS = 25
 
 
 @write_tool
@@ -518,6 +525,224 @@ _BATCH_CMDS = frozenset({"block-sta", "unblock-sta", "forget-sta"})
 _MAX_BULK_CLIENTS = 100
 
 
+def _client_user_items(response: Any) -> list[dict[str, Any]]:
+    """Unwrap the user collection or a single user record."""
+    if isinstance(response, list):
+        return [item for item in response if isinstance(item, dict)]
+    if not isinstance(response, dict):
+        return []
+    data = response.get("data", response)
+    if isinstance(data, dict):
+        return [data]
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    return []
+
+
+async def _find_client_user(client: UniFiClient, site_id: str, client_mac: str) -> dict[str, Any]:
+    """Resolve an existing rest/user record by normalized MAC."""
+    response = await client.get(f"/ea/sites/{site_id}/rest/user")
+    user = next(
+        (
+            item
+            for item in _client_user_items(response)
+            if str(item.get("mac", "")).lower() == client_mac.lower()
+        ),
+        None,
+    )
+    if user is None:
+        raise ResourceNotFoundError("client", client_mac)
+    if not user.get("_id"):
+        raise ValidationError(f"Client record for {client_mac} has no _id")
+    return user
+
+
+def _client_ap_lock_wire_update(
+    site_id: str,
+    user: dict[str, Any],
+    *,
+    enabled: bool,
+    ap_mac: str | None,
+) -> tuple[str, dict[str, Any]]:
+    """Build the confirmed legacy user update.
+
+    The record stores fixed_ap_enabled (bool) and fixed_ap_mac
+    (string). Set writes both fields. Clear sets fixed_ap_enabled false and
+    deliberately leaves the existing fixed_ap_mac unchanged.
+    """
+    user_id = user.get("_id")
+    if not user_id:
+        raise ValidationError("Client user record has no _id")
+    payload = dict(user)
+    payload["fixed_ap_enabled"] = enabled
+    if enabled:
+        if not ap_mac:
+            raise ValidationError("An AP MAC is required to enable a client AP lock")
+        payload["fixed_ap_mac"] = ap_mac
+    return f"/ea/sites/{site_id}/rest/user/{user_id}", payload
+
+
+def _client_ap_lock_state(user: dict[str, Any]) -> dict[str, Any]:
+    """Return only the current fixed-AP configuration fields."""
+    mac = user.get("fixed_ap_mac")
+    return {
+        "enabled": coerce_bool(user.get("fixed_ap_enabled", False)),
+        "ap_mac": str(mac).lower() if mac else None,
+    }
+
+
+_CLIENT_CONFIG_FIELDS = frozenset(
+    {
+        "name",
+        "note",
+        "noted",
+        "usergroup_id",
+        "use_fixedip",
+        "fixed_ip",
+        "network_id",
+        "local_dns_record",
+        "local_dns_record_enabled",
+        "blocked",
+        "virtual_network_override_enabled",
+        "virtual_network_override_id",
+    }
+)
+
+
+def _verify_client_ap_lock(
+    user: dict[str, Any],
+    before: dict[str, Any],
+    *,
+    enabled: bool,
+    ap_mac: str | None,
+    verify_mac: bool = True,
+) -> dict[str, Any]:
+    """Verify lock fields and preservation of explicitly configured user fields."""
+    observed = _client_ap_lock_state(user)
+    mac_matches = observed["ap_mac"] == (ap_mac.lower() if ap_mac else None)
+    changed_other = sorted(
+        key
+        for key in _CLIENT_CONFIG_FIELDS.intersection(before)
+        if key not in user or before[key] != user[key]
+    )
+    if observed["enabled"] != enabled or (verify_mac and not mac_matches) or changed_other:
+        observed_wire = {
+            "fixed_ap_enabled": observed["enabled"],
+            "fixed_ap_mac": observed["ap_mac"],
+            "other_fields_changed": changed_other,
+        }
+        raise ValidationError(
+            "Client AP lock verification failed; write was applied; state not rolled back. "
+            f"observed_state={observed_wire!r}"
+        )
+    return observed
+
+
+async def _poll_client_ap_lock(
+    client: UniFiClient,
+    endpoint: str,
+    before: dict[str, Any],
+    *,
+    enabled: bool,
+    ap_mac: str | None,
+    verify_mac: bool = True,
+) -> dict[str, Any]:
+    """Poll the user record until the fixed-AP state and preserved fields match."""
+
+    async def read_and_check() -> tuple[bool, dict[str, Any]]:
+        """Fetch one user record and compare the requested lock state."""
+        response = await client.get(endpoint)
+        observed_items = _client_user_items(response)
+        observed_user = observed_items[0] if observed_items else {}
+        try:
+            verified = _verify_client_ap_lock(
+                observed_user,
+                before,
+                enabled=enabled,
+                ap_mac=ap_mac,
+                verify_mac=verify_mac,
+            )
+        except ValidationError as exc:
+            return False, {"error": str(exc)}
+        return True, verified
+
+    verified, observed = await poll_until(read_and_check)
+    if not verified:
+        raise ValidationError(observed["error"])
+    return observed
+
+
+async def _find_station(
+    client: UniFiClient, site_id: str, client_mac: str
+) -> dict[str, Any] | None:
+    """Return the active stat/sta record for a MAC, if connected."""
+    response = await client.get(f"/ea/sites/{site_id}/sta")
+    stations = _client_user_items(response)
+    return next(
+        (
+            station
+            for station in stations
+            if str(station.get("mac", "")).lower() == client_mac.lower()
+        ),
+        None,
+    )
+
+
+async def _resolve_ap_device(
+    client: UniFiClient, site_id: str, ap_selector: str | None
+) -> dict[str, Any] | None:
+    """Resolve an AP-capable device from one stat/device inventory read."""
+    if not ap_selector:
+        return None
+    devices = _ap_response_items(await client.get(f"/ea/sites/{site_id}/stat/device"))
+    try:
+        resolved = await _resolve_ap_macs(client, site_id, [ap_selector], devices=devices)
+    except ResourceNotFoundError:
+        return None
+    if not resolved:
+        return None
+    return next(
+        (
+            device
+            for device in devices
+            if str(device.get("mac", "")).casefold() == resolved[0].casefold()
+        ),
+        None,
+    )
+
+
+async def _read_ap_connection_state(
+    client: UniFiClient, site_id: str, ap_mac: str
+) -> tuple[bool, str]:
+    """Re-read one AP's state and report whether it is connected."""
+    devices = _ap_response_items(await client.get(f"/ea/sites/{site_id}/stat/device"))
+    ap = next(
+        (
+            device
+            for device in devices
+            if str(device.get("mac", "")).casefold() == ap_mac.casefold()
+        ),
+        None,
+    )
+    state = ap_connection_state(ap or {})
+    return state == "connected", state
+
+
+async def _wait_for_provisioning_ap(client: UniFiClient, site_id: str, ap_mac: str) -> str:
+    """Wait for a provisioning AP to report connected, returning its last state."""
+    connected, state = await poll_until(
+        lambda: _read_ap_connection_state(client, site_id, ap_mac),
+        attempts=_AP_PROVISIONING_POLL_ATTEMPTS,
+    )
+    return "connected" if connected else state
+
+
+async def _ap_name_for_mac(client: UniFiClient, site_id: str, ap_mac: str | None) -> str | None:
+    """Resolve a saved AP MAC to its current AP name with one inventory read."""
+    ap = await _resolve_ap_device(client, site_id, ap_mac)
+    return str(ap["name"]) if ap and ap.get("name") else None
+
+
 @write_tool
 async def bulk_client_action(
     site_id: str,
@@ -712,3 +937,206 @@ async def bulk_client_action(
             site_id=site_id,
         )
         raise
+
+
+@read_tool
+async def get_client_ap_lock(site_id: str, client_mac: str, settings: Settings) -> dict[str, Any]:
+    """Read a client's fixed-AP lock and current station association.
+
+    Args:
+        site_id: Site identifier
+        client_mac: Client MAC address
+        settings: Application settings
+
+    Returns:
+        Lock enabled state, configured AP MAC/name, and current stat/sta AP MAC
+    """
+    site_id = validate_site_id(site_id)
+    client_mac = validate_mac_address(client_mac)
+    async with UniFiClient(settings) as client:
+        await client.authenticate()
+        user = await _find_client_user(client, site_id, client_mac)
+        station = await _find_station(client, site_id, client_mac)
+        state = _client_ap_lock_state(user)
+        ap_name = await _ap_name_for_mac(client, site_id, state["ap_mac"])
+    return {
+        "client_mac": client_mac,
+        **state,
+        "ap_name": ap_name,
+        "connected_ap_mac": (
+            str(station.get("ap_mac")).lower() if station and station.get("ap_mac") else None
+        ),
+    }
+
+
+@write_tool
+async def set_client_ap_lock(
+    site_id: str,
+    client_mac: str,
+    ap_name_or_mac: str,
+    settings: Settings,
+    confirm: bool | str = False,
+    dry_run: bool | str = False,
+    allow_offline_ap: bool | str = False,
+) -> dict[str, Any]:
+    """Lock a wireless client to a specific AP.
+
+    A locked client cannot roam and loses WiFi connectivity if that AP is
+    offline. AP selectors resolve against UAP devices and gateway radios listed
+    in the default All APs group, by exact name or MAC.
+    Numeric stat/device state names follow the aiounifi DeviceState enum: 0
+    disconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6
+    heartbeat missed, and 7 adopting. States other than connected and
+    provisioning are inferred from the aiounifi enum and have not been
+    confirmed live. A provisioning AP is re-read for up to about 60 seconds
+    at 2.5-second intervals until
+    connected before an applied lock; dry runs never wait. Clients should set
+    an MCP tool timeout long enough for this wait. Other non-connected states
+    require allow_offline_ap=True. Read-back verifies the requested lock
+    fields and preservation of the explicit user-configuration field allowlist;
+    changing runtime fields such as disconnect_timestamp is allowed.
+    The fixed-AP user-record fields and write shape were confirmed on Network
+    11.1.61.
+
+    Args:
+        site_id: Site identifier
+        client_mac: Existing client MAC address
+        ap_name_or_mac: Exact AP name or case-insensitive AP MAC
+        settings: Application settings
+        allow_offline_ap: Permit selecting an AP not currently connected
+        confirm: Must be true to apply the change
+        dry_run: Resolve the client/AP and preview without writing
+
+    Returns:
+        Old/new lock state for dry runs or verified current lock state
+
+    Raises:
+        ResourceNotFoundError: If the client or AP does not exist
+        ValidationError: If resolution or read-back verification fails
+    """
+    validate_confirmation(confirm, "set client AP lock", dry_run)
+    site_id = validate_site_id(site_id)
+    client_mac = validate_mac_address(client_mac)
+    if not ap_name_or_mac or not ap_name_or_mac.strip():
+        raise ValidationError("AP name or MAC cannot be empty")
+
+    async with UniFiClient(settings) as client:
+        await client.authenticate()
+        user = await _find_client_user(client, site_id, client_mac)
+        ap = await _resolve_ap_device(client, site_id, ap_name_or_mac.strip())
+        if ap is None:
+            raise ResourceNotFoundError("access point", ap_name_or_mac.strip())
+        target_ap_mac = str(ap["mac"]).lower()
+        target_ap_name = str(ap.get("name") or target_ap_mac)
+        target_ap_state = ap_connection_state(ap)
+        is_dry_run = coerce_bool(dry_run)
+        if target_ap_state == "provisioning" and not is_dry_run:
+            target_ap_state = await _wait_for_provisioning_ap(client, site_id, target_ap_mac)
+            if target_ap_state in {"pending", "upgrading", "provisioning", "adopting"}:
+                raise ValidationError(
+                    f"Access point '{target_ap_name}' is still {target_ap_state}; "
+                    "retry after it finishes provisioning"
+                )
+        if (
+            target_ap_state != "connected"
+            and not (is_dry_run and target_ap_state == "provisioning")
+            and not coerce_bool(allow_offline_ap)
+        ):
+            raise ValidationError(
+                f"Access point '{target_ap_name}' is {target_ap_state}; "
+                "set allow_offline_ap=True to proceed"
+            )
+        old_state = _client_ap_lock_state(user)
+        new_state = {"enabled": True, "ap_mac": target_ap_mac}
+        if is_dry_run:
+            return {
+                "dry_run": True,
+                "operation": "set_client_ap_lock",
+                "client_mac": client_mac,
+                "old": old_state,
+                "new": new_state,
+                "ap_name": target_ap_name,
+                "ap_mac": target_ap_mac,
+                "ap_state": target_ap_state,
+            }
+
+        endpoint, payload = _client_ap_lock_wire_update(
+            site_id, user, enabled=True, ap_mac=target_ap_mac
+        )
+        await client.put(
+            settings.get_site_api_path(site_id, endpoint.removeprefix(f"/ea/sites/{site_id}/")),
+            json_data=payload,
+        )
+        verified = await _poll_client_ap_lock(
+            client, endpoint, user, enabled=True, ap_mac=target_ap_mac
+        )
+        return {
+            "client_mac": client_mac,
+            **verified,
+            "ap_name": target_ap_name,
+            "ap_mac": target_ap_mac,
+            "ap_state": target_ap_state,
+        }
+
+
+@write_tool
+async def clear_client_ap_lock(
+    site_id: str,
+    client_mac: str,
+    settings: Settings,
+    confirm: bool | str = False,
+    dry_run: bool | str = False,
+) -> dict[str, Any]:
+    """Clear a client's fixed-AP lock.
+
+    The confirmed clear operation disables the lock and includes the saved AP
+    MAC in the request. The controller may blank that MAC on read-back; only
+    the disabled flag and preservation of explicitly configured user fields
+    are verified. Runtime fields may change during the write.
+
+    Args:
+        site_id: Site identifier
+        client_mac: Existing client MAC address
+        settings: Application settings
+        confirm: Must be true to apply the change
+        dry_run: Preview without writing
+
+    Returns:
+        Old/new lock state for dry runs or verified current lock state
+
+    Raises:
+        ResourceNotFoundError: If the client does not exist
+        ValidationError: If read-back verification fails
+    """
+    validate_confirmation(confirm, "clear client AP lock", dry_run)
+    site_id = validate_site_id(site_id)
+    client_mac = validate_mac_address(client_mac)
+
+    async with UniFiClient(settings) as client:
+        await client.authenticate()
+        user = await _find_client_user(client, site_id, client_mac)
+        old_state = _client_ap_lock_state(user)
+        new_state = {"enabled": False, "ap_mac": old_state["ap_mac"]}
+        if coerce_bool(dry_run):
+            return {
+                "dry_run": True,
+                "operation": "clear_client_ap_lock",
+                "client_mac": client_mac,
+                "old": old_state,
+                "new": new_state,
+            }
+
+        endpoint, payload = _client_ap_lock_wire_update(site_id, user, enabled=False, ap_mac=None)
+        await client.put(
+            settings.get_site_api_path(site_id, endpoint.removeprefix(f"/ea/sites/{site_id}/")),
+            json_data=payload,
+        )
+        verified = await _poll_client_ap_lock(
+            client,
+            endpoint,
+            user,
+            enabled=False,
+            ap_mac=old_state["ap_mac"],
+            verify_mac=False,
+        )
+        return {"client_mac": client_mac, **verified}

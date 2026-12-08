@@ -13,12 +13,13 @@ These tools read and change network configuration on the local gateway. Most of 
 |--------|-------|----------|
 | `src/tools/networks.py` | 4 | `get_network_details`, `list_vlans`, `get_subnet_info` |
 | `src/tools/network_config.py` | 3 | `create_network`, `update_network`, `delete_network` |
-| `src/tools/wifi.py` | 5 | `list_wlans`, `update_wlan`, `get_wlan_statistics` |
+| `src/tools/mdns_proxy.py` | 1 | `get_mdns_proxy_settings` |
+| `src/tools/wifi.py` | 6 | `list_wlans`, `list_ap_groups`, `update_wlan`, `get_wlan_statistics` |
 | `src/tools/wans.py` | 6 | `list_wan_connections`, `create_dynamic_dns` |
 | `src/tools/dhcp_reservations.py` | 5 | `create_dhcp_reservation`, `remove_dhcp_reservation` |
 | `src/tools/dns_management.py` | 4 | `list_wan_dns`, `update_dns_filter` |
 | `src/tools/qos.py` | 3 | `list_traffic_routes`, `configure_smart_queue` |
-| `src/tools/port_profiles.py` | 8 | `update_port_profile`, `set_device_port_overrides` |
+| `src/tools/port_profiles.py` | 9 | `update_port_profile`, `set_device_port_overrides`, `set_device_port_native_network` |
 | `src/tools/switching.py` | 6 | `list_switch_stacks`, `get_lag_details` (reads only) |
 | `src/tools/vpn.py` | 2 | `list_vpn_tunnels`, `list_vpn_servers` |
 | `src/tools/site_vpn.py` | 3 | `get_site_to_site_vpn`, `update_site_to_site_vpn` |
@@ -26,7 +27,7 @@ These tools read and change network configuration on the local gateway. Most of 
 ## Registration and modes
 
 - Every public `async def` is a tool (`register_module_tools()` in `src/tool_registry.py`). `port_profiles.get_device_by_mac` is public, so it is a tool too. Name helpers with a leading `_`.
-- All 11 modules are in `_LOCAL_TOOL_MODULES` (`src/main.py`). None of them exists in cloud modes.
+- The network configuration modules are in `_LOCAL_TOOL_MODULES` (`src/main.py`). None of them exists in cloud modes.
 - Some tools also refuse non-local modes at run time with a `_ensure_local_api()` helper: DHCP, DNS, Dynamic DNS and traffic routes.
 - `UNIFI_PROFILE` sets in `src/main.py`:
 
@@ -69,8 +70,11 @@ Do not hardcode `/proxy/network/api/s/...`. The client passes such a path throug
 
 - `update_network`
 - `update_wlan`
+- `create_wlan` and `update_wlan` accept `ap_names_or_macs` to resolve exact AP names or case-insensitive MACs. AP resolution includes devices listed in the default All APs group, including gateways with built-in radios. Live verification confirmed GET `/v2/api/site/{site}/apgroups` returns a plain list, POST create accepts `{name, device_macs, for_wlanconf: true}` and returns a plain object with `_id`, PUT update accepts that body and returns the updated object, and DELETE returns HTTP 204 with an empty body. A deleted group can remain visible in list results for about a minute. Never modify groups with `attr_hidden_id`, `attr_no_delete=true`, or `for_wlanconf=false`.
+- These AP-scoped WLAN writes update a linked, unshared, mutable tool-created group with the deterministic WLAN name in place. UI-created, shared, default, and protected groups are left untouched; the tool creates a new group and reports that action when necessary. Dry runs read and validate APs without writes. After a write, verification checks WLAN mode/group IDs and the case-insensitive AP member set (order and unrelated controller-added fields do not matter); rollback checks the same member set. If verification or the WLAN write fails, delete a newly created group or restore the previous members. A create response missing `_id` triggers a safe exact-name/member check before cleanup; ambiguous or protected matches are left for manual cleanup. Rollback treats DELETE 404 as already removed and does not wait for stale list entries to disappear.
 - `update_port_profile`
-- `set_device_port_overrides` (PUTs the whole device)
+- `set_device_port_overrides` (PUTs the whole device and verifies requested fields using `stat/device` read-back; mismatch means the write was applied and state was not rolled back)
+- `set_device_port_native_network` (assigns one existing port profile, then reads the device and profile back)
 - `update_site_to_site_vpn`
 
 Rules for them:
@@ -79,6 +83,12 @@ Rules for them:
 - Take a record from a list reply with `first_response_item()` (`src/utils/helpers.py`), never with `[0]`.
 - The controller rewrites some fields on its own. `port_profiles` re-reads the record and reports the differences (`_stored_value_warnings`). Do the same when you add a read-modify-write tool.
 - `set_device_port_overrides(merge=False)` replaces every override, and the `dns_filters` list in `update_dns_filter` replaces the whole list. Say so in the docstring of any argument that replaces a list.
+- `get_device_port_overrides` joins each override to its existing profile and preserves raw override fields while adding profile name, native network, tagged VLAN, and excluded-network details.
+- `set_device_port_native_network` only uses existing profiles with the requested native network, `tagged_vlan_mgmt="block_all"`, and no tagged networks. Multiple suitable profiles require an explicit `portconf_id`; no match fails with rejected profile details. The effective old profile comes from the override or the matching `port_table` entry. If it is unknown, has tagged network IDs, or its tagged mode is not `block_all`, the caller must explicitly set `allow_tagged_loss=True` (string booleans are coerced too). The plan and result include old/new profile summaries. It changes only one port and preserves the complete override list. After the expected `portconf_id` is read back, the controller may drop these target-port duplicates: `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`; the same keys may disappear on other ports only when their existing `portconf_id` is unchanged. Only disappearance is tolerated. Changed values, disappearance of any other target-port key (including `poe_mode` or `name`), and changes to other fields fail verification. `set_device_port_overrides` verifies only caller-requested fields. Verification errors say the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch. No profile is created implicitly. The native-network write and requested-field override read-back were confirmed live.
+- `get_mdns_proxy_settings` reads confirmed GET `/rest/setting/mdns`, a derived, read-only view; the stored state is `mdns_enabled` on each `rest/networkconf` network. Custom is confirmed as `enabled_for=some` with internal network `_id` values. Auto (every flag true, view `enabled_for=all`) and off (every flag false, view `enabled_for=none`) are assumptions; unknown combinations return the raw setting with mode `unknown`.
+- The mDNS setting is read-only through the reachable controller API. Writes to the setting record, setting collection, and networkconf were accepted but ignored; the v2 settings endpoint returned 404. The UI write request is unknown, so do not claim mDNS write support. The gateway-wide setting affects casting and service discovery across networks.
+- WLAN/AP-group, client-lock, and switch-port read-after-write verification retries stale reads for up to about 12.5 seconds per check; WLAN create/update may chain checks and take about 40 seconds. Separately, an applied client AP lock can wait up to about 60 seconds at the same 2.5-second interval for a provisioning AP to connect. Configure the MCP client tool timeout for the operation. Deleted AP groups can remain in list results for about a minute; a successful DELETE does not depend on immediate list removal.
+- UniFi enforces a per-radio WLAN limit. When an AP has reached it, the controller can reject a WLAN update with `api.err.TooManyWirelessNetwork`; preserve and report the controller's step/status diagnostic rather than treating it as an AP-group failure.
 
 **Partial updates.** `update_wan_dns` and `configure_smart_queue` send only the changed fields to `rest/networkconf`. DHCP sends partial fields to `rest/user`.
 

@@ -485,6 +485,10 @@ Retrieve a paginated list of local sites managed by this Network application.
 
 Endpoints to list, inspect, and interact with UniFi devices.
 
+### Legacy Switch Port Profile Implementation
+
+The MCP switch-port tools use the legacy `/ea/sites/{site}/stat/device`, `rest/portconf`, and `rest/device/{device_id}` routes to read profiles and apply device overrides. `get_device_port_overrides` joins each port's `portconf_id` to its profile. `set_device_port_native_network` assigns an existing suitable profile and reads the device and profile back. Once the expected target `portconf_id` is observed, disappearance is tolerated only for the target port's profile-governed duplicate keys `autoneg`, `voice_networkconf_id`, `forward`, `native_networkconf_id`, `tagged_vlan_mgmt`, `tagged_networkconf_ids`, and `excluded_networkconf_ids`. Those same keys may disappear on another port only when that port's existing `portconf_id` is unchanged. Changed values, any other missing target key (including `poe_mode` or `name`), and any other port-field change still fail verification. `set_device_port_overrides` verifies only the fields explicitly requested by the caller. The native-network write and requested-field override read-back were confirmed live.
+
 ### List Devices Pending Adoption
 
 - **Method:** `GET`
@@ -980,6 +984,45 @@ Endpoints to create, update, or remove WiFi networks (SSIDs). Supports configura
 | `force` | boolean | false |
 
 **Response:** `200 OK`
+
+---
+
+### AP Groups (GET, POST, PUT, and DELETE confirmed)
+
+Live read-only verification confirmed that the legacy `/api/s/{site}/rest/apgroup`
+route returns `400 api.err.InvalidObject`. The working local GET is
+`/proxy/network/v2/api/site/{site}/apgroups`; it returns a plain JSON list with
+records containing `_id`, `name`, `device_macs`, `for_wlanconf`,
+`attr_no_delete`, and optional `attr_hidden_id`. The all-AP group is marked
+`for_wlanconf=false` and has `attr_hidden_id="default"`. Per-WLAN groups use
+`for_wlanconf=true` (the UI commonly names them `devices_ap_group`).
+
+| Method | Endpoint | Payload/status |
+|---|---|---|
+| `GET` | `/proxy/network/v2/api/site/{site}/apgroups` | Confirmed route and plain-list response |
+| `POST` | `/proxy/network/v2/api/site/{site}/apgroups` | Confirmed HTTP 201: `{ "name": "<group name>", "device_macs": ["<AP MAC>"], "for_wlanconf": true }`; response is an object containing `_id` |
+| `PUT` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Confirmed HTTP 200: same body as `POST`; returns the updated plain object |
+| `DELETE` | `/proxy/network/v2/api/site/{site}/apgroups/{id}` | Confirmed HTTP 204 with empty body; used only for safe rollback |
+
+PUT to a nonexistent group ID returns HTTP 404 with `api.err.ApGroupDoesNotExist`.
+A deleted group can remain in subsequent list results for about a minute.
+Read-back and rollback must not depend on the list hiding a deleted group
+immediately. Write verification retries stale reads up to six times with 2.5
+seconds between checks. WLAN create/update can chain checks and take about 40
+seconds in the worst case, so MCP clients should set a suitable tool timeout.
+The MCP never adopts, updates, restores, or deletes groups with `attr_hidden_id` set,
+`attr_no_delete=true`, or `for_wlanconf=false`; it also avoids shared groups.
+Gateway devices whose MAC appears in the default All APs group are also treated
+as access points by AP selectors. A WLAN group is updated in place only when it
+is linked to that WLAN, unshared, mutable, and named for the tool-created WLAN;
+UI-created groups stay untouched and a new group is created instead. These
+selection and rollback behaviors are mock-tested.
+
+Write verification checks the WLAN's `ap_group_mode` and referenced group ID,
+then compares the group's case-insensitive `device_macs` set. Member list order
+and unrelated controller-added fields do not affect the check. Rollback locates
+the group by ID and verifies the restored member set rather than comparing the
+entire controller record.
 
 ---
 
@@ -1482,6 +1525,8 @@ Create a new firewall policy on a site.
 | `schedule` | object | No | Defines date and time when the entity is active. If null, the entity is always active. |
 
 **Response:** Returns created policy with all fields including `id`, `index`, and `metadata`.
+
+**Network ID mapping:** The MCP firewall policy tools accept either the legacy network `_id` or `external_id`, validate each against `/ea/sites/{site}/rest/networkconf`, and send the internal `_id` in v2 `source.network_ids` and `destination.network_ids`. Policy targets must be present in `networkconf`; VPN/WAN pseudo-networks that are not listed there are rejected. Zone create/update/assignment uses the same legacy list to validate IDs, then sends `external_id` values as integration `networkIds`. Network identifiers are validated against the `networkconf` list before the mapped values are sent.
 
 ### Get Firewall Policy
 
@@ -4623,3 +4668,50 @@ parameter per tool (from `list_hosts`), no writes:
 - `POST /v1/carrier/subscribers/{id}/suspend` (optional `reason`) → `suspend_carrier_subscriber`
 
 New tool exposure profiles `mobility`, `innerspace`, `carrier` (via `UNIFI_PROFILE`).
+
+## Gateway-wide mDNS proxy setting (read-only derived view)
+
+Live read-only probes confirmed GET at `/proxy/network/api/s/{site}/rest/setting/mdns`.
+It returns `{meta:{rc:"ok"}, data:[{_id,key:"mdns",site_id,mode,
+predefined_services,custom_services,enabled_for_network_ids,enabled_for}]}`.
+This setting endpoint is a derived, read-only view; `mdns_enabled` on each
+`rest/networkconf` record is the stored per-network flag. The custom view is
+`mode="all"`, `enabled_for="some"`, with internal network `_id` values in
+`enabled_for_network_ids`. The read tool returns both the raw setting and
+per-network summaries, including records without a boolean `mdns_enabled` flag.
+
+Writes to the setting record, setting collection, and networkconf records were
+accepted but ignored. `/v2/api/site/{site}/settings/mdns` returned 404. The UI's
+write request is unknown and was not captured; no mDNS write operation is
+supported. The separate `mdnsProxyConfiguration` field in WiFi Broadcast
+applies to an individual broadcast and does not describe this gateway-wide
+setting.
+
+## Client fixed-AP lock
+
+On Network 11.1.61, the legacy `rest/user` client record contains
+`fixed_ap_enabled` and `fixed_ap_mac`, updated with PUT to
+`rest/user/{_id}`. Clearing sends `fixed_ap_enabled=false` and includes the
+saved MAC in the request, but the controller may blank that MAC on read-back;
+clear verification checks only the disabled flag. Set verifies both fixed-AP
+fields. Set and clear preserve only the explicitly configured user fields
+present before the write: `name`, `note`, `noted`, `usergroup_id`,
+`use_fixedip`, `fixed_ip`, `network_id`, `local_dns_record`,
+`local_dns_record_enabled`, `blocked`, `virtual_network_override_enabled`,
+and `virtual_network_override_id`. Runtime fields such as
+`disconnect_timestamp` may change and are ignored. AP selection reuses the shared resolver over one
+`stat/device` read; `stat/sta` supplies the currently associated `ap_mac`
+separately from the saved lock. Devices listed in the default All APs group,
+including a gateway with a built-in radio, resolve as access points. The AP
+state labels follow the aiounifi `DeviceState` mapping: 0 disconnected, 1
+connected, 2 pending, 4 upgrading, 5 provisioning, 6 heartbeat missed, and 7
+adopting. States 1 (connected) and 5 (provisioning) were confirmed live; the
+other labels follow the aiounifi enum and remain unconfirmed. When an applied
+lock targets an AP in provisioning state, the tool polls `stat/device` every 2.5 seconds until
+connected (up to about 60 seconds); dry runs do not wait. MCP clients should
+set a suitable tool timeout. If the AP remains in a transitional state, the
+tool refuses the lock and suggests retrying. An `allow_offline_ap=True` flag
+does not override a still-provisioning AP; it waits and then refuses if the AP
+remains busy. Disconnected or other non-connected states require explicit
+`allow_offline_ap=True`. A locked client cannot roam and loses WiFi if the
+selected AP is offline.

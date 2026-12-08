@@ -31,3 +31,11 @@ def isolate_env_file(tmp_path, monkeypatch):
     yield
 
     # Restore working directory (handled by monkeypatch automatically)
+
+
+@pytest.fixture(autouse=True, scope="function")
+def eliminate_verification_poll_delays(monkeypatch):
+    """Keep controller eventual-consistency retries fast in unit tests."""
+    from src.utils import verify
+
+    monkeypatch.setattr(verify, "DEFAULT_DELAY_SECONDS", 0)

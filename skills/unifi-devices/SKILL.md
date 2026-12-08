@@ -45,6 +45,7 @@ All tools require `local` API mode unless noted.
 | `get_device_by_mac` | Find a switch by its MAC address |
 | `get_device_port_overrides` | Get per-port configuration overrides on a switch |
 | `set_device_port_overrides` | Apply per-port profile or PoE overrides |
+| `set_device_port_native_network` | Set one port's native network with an existing suitable profile |
 
 ## Switching & Stacking
 

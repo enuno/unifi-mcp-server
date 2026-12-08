@@ -5,8 +5,23 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 import src.tools.wifi as wifi_module
-from src.tools.wifi import create_wlan, delete_wlan, get_wlan_statistics, list_wlans, update_wlan
-from src.utils.exceptions import ResourceNotFoundError, ValidationError
+from src.tools.wifi import (
+    _rollback_ap_group,
+    _write_ap_group,
+    create_wlan,
+    delete_wlan,
+    get_wlan_statistics,
+    list_ap_groups,
+    list_wlans,
+    update_wlan,
+)
+from src.utils.exceptions import (
+    APIError,
+    AuthenticationError,
+    RateLimitError,
+    ResourceNotFoundError,
+    ValidationError,
+)
 
 
 @pytest.fixture
@@ -21,12 +36,1784 @@ def mock_settings():
     settings.local_host = "192.168.2.1"
     settings.local_port = 443
     settings.local_verify_ssl = False
+    settings.get_v2_api_path = lambda site: f"/proxy/network/v2/api/site/{site}"
     return settings
 
 
 # =============================================================================
 # list_wlans Tests
 # =============================================================================
+
+
+@pytest.mark.asyncio
+async def test_list_ap_groups_uses_v2_plain_list_shape(mock_settings):
+    """Pin the live-read-confirmed v2 AP-group path and plain-list response."""
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        return_value=[
+            {
+                "_id": "group-1",
+                "name": "devices_ap_group",
+                "device_macs": ["00:00:5e:00:53:41"],
+                "for_wlanconf": True,
+                "attr_no_delete": False,
+            }
+        ]
+    )
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await list_ap_groups("default", mock_settings)
+
+    assert result == [
+        {
+            "_id": "group-1",
+            "name": "devices_ap_group",
+            "device_macs": ["00:00:5e:00:53:41"],
+            "for_wlanconf": True,
+            "attr_no_delete": False,
+        }
+    ]
+    mock_client.get.assert_awaited_once_with("/proxy/network/v2/api/site/default/apgroups")
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_resolves_ap_and_creates_group_before_wlan(mock_settings):
+    """Pin the v2 AP-group payload and WLAN read-back contract."""
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {"data": []},
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-1",
+                        "name": "MCP AP group for Guest WiFi",
+                        "for_wlanconf": True,
+                        "device_macs": ["00:00:5E:00:53:41"],
+                    }
+                ]
+            },
+        ]
+    )
+    mock_client.post = AsyncMock(
+        side_effect=[
+            {
+                "_id": "group-1",
+                "attr_no_delete": False,
+                "device_macs": ["00:00:5e:00:53:41"],
+                "for_wlanconf": True,
+                "name": "MCP AP group for Guest WiFi",
+            },
+            {"data": [{"_id": "wlan-1", "name": "Guest WiFi"}]},
+        ]
+    )
+    mock_client.delete = AsyncMock(return_value={})
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await create_wlan(
+            "default",
+            "Guest WiFi",
+            "open",
+            mock_settings,
+            ap_names_or_macs=["Test AP"],
+            confirm=True,
+        )
+
+    assert result["ap_group_mode"] == "devices"
+    assert result["ap_group_ids"] == ["group-1"]
+    assert (
+        mock_client.post.await_args_list[0].args[0] == "/proxy/network/v2/api/site/default/apgroups"
+    )
+    assert mock_client.post.await_args_list[0].kwargs["json_data"] == {
+        "name": "MCP AP group for Guest WiFi",
+        "device_macs": ["00:00:5e:00:53:41"],
+        "for_wlanconf": True,
+    }
+    assert mock_client.post.await_args_list[1].kwargs["json_data"]["ap_group_mode"] == "devices"
+    assert mock_client.post.await_args_list[1].kwargs["json_data"]["ap_group_ids"] == ["group-1"]
+    assert mock_client.get.await_args_list[-2].args[0] == "/ea/sites/default/rest/wlanconf"
+    assert (
+        mock_client.get.await_args_list[-1].args[0] == "/proxy/network/v2/api/site/default/apgroups"
+    )
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_reuses_linked_group_and_verifies_membership(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    gateway = {
+        "_id": "device-gateway-1",
+        "type": "ugw",
+        "mac": "00:00:5e:00:53:42",
+        "name": "Gateway AP",
+        "radio_table": [{"radio": "na"}],
+    }
+    default_group = {
+        "_id": "group-all-aps",
+        "name": "All APs",
+        "device_macs": [gateway["mac"]],
+        "for_wlanconf": False,
+        "attr_hidden_id": "default",
+    }
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"},
+                    gateway,
+                ]
+            },
+            [default_group],
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": True,
+                    "device_macs": ["00:00:5e:00:53:40"],
+                }
+            ],
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-1",
+                        "name": "MCP AP group for Guest WiFi",
+                        "for_wlanconf": True,
+                        "device_macs": ["00:00:5E:00:53:42", "00:00:5E:00:53:41"],
+                        "controller_added_field": "ignored during membership verification",
+                    }
+                ]
+            },
+        ]
+    )
+    mock_client.settings = mock_settings
+    mock_client._site_uuid_to_name = {}
+    mock_client.put = AsyncMock(
+        side_effect=[
+            {
+                "_id": "group-1",
+                "attr_no_delete": False,
+                "device_macs": ["00:00:5e:00:53:41", "00:00:5e:00:53:42"],
+                "for_wlanconf": True,
+                "name": "MCP AP group for Guest WiFi",
+            },
+            {"data": [{"_id": "wlan-1", "name": "Guest WiFi"}]},
+        ]
+    )
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await update_wlan(
+            "default",
+            "wlan-1",
+            mock_settings,
+            ap_names_or_macs=["Test AP", "Gateway AP"],
+            confirm=True,
+        )
+
+    assert result["ap_group_ids"] == ["group-1"]
+    assert result["ap_group_action"] == "updated"
+    assert mock_client.put.await_args_list[0].kwargs["json_data"]["device_macs"] == [
+        "00:00:5e:00:53:41",
+        "00:00:5e:00:53:42",
+    ]
+    assert (
+        mock_client.put.await_args_list[0].args[0]
+        == "/proxy/network/v2/api/site/default/apgroups/group-1"
+    )
+    assert mock_client.put.await_args_list[1].kwargs["json_data"]["ap_group_mode"] == "devices"
+    assert mock_client.put.await_args_list[1].kwargs["json_data"]["ap_group_ids"] == ["group-1"]
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_ap_dry_run_validates_and_has_no_writes(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {"data": []},
+        ]
+    )
+    mock_client.post = AsyncMock()
+    mock_client.put = AsyncMock()
+    mock_client.delete = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await create_wlan(
+            "default",
+            "Guest WiFi",
+            "open",
+            mock_settings,
+            ap_names_or_macs=["Test AP"],
+            dry_run=True,
+        )
+
+    assert result["dry_run"] is True
+    assert result["ap_group"]["device_macs"] == ["00:00:5e:00:53:41"]
+    mock_client.post.assert_not_awaited()
+    mock_client.put.assert_not_awaited()
+    mock_client.delete.assert_not_awaited()
+
+
+@pytest.mark.parametrize("operation", ["create", "update"])
+@pytest.mark.asyncio
+async def test_wlan_dry_run_resolves_gateway_radio_from_default_ap_group(mock_settings, operation):
+    gateway = {
+        "_id": "device-gateway-1",
+        "type": "ugw",
+        "mac": "00:00:5e:00:53:41",
+        "name": "Gateway AP",
+        "radio_table": [{"radio": "na"}],
+    }
+    all_ap_group = {
+        "_id": "group-all-aps",
+        "name": "All APs",
+        "device_macs": [gateway["mac"]],
+        "for_wlanconf": False,
+        "attr_hidden_id": "default",
+    }
+    existing_wlans = (
+        {"data": []}
+        if operation == "create"
+        else {"data": [{"_id": "wlan-1", "name": "test-wlan", "ap_group_mode": "all"}]}
+    )
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client._site_uuid_to_name = {"site-uuid": "default"}
+    mock_client.get = AsyncMock(
+        side_effect=[
+            existing_wlans,
+            {"data": [gateway]},
+            [all_ap_group],
+            [all_ap_group],
+        ]
+    )
+    mock_client.post = AsyncMock()
+    mock_client.put = AsyncMock()
+    mock_client.delete = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        if operation == "create":
+            result = await create_wlan(
+                "site-uuid",
+                "test-wlan",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Gateway AP"],
+                dry_run=True,
+            )
+        else:
+            result = await update_wlan(
+                "site-uuid",
+                "wlan-1",
+                mock_settings,
+                ap_names_or_macs=["00:00:5E:00:53:41"],
+                dry_run=True,
+            )
+
+    assert result["dry_run"] is True
+    assert result["ap_group"]["device_macs"] == ["00:00:5e:00:53:41"]
+    assert (
+        mock_client.get.await_args_list[2].args[0] == "/proxy/network/v2/api/site/default/apgroups"
+    )
+    mock_client.post.assert_not_awaited()
+    mock_client.put.assert_not_awaited()
+    mock_client.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_rejects_duplicate_wlan_name_before_group_write(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(return_value={"data": [{"_id": "wlan-old", "name": "Guest WiFi"}]})
+    mock_client.post = AsyncMock()
+    mock_client.put = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="same name"):
+            await create_wlan(
+                "default",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Test AP"],
+                dry_run=True,
+            )
+
+    mock_client.post.assert_not_awaited()
+    mock_client.put.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_rejects_name_used_by_another_wlan(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        return_value={
+            "data": [
+                {"_id": "wlan-1", "name": "Guest WiFi"},
+                {"_id": "wlan-2", "name": "Other WiFi"},
+            ]
+        }
+    )
+    mock_client.post = AsyncMock()
+    mock_client.put = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="same name"):
+            await update_wlan(
+                "default",
+                "wlan-1",
+                mock_settings,
+                name="Other WiFi",
+                ap_names_or_macs=["Test AP"],
+                dry_run=True,
+            )
+
+    mock_client.post.assert_not_awaited()
+    mock_client.put.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_ap_dry_run_has_no_writes(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-1",
+                        "name": "MCP AP group for Guest WiFi",
+                        "for_wlanconf": True,
+                        "device_macs": ["00:00:5e:00:53:41"],
+                    }
+                ]
+            },
+        ]
+    )
+    mock_client.post = AsyncMock()
+    mock_client.put = AsyncMock()
+    mock_client.delete = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await update_wlan(
+            "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], dry_run=True
+        )
+
+    assert result["dry_run"] is True
+    mock_client.post.assert_not_awaited()
+    mock_client.put.assert_not_awaited()
+    mock_client.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_mode_all_group_is_not_modified(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "all",
+                        "ap_group_ids": ["group-all"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-all",
+                        "name": "MCP AP group for Guest WiFi",
+                        "device_macs": [],
+                        "for_wlanconf": False,
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-new"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-new",
+                        "name": "MCP AP group for Guest WiFi [wlan-1]",
+                        "for_wlanconf": True,
+                        "device_macs": ["00:00:5e:00:53:41"],
+                    }
+                ]
+            },
+        ]
+    )
+    mock_client.post = AsyncMock(
+        return_value={
+            "data": [{"_id": "group-new", "name": "MCP AP group for Guest WiFi [wlan-1]"}]
+        }
+    )
+    mock_client.put = AsyncMock(return_value={"data": [{"_id": "wlan-1", "name": "Guest WiFi"}]})
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await update_wlan(
+            "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+        )
+
+    assert result["ap_group_ids"] == ["group-new"]
+    assert mock_client.post.await_args.kwargs["json_data"]["name"].endswith("[wlan-1]")
+    assert all("group-all" not in str(call.args[0]) for call in mock_client.put.await_args_list)
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_shared_group_is_not_modified(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-shared"],
+                    },
+                    {
+                        "_id": "wlan-2",
+                        "name": "Other WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-shared"],
+                    },
+                ]
+            },
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-shared",
+                        "name": "MCP AP group for Guest WiFi",
+                        "for_wlanconf": True,
+                        "device_macs": [],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-new"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-new",
+                        "name": "MCP AP group for Guest WiFi [wlan-1]",
+                        "for_wlanconf": True,
+                        "device_macs": ["00:00:5e:00:53:41"],
+                    }
+                ]
+            },
+        ]
+    )
+    mock_client.post = AsyncMock(
+        return_value={
+            "data": [{"_id": "group-new", "name": "MCP AP group for Guest WiFi [wlan-1]"}]
+        }
+    )
+    mock_client.put = AsyncMock(return_value={"data": [{"_id": "wlan-1", "name": "Guest WiFi"}]})
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        await update_wlan(
+            "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+        )
+
+    assert mock_client.post.await_args.kwargs["json_data"]["name"].endswith("[wlan-1]")
+    assert mock_client.put.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_does_not_adopt_ui_created_group(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "test-wlan",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["ui-group"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "device-ap-1",
+                        "type": "uap",
+                        "mac": "00:00:5e:00:53:41",
+                        "name": "Test AP",
+                    }
+                ]
+            },
+            [
+                {
+                    "_id": "ui-group",
+                    "name": "devices_ap_group",
+                    "device_macs": ["00:00:5e:00:53:41"],
+                    "for_wlanconf": True,
+                }
+            ],
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "test-wlan",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["tool-group"],
+                    }
+                ]
+            },
+            [
+                {
+                    "_id": "tool-group",
+                    "name": "MCP AP group for test-wlan",
+                    "device_macs": ["00:00:5e:00:53:41"],
+                    "for_wlanconf": True,
+                }
+            ],
+        ]
+    )
+    mock_client.post = AsyncMock(
+        return_value={
+            "_id": "tool-group",
+            "name": "MCP AP group for test-wlan",
+            "device_macs": ["00:00:5e:00:53:41"],
+            "for_wlanconf": True,
+        }
+    )
+    mock_client.put = AsyncMock(return_value={"data": [{"_id": "wlan-1"}]})
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await update_wlan(
+            "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+        )
+
+    assert result["ap_group_ids"] == ["tool-group"]
+    assert result["ap_group_action"] == "created"
+    assert "not an unshared tool-created group" in result["ap_group_note"]
+    mock_client.post.assert_awaited_once()
+    assert mock_client.post.await_args.kwargs["json_data"]["name"] == ("MCP AP group for test-wlan")
+    assert all("ui-group" not in call.args[0] for call in mock_client.put.await_args_list)
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_reports_missing_linked_group_without_creating_replacement(mock_settings):
+    stale_group = {
+        "_id": "stale-group",
+        "name": "MCP AP group for test-wlan",
+        "device_macs": ["00:00:5e:00:53:40"],
+        "for_wlanconf": True,
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "test-wlan",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["stale-group"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "device-ap-1",
+                        "type": "uap",
+                        "mac": "00:00:5e:00:53:41",
+                        "name": "Test AP",
+                    }
+                ]
+            },
+            [stale_group],
+        ]
+    )
+    mock_client.put = AsyncMock(
+        side_effect=ResourceNotFoundError(
+            "resource",
+            "apgroups/stale-group",
+            response_data={"code": "api.err.ApGroupDoesNotExist", "errorCode": 404},
+        )
+    )
+    mock_client.post = AsyncMock()
+    mock_client.delete = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError) as error:
+            await update_wlan(
+                "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+            )
+
+    assert "status=404" in str(error.value)
+    assert "api.err.ApGroupDoesNotExist" in str(error.value)
+    assert "request_path=/proxy/network/v2/api/site/default/apgroups/stale-group" in str(
+        error.value
+    )
+    assert "request_body_keys=['device_macs', 'for_wlanconf', 'name']" in str(error.value)
+    mock_client.post.assert_not_awaited()
+    mock_client.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_reports_controller_error_from_wlan_put(mock_settings):
+    original_group = {
+        "_id": "group-1",
+        "name": "MCP AP group for test-wlan",
+        "device_macs": ["00:00:5e:00:53:40"],
+        "for_wlanconf": True,
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "test-wlan",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                        "x_passphrase": "never-include-this",
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "device-ap-1",
+                        "type": "uap",
+                        "mac": "00:00:5e:00:53:41",
+                        "name": "Test AP",
+                    }
+                ]
+            },
+            [original_group],
+            [
+                {
+                    **original_group,
+                    "device_macs": ["00:00:5e:00:53:41"],
+                }
+            ],
+            [original_group],
+        ]
+    )
+    mock_client.put = AsyncMock(
+        side_effect=[
+            {
+                "_id": "group-1",
+                "name": original_group["name"],
+                "device_macs": ["00:00:5e:00:53:41"],
+                "for_wlanconf": True,
+                "attr_no_delete": False,
+            },
+            APIError(
+                "API request failed",
+                status_code=400,
+                response_data={
+                    "code": "api.err.InvalidObject",
+                    "errorCode": 400,
+                    "message": "passphrase=never-include-this",
+                },
+            ),
+            {
+                "_id": "group-1",
+                "name": original_group["name"],
+                "device_macs": original_group["device_macs"],
+                "for_wlanconf": True,
+            },
+        ]
+    )
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError) as error:
+            await update_wlan(
+                "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+            )
+
+    message = str(error.value)
+    assert "WLAN PUT" in message
+    assert "status=400" in message
+    assert "api.err.InvalidObject" in message
+    assert "rollback succeeded" in message
+    assert "never-include-this" not in message
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_reports_post_failure_and_group_rollback(mock_settings):
+    group = {
+        "_id": "group-new",
+        "name": "MCP AP group for test-wlan",
+        "device_macs": ["00:00:5e:00:53:41"],
+        "for_wlanconf": True,
+        "attr_no_delete": False,
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client._site_uuid_to_name = {}
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {
+                        "_id": "device-ap-1",
+                        "type": "uap",
+                        "mac": "00:00:5e:00:53:41",
+                        "name": "Test AP",
+                    }
+                ]
+            },
+            [],
+            [],
+            [group],
+            [group],
+            [],
+        ]
+    )
+    mock_client.post = AsyncMock(
+        side_effect=[
+            group,
+            APIError(
+                "API request failed",
+                status_code=400,
+                response_data={"code": "api.err.InvalidObject", "errorCode": 400},
+            ),
+        ]
+    )
+    mock_client.delete = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError) as error:
+            await create_wlan(
+                "default",
+                "test-wlan",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Test AP"],
+                confirm=True,
+            )
+
+    assert "WLAN POST failed" in str(error.value)
+    assert "status=400" in str(error.value)
+    assert "api.err.InvalidObject" in str(error.value)
+    assert "rollback succeeded" in str(error.value)
+    mock_client.delete.assert_awaited_once_with(
+        "/proxy/network/v2/api/site/default/apgroups/group-new"
+    )
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_reports_readback_group_error(mock_settings):
+    original_group = {
+        "_id": "group-1",
+        "name": "MCP AP group for test-wlan",
+        "device_macs": ["00:00:5e:00:53:40"],
+        "for_wlanconf": True,
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "test-wlan",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "device-ap-1",
+                        "type": "uap",
+                        "mac": "00:00:5e:00:53:41",
+                        "name": "Test AP",
+                    }
+                ]
+            },
+            [original_group],
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            APIError(
+                "group list failed",
+                status_code=503,
+                response_data={"code": "api.err.TemporarilyUnavailable", "errorCode": 503},
+            ),
+            [{**original_group, "device_macs": ["00:00:5e:00:53:41"]}],
+            [original_group],
+        ]
+    )
+    mock_client.put = AsyncMock(
+        side_effect=[
+            {
+                "_id": "group-1",
+                "name": original_group["name"],
+                "device_macs": ["00:00:5e:00:53:41"],
+                "for_wlanconf": True,
+            },
+            {"data": [{"_id": "wlan-1"}]},
+            {"data": [{"_id": "wlan-1"}]},
+            {
+                "_id": "group-1",
+                "name": original_group["name"],
+                "device_macs": original_group["device_macs"],
+                "for_wlanconf": True,
+            },
+        ]
+    )
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError) as error:
+            await update_wlan(
+                "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+            )
+
+    message = str(error.value)
+    assert "read-back groups failed" in message
+    assert "status=503" in message
+    assert "api.err.TemporarilyUnavailable" in message
+    assert "rollback succeeded" in message
+
+
+@pytest.mark.asyncio
+async def test_group_rollback_accepts_404_after_eventual_delete(mock_settings):
+    group = {
+        "_id": "group-1",
+        "name": "MCP AP group for test-wlan",
+        "device_macs": ["00:00:5e:00:53:41"],
+        "for_wlanconf": True,
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client._site_uuid_to_name = {}
+    mock_client.get = AsyncMock(return_value=[group])
+    mock_client.delete = AsyncMock(
+        side_effect=ResourceNotFoundError("resource", "apgroups/group-1")
+    )
+
+    result = await _rollback_ap_group(mock_client, mock_settings, "default", "group-1", True, None)
+
+    assert result is True
+    mock_client.delete.assert_awaited_once_with(
+        "/proxy/network/v2/api/site/default/apgroups/group-1"
+    )
+
+
+@pytest.mark.parametrize(
+    "protected_fields",
+    [
+        {"attr_hidden_id": "default"},
+        {"attr_no_delete": True},
+        {"for_wlanconf": False},
+    ],
+)
+@pytest.mark.asyncio
+async def test_update_wlan_never_adopts_protected_group(mock_settings, protected_fields):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["protected-group"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            [
+                {
+                    "_id": "protected-group",
+                    "name": "MCP AP group for Guest WiFi",
+                    "device_macs": [],
+                    "for_wlanconf": True,
+                    **protected_fields,
+                }
+            ],
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-new"],
+                    }
+                ]
+            },
+            [
+                {
+                    "_id": "group-new",
+                    "name": "MCP AP group for Guest WiFi [wlan-1]",
+                    "device_macs": ["00:00:5e:00:53:41"],
+                    "for_wlanconf": True,
+                }
+            ],
+        ]
+    )
+    mock_client.post = AsyncMock(return_value={"data": [{"_id": "group-new"}]})
+    mock_client.put = AsyncMock(return_value={"data": [{"_id": "wlan-1"}]})
+    mock_client.delete = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        result = await update_wlan(
+            "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+        )
+
+    assert result["ap_group_ids"] == ["group-new"]
+    mock_client.post.assert_awaited_once()
+    mock_client.delete.assert_not_awaited()
+    assert all("protected-group" not in call.args[0] for call in mock_client.put.await_args_list)
+    assert mock_client.put.await_args.args[0] == "/ea/sites/default/rest/wlanconf/wlan-1"
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_group_write_rolls_back_if_wlan_write_fails(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-1",
+                        "name": "MCP AP group for Guest WiFi",
+                        "for_wlanconf": True,
+                        "device_macs": ["00:00:5e:00:53:42"],
+                    }
+                ]
+            },
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": True,
+                    "device_macs": ["00:00:5e:00:53:42"],
+                }
+            ],
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": True,
+                    "device_macs": ["00:00:5e:00:53:42"],
+                }
+            ],
+        ]
+    )
+    mock_client.put = AsyncMock(
+        side_effect=[
+            {"data": [{"_id": "group-1", "name": "MCP AP group for Guest WiFi"}]},
+            RuntimeError("mock WLAN write failure"),
+            {"data": [{"_id": "group-1", "name": "MCP AP group for Guest WiFi"}]},
+        ]
+    )
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="group rollback succeeded"):
+            await update_wlan(
+                "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+            )
+
+    assert mock_client.put.await_count == 3
+    assert mock_client.put.await_args_list[-1].kwargs["json_data"]["device_macs"] == [
+        "00:00:5e:00:53:42"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_update_wlan_readback_failure_restores_wlan_before_group(mock_settings):
+    original_wlan = {
+        "_id": "wlan-1",
+        "name": "Guest WiFi",
+        "ap_group_mode": "devices",
+        "ap_group_ids": ["group-1"],
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": [original_wlan]},
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {
+                "data": [
+                    {
+                        "_id": "group-1",
+                        "name": "MCP AP group for Guest WiFi",
+                        "for_wlanconf": True,
+                        "device_macs": ["00:00:5e:00:53:42"],
+                    }
+                ]
+            },
+            *[
+                {"data": [{"_id": "wlan-1", "name": "Guest WiFi", "ap_group_mode": "all"}]}
+                for _ in range(6)
+            ],
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": True,
+                    "device_macs": ["00:00:5e:00:53:42"],
+                }
+            ],
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": True,
+                    "device_macs": ["00:00:5e:00:53:42"],
+                }
+            ],
+        ]
+    )
+    mock_client.put = AsyncMock(
+        side_effect=[
+            {"data": [{"_id": "group-1"}]},
+            {"data": [{"_id": "wlan-1"}]},
+            {"data": [original_wlan]},
+            {"data": [{"_id": "group-1"}]},
+        ]
+    )
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="WLAN and AP group rollback succeeded"):
+            await update_wlan(
+                "default", "wlan-1", mock_settings, ap_names_or_macs=["Test AP"], confirm=True
+            )
+
+    assert [call.args[0] for call in mock_client.put.await_args_list] == [
+        "/proxy/network/v2/api/site/default/apgroups/group-1",
+        "/ea/sites/default/rest/wlanconf/wlan-1",
+        "/ea/sites/default/rest/wlanconf/wlan-1",
+        "/proxy/network/v2/api/site/default/apgroups/group-1",
+    ]
+    assert mock_client.put.await_args_list[2].kwargs["json_data"] == original_wlan
+    assert mock_client.put.await_args_list[3].kwargs["json_data"]["device_macs"] == [
+        "00:00:5e:00:53:42"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_ap_group_write_rolls_back_if_wlan_write_fails(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {"data": []},
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": True,
+                    "device_macs": ["00:00:5e:00:53:41"],
+                }
+            ],
+            [],
+        ]
+    )
+    mock_client.post = AsyncMock(
+        side_effect=[
+            {"data": [{"_id": "group-1", "name": "MCP AP group for Guest WiFi"}]},
+            RuntimeError("mock WLAN write failure"),
+        ]
+    )
+    mock_client.delete = AsyncMock(return_value={})
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="group rollback succeeded"):
+            await create_wlan(
+                "default",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Test AP"],
+                confirm=True,
+            )
+
+    mock_client.delete.assert_awaited_once_with(
+        "/proxy/network/v2/api/site/default/apgroups/group-1"
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("for_wlanconf", "expected_error", "should_delete"),
+    [
+        (True, "rollback succeeded: group", True),
+        (False, "rollback incomplete: manual cleanup", False),
+    ],
+)
+async def test_create_wlan_missing_group_id_recovers_and_deletes_matching_group(
+    mock_settings, for_wlanconf, expected_error, should_delete
+):
+    group_name = "MCP AP group for test-wlan"
+    created_group = {
+        "_id": "apgroup-test-1",
+        "name": group_name,
+        "device_macs": ["00:00:5e:00:53:41"],
+        "for_wlanconf": for_wlanconf,
+        "attr_no_delete": False,
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client._site_uuid_to_name = {}
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {
+                        "_id": "device-ap-1",
+                        "type": "uap",
+                        "mac": "00:00:5e:00:53:41",
+                        "name": "Test AP",
+                    }
+                ]
+            },
+            [],
+            [],
+            [created_group],
+            [created_group],
+            [],
+        ]
+    )
+    mock_client.post = AsyncMock(
+        return_value={
+            "attr_no_delete": False,
+            "device_macs": ["00:00:5e:00:53:41"],
+            "for_wlanconf": True,
+            "name": group_name,
+        }
+    )
+    mock_client.delete = AsyncMock(return_value={})
+    mock_client.put = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match=expected_error):
+            await create_wlan(
+                "default",
+                "test-wlan",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Test AP"],
+                confirm=True,
+            )
+
+    mock_client.post.assert_awaited_once()
+    assert (
+        mock_client.get.await_args_list[-1].args[0] == "/proxy/network/v2/api/site/default/apgroups"
+    )
+    if should_delete:
+        mock_client.delete.assert_awaited_once_with(
+            "/proxy/network/v2/api/site/default/apgroups/apgroup-test-1"
+        )
+    else:
+        mock_client.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("response", "expected_id"),
+    [
+        ({"id": "group-id"}, "group-id"),
+        ({"data": [{"_id": "group-id"}]}, "group-id"),
+    ],
+)
+async def test_write_ap_group_accepts_supported_id_shapes(mock_settings, response, expected_id):
+    client = MagicMock()
+    client._site_uuid_to_name = {}
+    client.post = AsyncMock(return_value=response)
+
+    result = await _write_ap_group(
+        client,
+        mock_settings,
+        "default",
+        "test-wlan",
+        ["00:00:5e:00:53:41"],
+    )
+
+    assert result == expected_id
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_uuid_site_normalizes_ap_group_paths_and_protects_readback_group(
+    mock_settings,
+):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client._site_uuid_to_name = {"site-uuid": "default"}
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            [],
+            {
+                "data": [
+                    {
+                        "_id": "wlan-1",
+                        "name": "Guest WiFi",
+                        "ap_group_mode": "devices",
+                        "ap_group_ids": ["group-1"],
+                    }
+                ]
+            },
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": False,
+                    "device_macs": ["00:00:5e:00:53:41"],
+                }
+            ],
+            [
+                {
+                    "_id": "group-1",
+                    "name": "MCP AP group for Guest WiFi",
+                    "for_wlanconf": False,
+                    "device_macs": ["00:00:5e:00:53:41"],
+                }
+            ],
+        ]
+    )
+    mock_client.post = AsyncMock(
+        side_effect=[
+            {"data": [{"_id": "group-1", "name": "MCP AP group for Guest WiFi"}]},
+            {"data": [{"_id": "wlan-1", "name": "Guest WiFi"}]},
+        ]
+    )
+    mock_client.delete = AsyncMock(return_value={})
+    mock_client.put = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="rollback incomplete: manual cleanup"):
+            await create_wlan(
+                "site-uuid",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Test AP"],
+                confirm=True,
+            )
+
+    ap_group_path = "/proxy/network/v2/api/site/default/apgroups"
+    assert [
+        call.args[0] for call in mock_client.get.await_args_list if "/apgroups" in call.args[0]
+    ] == [ap_group_path, ap_group_path, ap_group_path]
+    assert mock_client.post.await_args_list[0].args[0] == ap_group_path
+    mock_client.delete.assert_awaited_once()
+    assert (
+        mock_client.delete.await_args_list[0].args[0] == "/ea/sites/site-uuid/rest/wlanconf/wlan-1"
+    )
+    mock_client.put.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_rejects_both_ap_selector_forms(mock_settings):
+    with patch.object(wifi_module, "UniFiClient") as mock_client:
+        with pytest.raises(ValidationError, match="not both"):
+            await create_wlan(
+                "default",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_group_ids=["group-1"],
+                ap_names_or_macs=["Test AP"],
+                confirm=True,
+            )
+    mock_client.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_ap_dry_run_rejects_unknown_name_before_writes(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(return_value={"data": []})
+    mock_client.post = AsyncMock()
+    mock_client.put = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="create_wlan resolve APs failed;.*access point"):
+            await create_wlan(
+                "default",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Unknown AP"],
+                dry_run=True,
+            )
+
+    mock_client.post.assert_not_awaited()
+    mock_client.put.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_fails_when_ap_group_readback_does_not_match(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mismatch_wlan = {
+        "data": [
+            {
+                "_id": "wlan-1",
+                "name": "Guest WiFi",
+                "ap_group_mode": "devices",
+                "ap_group_ids": ["group-1"],
+            }
+        ]
+    }
+    mismatch_group = [
+        {
+            "_id": "group-1",
+            "name": "MCP AP group for Guest WiFi",
+            "for_wlanconf": True,
+            "device_macs": ["00:00:5e:00:53:42"],
+        }
+    ]
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {"data": []},
+            *[item for _ in range(6) for item in (mismatch_wlan, mismatch_group)],
+            mismatch_group,
+            mismatch_group,
+            [],
+        ]
+    )
+    mock_client.post = AsyncMock(
+        side_effect=[
+            {"data": [{"_id": "group-1", "name": "MCP AP group for Guest WiFi"}]},
+            {"data": [{"_id": "wlan-1", "name": "Guest WiFi"}]},
+        ]
+    )
+    mock_client.delete = AsyncMock(return_value={})
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="group rollback succeeded"):
+            await create_wlan(
+                "default",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Test AP"],
+                confirm=True,
+            )
+    assert [call.args[0] for call in mock_client.delete.await_args_list] == [
+        "/ea/sites/default/rest/wlanconf/wlan-1",
+        "/proxy/network/v2/api/site/default/apgroups/group-1",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_reports_manual_cleanup_if_wlan_delete_fails(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        side_effect=[
+            {"data": []},
+            {
+                "data": [
+                    {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Test AP"}
+                ]
+            },
+            {"data": []},
+            {"data": [{"_id": "wlan-1", "ap_group_mode": "all"}]},
+        ]
+    )
+    mock_client.post = AsyncMock(
+        side_effect=[
+            {"data": [{"_id": "group-1", "name": "MCP AP group for Guest WiFi"}]},
+            {"data": [{"_id": "wlan-1", "name": "Guest WiFi"}]},
+        ]
+    )
+    mock_client.delete = AsyncMock(side_effect=RuntimeError("mock delete failure"))
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(
+            ValidationError,
+            match=r"rollback incomplete: manual cleanup of WLAN wlan-1 / group group-1",
+        ):
+            await create_wlan(
+                "default",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Test AP"],
+                confirm=True,
+            )
+
+    mock_client.delete.assert_awaited_once_with("/ea/sites/default/rest/wlanconf/wlan-1")
+
+
+@pytest.mark.asyncio
+async def test_created_group_missing_from_rollback_list_is_named_for_manual_check(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client._site_uuid_to_name = {}
+    mock_client.get = AsyncMock(return_value=[])
+    mock_client.delete = AsyncMock()
+    error_details = []
+
+    rollback_ok = await wifi_module._rollback_ap_group(
+        mock_client,
+        mock_settings,
+        "default",
+        "group-1",
+        group_created=True,
+        previous_group=None,
+        error_details=error_details,
+    )
+
+    assert rollback_ok is False
+    assert mock_client.get.await_count == 6
+    assert "group-1" in error_details[0]
+    assert "not visible after polling" in error_details[0]
+    mock_client.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_prepare_ap_group_rejects_reserved_fallback_name(mock_settings):
+    mock_client = MagicMock()
+    mock_client.get = AsyncMock(
+        return_value=[
+            {
+                "_id": "base-group",
+                "name": "MCP AP group for test-wlan",
+                "for_wlanconf": False,
+                "device_macs": [],
+            },
+            {
+                "_id": "fallback-group",
+                "name": "MCP AP group for test-wlan [selected APs]",
+                "for_wlanconf": False,
+                "device_macs": [],
+            },
+        ]
+    )
+
+    with pytest.raises(ValidationError, match="reserved or already used by another WLAN"):
+        await wifi_module._prepare_ap_group(
+            mock_client,
+            mock_settings,
+            "default",
+            "test-wlan",
+            ["Test AP"],
+            [],
+            resolved_device_macs=["00:00:5e:00:53:41"],
+        )
+
+
+@pytest.mark.asyncio
+async def test_prepare_ap_group_reuses_safe_fallback_name(mock_settings):
+    fallback = {
+        "_id": "fallback-group",
+        "name": "MCP AP group for test-wlan [selected APs]",
+        "for_wlanconf": True,
+        "device_macs": ["00:00:5e:00:53:41"],
+    }
+    mock_client = MagicMock()
+    mock_client.get = AsyncMock(
+        return_value=[
+            {
+                "_id": "base-group",
+                "name": "MCP AP group for test-wlan",
+                "for_wlanconf": False,
+                "device_macs": [],
+            },
+            fallback,
+        ]
+    )
+
+    group_name, group_id, macs, selected = await wifi_module._prepare_ap_group(
+        mock_client,
+        mock_settings,
+        "default",
+        "test-wlan",
+        ["Test AP"],
+        [],
+        resolved_device_macs=["00:00:5e:00:53:41"],
+    )
+
+    assert group_name == fallback["name"]
+    assert group_id == "fallback-group"
+    assert macs == ["00:00:5e:00:53:41"]
+    assert selected == fallback
+
+
+@pytest.mark.asyncio
+async def test_rollback_ap_group_reports_failed_member_restore(mock_settings):
+    original_group = {
+        "_id": "group-1",
+        "name": "MCP AP group for test-wlan",
+        "for_wlanconf": True,
+        "device_macs": ["00:00:5e:00:53:42"],
+    }
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.get = AsyncMock(return_value=[original_group])
+    mock_client.put = AsyncMock(return_value={"_id": "group-1"})
+    error_details: list[str] = []
+
+    restored = await _rollback_ap_group(
+        mock_client,
+        mock_settings,
+        "default",
+        "group-1",
+        group_created=False,
+        previous_group={**original_group, "device_macs": ["00:00:5e:00:53:41"]},
+        error_details=error_details,
+    )
+
+    assert restored is False
+    assert mock_client.put.await_count == 1
+    assert mock_client.get.await_count == 7
+
+
+@pytest.mark.asyncio
+async def test_create_wlan_rejects_ambiguous_ap_name_before_writes(mock_settings):
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        return_value={
+            "data": [
+                {"_id": "ap-1", "type": "uap", "mac": "00:00:5e:00:53:41", "name": "Lobby AP"},
+                {"_id": "ap-2", "type": "uap", "mac": "00:00:5e:00:53:42", "name": "Lobby AP"},
+            ]
+        }
+    )
+    mock_client.post = AsyncMock()
+    mock_client.put = AsyncMock()
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(ValidationError, match="ambiguous"):
+            await create_wlan(
+                "default",
+                "Guest WiFi",
+                "open",
+                mock_settings,
+                ap_names_or_macs=["Lobby AP"],
+                dry_run=True,
+            )
+
+    mock_client.post.assert_not_awaited()
+    mock_client.put.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -46,6 +1833,8 @@ async def test_list_wlans_success(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -79,6 +1868,8 @@ async def test_list_wlans_redacts_secrets(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -106,6 +1897,8 @@ async def test_list_wlans_pagination(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -126,6 +1919,8 @@ async def test_list_wlans_empty(mock_settings):
     mock_response = {"data": []}
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -140,6 +1935,79 @@ async def test_list_wlans_empty(mock_settings):
 # =============================================================================
 # create_wlan Tests
 # =============================================================================
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error_type", "status_code"),
+    [
+        (APIError, 400),
+        (AuthenticationError, None),
+        (RateLimitError, 429),
+    ],
+)
+async def test_create_wlan_unscoped_write_propagates_original_error(
+    mock_settings, error_type, status_code
+):
+    """Keep the original controller exception when no AP scope is requested."""
+    if error_type is APIError:
+        original_error = APIError("request failed", status_code=400)
+    elif error_type is AuthenticationError:
+        original_error = AuthenticationError("authentication failed")
+    else:
+        original_error = RateLimitError()
+
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.post = AsyncMock(side_effect=original_error)
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(error_type) as raised:
+            await create_wlan("default", "test-wlan", "open", mock_settings, confirm=True)
+
+    assert raised.value is original_error
+    assert getattr(raised.value, "status_code", None) == status_code
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error_type", "status_code"),
+    [
+        (APIError, 400),
+        (AuthenticationError, None),
+        (RateLimitError, 429),
+    ],
+)
+async def test_update_wlan_unscoped_write_propagates_original_error(
+    mock_settings, error_type, status_code
+):
+    """Keep the original controller exception when no AP scope is requested."""
+    if error_type is APIError:
+        original_error = APIError("request failed", status_code=400)
+    elif error_type is AuthenticationError:
+        original_error = AuthenticationError("authentication failed")
+    else:
+        original_error = RateLimitError()
+
+    mock_client = MagicMock()
+    mock_client.settings = mock_settings
+    mock_client.authenticate = AsyncMock()
+    mock_client.get = AsyncMock(
+        return_value={"data": [{"_id": "wlan-1", "name": "test-wlan", "security": "open"}]}
+    )
+    mock_client.put = AsyncMock(side_effect=original_error)
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=False)
+
+    with patch.object(wifi_module, "UniFiClient", return_value=mock_client):
+        with pytest.raises(error_type) as raised:
+            await update_wlan("default", "wlan-1", mock_settings, name="renamed-wlan", confirm=True)
+
+    assert raised.value is original_error
+    assert getattr(raised.value, "status_code", None) == status_code
 
 
 @pytest.mark.asyncio
@@ -158,6 +2026,8 @@ async def test_create_wlan_wpa2_success(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -196,6 +2066,8 @@ async def test_create_wlan_wpa3_success(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -253,6 +2125,8 @@ async def test_create_wlan_guest_with_vlan(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -295,6 +2169,8 @@ async def test_create_wlan_hidden_ssid(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -427,6 +2303,8 @@ async def test_create_wlan_open_security(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -471,6 +2349,8 @@ async def test_update_wlan_password(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_get_response)
     mock_client.put = AsyncMock(return_value=mock_put_response)
@@ -516,6 +2396,8 @@ async def test_update_wlan_settings(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_get_response)
     mock_client.put = AsyncMock(return_value=mock_put_response)
@@ -559,6 +2441,8 @@ async def test_update_wlan_not_found(mock_settings):
     mock_get_response = {"data": []}
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_get_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -651,6 +2535,8 @@ async def test_delete_wlan_success(mock_settings):
     mock_delete_response = {"meta": {"rc": "ok"}}
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_get_response)
     mock_client.delete = AsyncMock(return_value=mock_delete_response)
@@ -691,6 +2577,8 @@ async def test_delete_wlan_not_found(mock_settings):
     mock_get_response = {"data": []}
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_get_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -755,6 +2643,8 @@ async def test_get_wlan_statistics_success(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(side_effect=[mock_wlans_response, mock_clients_response])
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -804,6 +2694,8 @@ async def test_get_wlan_statistics_specific_wlan(mock_settings):
     }
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(side_effect=[mock_wlans_response, mock_clients_response])
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -834,6 +2726,8 @@ async def test_get_wlan_statistics_no_clients(mock_settings):
     mock_clients_response = {"data": []}
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(side_effect=[mock_wlans_response, mock_clients_response])
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -858,6 +2752,8 @@ async def test_get_wlan_statistics_wlan_not_found(mock_settings):
     mock_clients_response = {"data": []}
 
     mock_client = MagicMock()
+
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(side_effect=[mock_wlans_response, mock_clients_response])
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -884,6 +2780,7 @@ async def test_create_wlan_wpa3_sends_correct_api_payload(mock_settings):
     """
     mock_response = {"data": [{"_id": "wlan_wpa3", "name": "WPA3 SSID"}]}
     mock_client = MagicMock()
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -916,6 +2813,7 @@ async def test_create_wlan_6g_band_auto_infers_wpa3_pmf(mock_settings):
     """
     mock_response = {"data": [{"_id": "wlan_6g", "name": "6G SSID"}]}
     mock_client = MagicMock()
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -963,6 +2861,7 @@ async def test_create_wlan_explicit_wpa3_params_are_sent(mock_settings):
     """Explicitly provided wpa3_support/wpa3_transition/pmf_mode must be included in payload."""
     mock_response = {"data": [{"_id": "wlan_trans", "name": "Transition SSID"}]}
     mock_client = MagicMock()
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -1007,6 +2906,7 @@ async def test_create_wlan_6g_explicit_params_override_defaults(mock_settings):
     """Explicit params on a 6G SSID override auto-inferred defaults (WPA3 transition mode)."""
     mock_response = {"data": [{"_id": "wlan_6g_t", "name": "6G Transition"}]}
     mock_client = MagicMock()
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -1055,6 +2955,7 @@ async def test_create_wlan_wpa3_mode_also_sets_transition_and_pmf_defaults(mock_
     """
     mock_response = {"data": [{"_id": "wlan_wpa3_full", "name": "WPA3 Full"}]}
     mock_client = MagicMock()
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -1093,6 +2994,7 @@ async def test_update_wlan_roaming_assistant(mock_settings):
         "roaming_assistant_na_rssi": -75,
     }
     mock_client = MagicMock()
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value={"data": [existing_wlan]})
     mock_client.put = AsyncMock(return_value={"data": [stored]})
@@ -1141,6 +3043,7 @@ async def test_update_wlan_roaming_rssi_boundaries_accepted(mock_settings):
         existing = {"_id": "wlan1", "name": "Home WiFi", "security": "wpapsk"}
         stored = {"_id": "wlan1", "roaming_assistant_na_rssi": edge}
         mock_client = MagicMock()
+        mock_client.settings = mock_settings
         mock_client.authenticate = AsyncMock()
         mock_client.get = AsyncMock(return_value={"data": [existing]})
         mock_client.put = AsyncMock(return_value={"data": [stored]})
@@ -1164,6 +3067,7 @@ async def test_update_wlan_roaming_and_transition_fields(mock_settings):
     """6GHz roaming assistant, 802.11r and 802.11v map to the stored field names."""
     existing_wlan = {"_id": "wlan1", "name": "Home WiFi", "security": "wpapsk"}
     mock_client = MagicMock()
+    mock_client.settings = mock_settings
     mock_client.authenticate = AsyncMock()
     mock_client.get = AsyncMock(return_value={"data": [existing_wlan]})
     mock_client.put = AsyncMock(return_value={"data": [existing_wlan]})

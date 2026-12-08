@@ -434,6 +434,39 @@ class UniFiClient:
         connection.breaker.record_success()
         return result
 
+    def _parse_success_response(self, response: httpx.Response) -> dict[str, Any]:
+        """Normalize success bodies separately from transport and status handling.
+
+        This isolates the existing response-shape handling from ``_send``'s
+        request, retry, and error-status paths.
+        """
+        try:
+            if response.text and response.text.strip():
+                json_response: dict[str, Any] = response.json()
+
+                # Normalize response format based on API type. Cloud V1 and
+                # local responses wrap records in ``data``; EA may return any
+                # JSON shape directly.
+                if isinstance(json_response, dict) and "data" in json_response:
+                    data = json_response["data"]
+                    api_type = (
+                        self.settings.api_type.value
+                        if hasattr(self.settings.api_type, "value")
+                        else str(self.settings.api_type)
+                    )
+                    self.logger.debug(
+                        f"Normalized {api_type} API response: extracted "
+                        f"{len(data) if isinstance(data, list) else 'N/A'} items"
+                    )
+                    return {"data": data}
+            else:
+                self.logger.debug("Empty response body; returning empty dict")
+                json_response = {}
+            return json_response
+        except (ValueError, json.JSONDecodeError) as e:
+            self.logger.warning(f"Invalid JSON in response: {e}")
+            return {}
+
     async def _send(
         self,
         method: str,
@@ -530,7 +563,16 @@ class UniFiClient:
 
             # Handle not found
             if response.status_code == 404:
-                raise ResourceNotFoundError("resource", endpoint)
+                error_data = None
+                try:
+                    payload = response.json()
+                    if isinstance(payload, dict):
+                        error_data = payload
+                except (ValueError, json.JSONDecodeError):
+                    # Non-JSON 404 bodies still raise ResourceNotFoundError.
+                    pass
+                # WLAN diagnostics use the structured controller code/message.
+                raise ResourceNotFoundError("resource", endpoint, response_data=error_data)
 
             # Handle authentication errors
             if response.status_code in (401, 403):
@@ -550,38 +592,7 @@ class UniFiClient:
                     response_data=error_data,
                 )
 
-            # Parse response - handle empty responses from local gateway
-            try:
-                if response.text and response.text.strip():
-                    json_response: dict[str, Any] = response.json()
-
-                    # Normalize response format based on API type
-                    # Cloud V1 API returns: {"data": [...], "httpStatusCode": 200, "traceId": "..."}
-                    # Local API returns: {"data": [...], "count": N, "totalCount": N}
-                    # Cloud EA API returns: {...} or [...] directly
-                    if isinstance(json_response, dict) and "data" in json_response:
-                        # Both cloud v1 and local API wrap data in a "data" field
-                        data = json_response["data"]
-                        api_type = (
-                            self.settings.api_type.value
-                            if hasattr(self.settings.api_type, "value")
-                            else str(self.settings.api_type)
-                        )
-                        self.logger.debug(
-                            f"Normalized {api_type} API response: extracted {len(data) if isinstance(data, list) else 'N/A'} items"
-                        )
-                        # Return a normalized dict with data key for consistency across APIs
-                        # Always return a dict[str, Any]
-                        return {"data": data}
-                else:
-                    # Empty response body - treat as success with empty data
-                    self.logger.debug("Empty response body; returning empty dict")
-                    json_response = {}
-                return json_response
-            except (ValueError, json.JSONDecodeError) as e:
-                # Invalid JSON - log and return empty dict for successful status codes
-                self.logger.warning(f"Invalid JSON in response: {e}")
-                return {}
+            return self._parse_success_response(response)
 
         except httpx.TimeoutException as e:
             # Retry on timeout

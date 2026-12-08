@@ -72,15 +72,21 @@ class RateLimitError(APIError):
 class ResourceNotFoundError(APIError):
     """Raised when requested resource is not found."""
 
-    def __init__(self, resource_type: str, resource_id: str) -> None:
+    def __init__(
+        self,
+        resource_type: str,
+        resource_id: str,
+        response_data: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize resource not found error.
 
         Args:
             resource_type: Type of resource (site, device, client, etc.)
             resource_id: ID of the resource
+            response_data: Safe structured details returned with the 404 response
         """
         message = f"{resource_type} '{resource_id}' not found"
-        super().__init__(message, status_code=404)
+        super().__init__(message, status_code=404, response_data=response_data)
         self.resource_type = resource_type
         self.resource_id = resource_id
 

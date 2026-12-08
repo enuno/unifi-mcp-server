@@ -149,7 +149,7 @@ def _controller_error_summary(error: Exception) -> str:
     if isinstance(response_data, dict):
         for key in ("code", "errorCode", "error", "message"):
             value = response_data.get(key)
-            if isinstance(value, (str, int)) and str(value):
+            if isinstance(value, str | int) and str(value):
                 details.append(f"{key}={_safe_error_value(value)}")
     if not details:
         details.append(_safe_error_value(getattr(error, "message", str(error))))
@@ -1058,7 +1058,7 @@ def _build_wlan_update_data(
     initial_fields = {
         "name": "name",
         "security": "security",
-        "password": "x_passphrase",
+        "password": "x_passphrase",  # pragma: allowlist secret
         "enabled": "enabled",
         "is_guest": "is_guest",
         "wpa_mode": "wpa_mode",

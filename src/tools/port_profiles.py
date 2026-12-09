@@ -32,17 +32,12 @@ VALID_TAGGED_VLAN_MGMT = ["auto", "block_all", "custom"]
 # PortProfile explicitly models the tagged/excluded network ID arrays and the
 # native/tagging/forward fields; it also models autoneg. The controller's
 # voice_networkconf_id is another profile-governed per-port duplicate.
-_PROFILE_GOVERNED_OVERRIDE_FIELDS = frozenset(
-    {
-        "autoneg",
-        "voice_networkconf_id",
-        "forward",
-        "native_networkconf_id",
-        "tagged_vlan_mgmt",
-        "tagged_networkconf_ids",
-        "excluded_networkconf_ids",
-    }
-)
+# Fields a port override keeps of its own when a port profile is applied. The
+# controller drops every other field from the override (observed live: a port
+# with a full set of ``setting_preference``, ``stp_*``, ``dot1x_*`` and similar
+# keys came back with only these three plus ``portconf_id``), so a missing key
+# outside this set is the profile taking over, not a lost setting.
+_PORT_OWN_OVERRIDE_FIELDS = frozenset({"port_idx", "name", "poe_mode"})
 
 
 def _stored_value_warnings(requested: dict[str, Any], stored: dict[str, Any]) -> list[str]:
@@ -974,7 +969,7 @@ def _expected_other_port_record(before: dict[str, Any], after: dict[str, Any]) -
     return {
         key: value
         for key, value in before.items()
-        if key not in _PROFILE_GOVERNED_OVERRIDE_FIELDS or key in after
+        if key in _PORT_OWN_OVERRIDE_FIELDS or key in after
     }
 
 
@@ -995,7 +990,7 @@ def _expected_native_target_fields(
         expected = {
             key: value
             for key, value in expected.items()
-            if key not in _PROFILE_GOVERNED_OVERRIDE_FIELDS or key in observed_target
+            if key in _PORT_OWN_OVERRIDE_FIELDS or key in observed_target
         }
     return expected
 

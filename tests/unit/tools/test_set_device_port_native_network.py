@@ -757,6 +757,68 @@ async def test_native_network_readback_allows_missing_profile_governed_fields(
 
 
 @pytest.mark.asyncio
+async def test_native_network_readback_allows_full_override_replaced_by_profile(
+    local_settings: Settings,
+) -> None:
+    """Live case: a port with a full override came back with only its own fields."""
+    from src.tools.port_profiles import set_device_port_native_network
+
+    existing = [
+        {
+            "port_idx": 2,
+            "portconf_id": None,
+            "name": "Port 2",
+            "poe_mode": "off",
+            "setting_preference": "auto",
+            "port_security_enabled": False,
+            "link_debounce_auto": True,
+            "egress_rate_limit_kbps_enabled": False,
+            "multicast_router_mode": "NONE",
+            "stp_uplink": False,
+            "stp_port_mode": True,
+            "stp_edge_state": "auto",
+            "isolation": False,
+            "lldpmed_enabled": True,
+            "dot1x_ctrl": "force_authorized",
+            "dot1x_idle_timeout": 300,
+            "autoneg": True,
+            "forward": "all",
+            "native_networkconf_id": "network-old",
+            "tagged_vlan_mgmt": "auto",
+        }
+    ]
+    actual = [{"port_idx": 2, "portconf_id": "profile-target", "name": "Port 2", "poe_mode": "off"}]
+    target_profile = _profile("profile-target", "Target Access")
+    with patch("src.tools.port_profiles.UniFiClient") as mock_client:
+        client = _client(
+            [
+                _device(existing),
+                {"data": [target_profile]},
+                *[
+                    record
+                    for _ in range(6)
+                    for record in (_device(actual), {"data": [target_profile]})
+                ],
+            ]
+        )
+        mock_client.return_value = client
+
+        result = await set_device_port_native_network(
+            "default",
+            "device-1",
+            2,
+            "network-target",
+            local_settings,
+            portconf_id="profile-target",
+            allow_tagged_loss=True,
+            confirm=True,
+        )
+
+    assert result["native_networkconf_id"] == "network-target"
+    assert result["port_overrides"][0] == actual[0]
+
+
+@pytest.mark.asyncio
 async def test_native_network_readback_still_rejects_changed_governed_value(
     local_settings: Settings,
 ) -> None:

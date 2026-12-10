@@ -2,7 +2,7 @@
   "mcpServers": {
     "unifi": {
       "command": "uvx",
-      "args": ["unifi-mcp-server==0.13.0"],
+      "args": ["unifi-mcp-server==0.14.0"],
       "env": {
         "UNIFI_API_KEY": "${UNIFI_API_KEY}",
         "UNIFI_API_TYPE": "${UNIFI_API_TYPE:-cloud-ea}",

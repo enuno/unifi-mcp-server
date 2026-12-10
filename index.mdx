@@ -10,17 +10,16 @@ AI agent can read and change UniFi infrastructure through one standard
 interface. It runs against a single controller or, in fleet mode, many.
 
 <Note>
-  Current release: **0.13.0**. See the [changelog](https://github.com/enuno/unifi-mcp-server/blob/main/CHANGELOG.md) for release details.
+  Current release: **0.14.0**. See the [changelog](https://github.com/enuno/unifi-mcp-server/blob/main/CHANGELOG.md) for release details.
 </Note>
 
-Version 0.13.0 adds a read path for the Network 11 MODERN statistics engine
-to `get_historical_stats` (opt-in through `source`; the legacy archive stays the
-default), the UniFi Protect 7.4.110 alarm and fob fields, 6 GHz roaming and
-802.11r/v settings on `update_wlan`, a bounded local inventory and topology
-review, and packaging as a Claude Code plugin. Alarm PIN codes and every `x_*`
-WLAN field are now redacted. The MODERN statistics path and the Protect 7.4.110
-fields are mock-tested against published or derived contracts and have not been
-observed on a live controller.
+Version 0.14.0 adds AP-scoped WiFi (`ap_names_or_macs`, `list_ap_groups`),
+`set_device_port_native_network`, client AP lock tools, and
+`get_mdns_proxy_settings`. Port native-network verification accepts a full
+override replaced by a profile. Firewall zone and policy tools reject unknown
+network IDs. The WiFi, port, AP-lock and mDNS set was live-verified on Network
+11.1.61; the port-profile verification fix is mock-tested against the observed
+US 8 override shape.
 
 <Warning>
   The Matter and Thread reads require UniFi Network 11 or later, and no

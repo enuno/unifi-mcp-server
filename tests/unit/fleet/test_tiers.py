@@ -53,7 +53,6 @@ RISKY_WORDS = (
 RISKY_NAME_EXEMPTIONS = {
     "unblock_client": "restores access rather than removing it",
     "goto_protect_camera_preset": "moves a PTZ camera to a saved preset; 'reset' only matches inside 'preset'",
-
 }
 
 

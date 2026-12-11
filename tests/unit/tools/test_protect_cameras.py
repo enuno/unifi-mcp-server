@@ -269,8 +269,13 @@ async def test_ptz_posts_when_canptz_absent(mock_settings, mock_client):
 )
 async def test_ptz_api_error_propagates(mock_settings, mock_client, tool, kwargs):
     mock_client.get = AsyncMock(return_value=_ptz_camera())
-    mock_client.post = AsyncMock(side_effect=APIError("boom"))
+    mock_client.post = AsyncMock(
+        side_effect=APIError(
+            'Protect API request failed (400): {"error":"Camera is not a type of PTZ '
+            f'{PTZ_CAM_ID}","name":"BAD_REQUEST"}}'
+        )
+    )
 
     with patch("src.tools.protect_cameras.ProtectClient", return_value=mock_client):
-        with pytest.raises(APIError, match="boom"):
+        with pytest.raises(APIError, match="not a type of PTZ"):
             await tool(PTZ_CAM_ID, settings=mock_settings, confirm=True, **kwargs)

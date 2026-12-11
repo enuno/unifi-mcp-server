@@ -14850,7 +14850,7 @@
             "description": "Preview the planned move without calling the API"
           },
           "slot": {
-            "description": "Preset slot to move to (0-9)",
+            "description": "Preset slot to move to. ``-1`` is the home position; ``0`` or\nhigher selects a preset saved in Protect. The API numbers presets\nfrom ``0``, so slot ``0`` is the first preset in the Protect app\n(shown there as \"Preset 1\"). Protect returns an error for a slot\nwith no saved preset, or for a camera without PTZ support.",
             "type": "integer"
           }
         },
@@ -23158,7 +23158,7 @@
             "description": "Preview the planned action without calling the API"
           },
           "slot": {
-            "description": "Patrol number to start (0-4)",
+            "description": "Patrol number to start (0-4). The API numbers patrols from ``0``,\nso slot ``0`` is the first patrol in the Protect app (shown there as\n\"Patrol 1\"). Protect returns an error if that patrol is not\nconfigured, or for a camera without PTZ support.",
             "type": "integer"
           }
         },
@@ -23320,7 +23320,7 @@
       }
     },
     {
-      "description": "Stop a UniFi Protect camera patrol.",
+      "description": "Stop a UniFi Protect camera patrol.\n\nSucceeds on a PTZ camera even when no patrol is running. Protect returns an\nerror for a camera without PTZ support.",
       "examples": [
         {
           "arguments": {

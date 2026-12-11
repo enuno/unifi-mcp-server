@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Protect PTZ camera control: `goto_protect_camera_preset`, `start_protect_camera_patrol` and `stop_protect_camera_patrol`. They map to the Protect v7.4.96 `ptz/goto/{slot}`, `ptz/patrol/start/{slot}` and `ptz/patrol/stop` endpoints, are write tier, require `confirm=True` and support `dry_run`. `goto` slot `-1` is the home position and `0`+ are saved presets; patrol slot is `0`-`4`. An explicit `canPtz=false` is rejected early; otherwise Protect decides and its error is surfaced. Mock-tested only, not yet live-verified. (#342)
+- Protect PTZ camera control: `goto_protect_camera_preset`, `start_protect_camera_patrol` and `stop_protect_camera_patrol`. They map to the Protect v7.4.96 `ptz/goto/{slot}`, `ptz/patrol/start/{slot}` and `ptz/patrol/stop` endpoints, are write tier, require `confirm=True` and support `dry_run`. `goto` slot `-1` is the home position and `0`+ are saved presets; patrol slot is `0`-`4`. The API numbers presets and patrols from `0` while the Protect app numbers them from `1`, so API slot `0` is the app's "Preset 1" / "Patrol 1". An explicit `canPtz=false` is rejected early; otherwise Protect decides and its error is surfaced. Live-verified on Protect 7.4.114 with a UVC G6 PTZ and a UVC AI PTZ Precision. (#342)
 
 ## [0.14.0] - 2026-12-10
 

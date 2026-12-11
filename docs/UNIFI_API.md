@@ -3918,9 +3918,9 @@ dedicated `protect` profile.
 | Live views | `/proxy/protect/integration/v1/liveviews`, `/proxy/protect/integration/v1/liveviews/{id}` | `list_protect_live_views`, `get_protect_live_view`, `create_protect_live_view`, `update_protect_live_view` | Implemented |
 | Events | `/proxy/protect/integration/v1/subscribe/events` | `list_protect_events`, `get_protect_subscribe_events`, `get_protect_event_messages` | Read-only event feed |
 | Alarm webhooks | `/proxy/protect/integration/v1/alarm-manager/webhook/{id}` | `send_protect_alarm_webhook` | Implemented |
-| PTZ control | `/proxy/protect/integration/v1/cameras/{id}/ptz/goto/{slot}`, `/proxy/protect/integration/v1/cameras/{id}/ptz/patrol/start/{slot}`, `/proxy/protect/integration/v1/cameras/{id}/ptz/patrol/stop` | `goto_protect_camera_preset`, `start_protect_camera_patrol`, `stop_protect_camera_patrol` | Implemented (mock-tested, not yet live-verified) |
+| PTZ control | `/proxy/protect/integration/v1/cameras/{id}/ptz/goto/{slot}`, `/proxy/protect/integration/v1/cameras/{id}/ptz/patrol/start/{slot}`, `/proxy/protect/integration/v1/cameras/{id}/ptz/patrol/stop` | `goto_protect_camera_preset`, `start_protect_camera_patrol`, `stop_protect_camera_patrol` | Implemented (live-verified, Protect 7.4.114) |
 
-Snapshot helpers, media streams, and talkback are still planned and should not be treated as live MCP tools yet. PTZ preset and patrol control is now exposed through `goto_protect_camera_preset`, `start_protect_camera_patrol` and `stop_protect_camera_patrol`.
+Snapshot helpers, media streams, and talkback are still planned and should not be treated as live MCP tools yet. PTZ preset and patrol control is now exposed through `goto_protect_camera_preset`, `start_protect_camera_patrol` and `stop_protect_camera_patrol`. The API numbers presets and patrols from `0` while the Protect app numbers them from `1`, so API slot `0` is the app's "Preset 1" / "Patrol 1"; `goto` slot `-1` is the home position.
 
 ### Connector - POST
 

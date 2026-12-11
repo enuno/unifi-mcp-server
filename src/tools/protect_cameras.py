@@ -115,7 +115,11 @@ async def goto_protect_camera_preset(
 
     Args:
         camera_id: Protect camera identifier
-        slot: Preset slot to move to (0-9)
+        slot: Preset slot to move to. ``-1`` is the home position; ``0`` or
+            higher selects a preset saved in Protect. The API numbers presets
+            from ``0``, so slot ``0`` is the first preset in the Protect app
+            (shown there as "Preset 1"). Protect returns an error for a slot
+            with no saved preset, or for a camera without PTZ support.
         settings: Application settings
         confirm: Must be true to apply the move; not required for a dry run
         dry_run: Preview the planned move without calling the API
@@ -159,7 +163,10 @@ async def start_protect_camera_patrol(
 
     Args:
         camera_id: Protect camera identifier
-        slot: Patrol number to start (0-4)
+        slot: Patrol number to start (0-4). The API numbers patrols from ``0``,
+            so slot ``0`` is the first patrol in the Protect app (shown there as
+            "Patrol 1"). Protect returns an error if that patrol is not
+            configured, or for a camera without PTZ support.
         settings: Application settings
         confirm: Must be true to start the patrol; not required for a dry run
         dry_run: Preview the planned action without calling the API
@@ -196,6 +203,9 @@ async def stop_protect_camera_patrol(
     camera_id: str, settings: Settings, confirm: bool | str = False, dry_run: bool | str = False
 ) -> dict[str, Any]:
     """Stop a UniFi Protect camera patrol.
+
+    Succeeds on a PTZ camera even when no patrol is running. Protect returns an
+    error for a camera without PTZ support.
 
     Args:
         camera_id: Protect camera identifier

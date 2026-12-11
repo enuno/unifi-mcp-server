@@ -173,6 +173,11 @@ one can open a physical door.
 Moving a PTZ camera changes what it records. A camera parked away from its
 usual view may miss events there until it is moved back.
 
+The API numbers presets and patrols from 0, while the Protect app numbers them
+from 1: the app's "Preset 1" / "Patrol 1" is API slot `0`. Protect rejects a PTZ
+call on a camera that is not PTZ (the Integration API reports `canPtz` as `null`
+even for PTZ models, so the camera type is confirmed only when Protect answers).
+
 ## Miscellaneous
 
 | Tool | Does |

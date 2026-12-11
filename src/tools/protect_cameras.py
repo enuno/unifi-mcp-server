@@ -125,7 +125,8 @@ async def goto_protect_camera_preset(
         dry_run: Preview the planned move without calling the API
 
     Returns:
-        The Protect API response, or the planned action when dry_run is set
+        A summary with success, camera_id and slot, or the planned action when
+        dry_run is set.
     """
     validate_confirmation(confirm, "Moving camera to preset position", dry_run)
     logger = get_logger(__name__, settings.log_level)
@@ -147,7 +148,7 @@ async def goto_protect_camera_preset(
             settings.get_protect_integration_path(f"cameras/{camera_id}/ptz/goto/{slot}")
         )
 
-    logger.info(sanitize_log_message(f"Moved Protect camera {camera_id} to preset position"))
+    logger.info(sanitize_log_message("Moved Protect camera to preset position"))
     return {"success": True, "camera_id": camera_id, "slot": slot}
 
 
@@ -172,7 +173,8 @@ async def start_protect_camera_patrol(
         dry_run: Preview the planned action without calling the API
 
     Returns:
-        The Protect API response, or the planned action when dry_run is set
+        A summary with success, camera_id and slot, or the planned action when
+        dry_run is set.
     """
     validate_confirmation(confirm, "Starting camera patrol", dry_run)
     logger = get_logger(__name__, settings.log_level)
@@ -194,7 +196,7 @@ async def start_protect_camera_patrol(
             settings.get_protect_integration_path(f"cameras/{camera_id}/ptz/patrol/start/{slot}")
         )
 
-    logger.info(sanitize_log_message(f"Started Protect camera {camera_id} patrol"))
+    logger.info(sanitize_log_message("Started Protect camera patrol"))
     return {"success": True, "camera_id": camera_id, "slot": slot}
 
 
@@ -214,7 +216,8 @@ async def stop_protect_camera_patrol(
         dry_run: Preview the planned action without calling the API
 
     Returns:
-        The Protect API response, or the planned action when dry_run is set
+        A summary with success and camera_id, or the planned action when
+        dry_run is set.
     """
     validate_confirmation(confirm, "Stopping camera patrol", dry_run)
     logger = get_logger(__name__, settings.log_level)
@@ -234,5 +237,5 @@ async def stop_protect_camera_patrol(
             settings.get_protect_integration_path(f"cameras/{camera_id}/ptz/patrol/stop")
         )
 
-    logger.info(sanitize_log_message(f"Stopped Protect camera {camera_id} patrol"))
+    logger.info(sanitize_log_message("Stopped Protect camera patrol"))
     return {"success": True, "camera_id": camera_id}

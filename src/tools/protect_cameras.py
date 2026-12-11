@@ -131,7 +131,7 @@ async def goto_protect_camera_preset(
     if coerce_bool(dry_run):
         return {
             "dry_run": True,
-            "operation": "goto_preset",
+            "operation": "goto_protect_camera_preset",
             "camera_id": camera_id,
             "slot": slot,
         }
@@ -140,8 +140,7 @@ async def goto_protect_camera_preset(
         await client.authenticate()
         await _reject_if_not_ptz(client, settings, camera_id)
         await client.post(
-            settings.get_protect_integration_path(f"cameras/{camera_id}/ptz/goto/{slot}"),
-            json_data={"slot": slot},
+            settings.get_protect_integration_path(f"cameras/{camera_id}/ptz/goto/{slot}")
         )
 
     logger.info(sanitize_log_message(f"Moved Protect camera {camera_id} to preset position"))
@@ -176,7 +175,7 @@ async def start_protect_camera_patrol(
     if coerce_bool(dry_run):
         return {
             "dry_run": True,
-            "operation": "set_patrol",
+            "operation": "start_protect_camera_patrol",
             "camera_id": camera_id,
             "slot": slot,
         }
@@ -185,8 +184,7 @@ async def start_protect_camera_patrol(
         await client.authenticate()
         await _reject_if_not_ptz(client, settings, camera_id)
         await client.post(
-            settings.get_protect_integration_path(f"cameras/{camera_id}/ptz/patrol/start/{slot}"),
-            json_data={"slot": slot},
+            settings.get_protect_integration_path(f"cameras/{camera_id}/ptz/patrol/start/{slot}")
         )
 
     logger.info(sanitize_log_message(f"Started Protect camera {camera_id} patrol"))
@@ -215,7 +213,7 @@ async def stop_protect_camera_patrol(
     if coerce_bool(dry_run):
         return {
             "dry_run": True,
-            "operation": "stop_patrol",
+            "operation": "stop_protect_camera_patrol",
             "camera_id": camera_id,
         }
 

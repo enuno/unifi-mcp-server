@@ -749,6 +749,27 @@
         "destructive": false,
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
+        "toolName": "goto_protect_camera_preset"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
+        "toolName": "start_protect_camera_patrol"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
+        "toolName": "stop_protect_camera_patrol"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
         "toolName": "create_protect_live_view"
       },
       {
@@ -1192,9 +1213,9 @@
         "toolName": "health_check"
       }
     ],
-    "toolCount": 372,
+    "toolCount": 375,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 100
+    "writeToolCount": 103
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",
@@ -14773,6 +14794,79 @@
       }
     },
     {
+      "description": "Move a UniFi Protect camera to a preset position.",
+      "examples": [
+        {
+          "arguments": {
+            "camera_id": "example-id",
+            "confirm": true,
+            "dry_run": true,
+            "slot": 1
+          },
+          "tool": "goto_protect_camera_preset"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "camera_id": {
+            "description": "Protect camera identifier",
+            "type": "string"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Must be true to apply the move; not required for a dry run"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview the planned move without calling the API"
+          },
+          "slot": {
+            "description": "Preset slot to move to (0-9)",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "camera_id",
+          "slot"
+        ],
+        "type": "object"
+      },
+      "name": "goto_protect_camera_preset",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
       "description": "Health check endpoint to verify server is running.\n\nReturns:\n    Status information",
       "examples": [
         {
@@ -23008,6 +23102,79 @@
       }
     },
     {
+      "description": "Start a UniFi Protect camera patrol.",
+      "examples": [
+        {
+          "arguments": {
+            "camera_id": "example-id",
+            "confirm": true,
+            "dry_run": true,
+            "slot": 1
+          },
+          "tool": "start_protect_camera_patrol"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "camera_id": {
+            "description": "Protect camera identifier",
+            "type": "string"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Must be true to start the patrol; not required for a dry run"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview the planned action without calling the API"
+          },
+          "slot": {
+            "description": "Patrol number to start (0-4)",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "camera_id",
+          "slot"
+        ],
+        "type": "object"
+      },
+      "name": "start_protect_camera_patrol",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
       "description": "Start an RF spectrum scan on an access point.\n\nDISRUPTIVE: the AP takes its radios offline for the duration of the\nscan (typically 5-10 minutes) and every client on it is dropped \u2014\nthey must roam elsewhere or wait. Run during a quiet window. Read\nresults with :func:`get_spectrum_scan` /\n:func:`list_spectrum_interference`; the scan state reports\n``spectrum_scanning`` true until the scan completes.",
       "examples": [
         {
@@ -23147,6 +23314,73 @@
         "type": "object"
       },
       "name": "stop_gateway_packet_capture",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Stop a UniFi Protect camera patrol.",
+      "examples": [
+        {
+          "arguments": {
+            "camera_id": "example-id",
+            "confirm": true,
+            "dry_run": true
+          },
+          "tool": "stop_protect_camera_patrol"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "camera_id": {
+            "description": "Protect camera identifier",
+            "type": "string"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Must be true to stop the patrol; not required for a dry run"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview the planned action without calling the API"
+          }
+        },
+        "required": [
+          "camera_id"
+        ],
+        "type": "object"
+      },
+      "name": "stop_protect_camera_patrol",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"

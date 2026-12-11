@@ -969,6 +969,21 @@ result = await mcp.call_tool("list_protect_cameras", {"limit": 10, "offset": 0})
 camera = await mcp.call_tool("get_protect_camera", {"camera_id": "cam-1"})
 ```
 
+**PTZ control.**
+
+- `goto_protect_camera_preset(camera_id, slot, confirm=False, dry_run=False)`
+- `start_protect_camera_patrol(camera_id, slot, confirm=False, dry_run=False)`
+- `stop_protect_camera_patrol(camera_id, confirm=False, dry_run=False)`
+
+```python
+result = await mcp.call_tool(
+    "goto_protect_camera_preset",
+    {"camera_id": "5f3e9a1c7b2d4e6f8a0c1d2e", "slot": -1, "confirm": True},
+)
+```
+
+These map to the Protect specification v7.4.96 endpoints `POST /v1/cameras/{id}/ptz/goto/{slot}`, `POST /v1/cameras/{id}/ptz/patrol/start/{slot}` and `POST /v1/cameras/{id}/ptz/patrol/stop`. None take a request body; each answers HTTP 204, which `ProtectClient` normalizes to `{}`, so the tools report success rather than a JSON decode failure. All three are write tier, require `confirm=True` and support `dry_run`. For `goto`, slot `-1` is the home position and `0` and up are presets saved in Protect, with no upper bound (the limit depends on the camera and Protect version); for patrol, slot is `0`-`4`, and stop takes no slot. `camera_id` is validated with `validate_object_id` (a 24-hex ObjectId or a UUID), so a value containing `/` or `..` cannot retarget the request. The Integration API never returns `canPtz`; it is used only as a hint, so an explicit `false` is rejected early and otherwise Protect decides and its error is surfaced to the caller. `goto_protect_camera_preset` is listed in `RISKY_NAME_EXEMPTIONS` in `tests/unit/fleet/test_tiers.py` because `"reset"` only matches inside `"preset"`. These PTZ operations are mock-tested only and not yet live-verified.
+
 #### NVRs
 
 - `list_protect_nvrs()`
@@ -1057,7 +1072,7 @@ External arm profile IDs are validated as a single path segment before interpola
 
 #### Still planned / not yet exposed
 
-Snapshot capture, media stream helpers, talkback, and PTZ operations remain roadmap work.
+Snapshot capture, media stream helpers, and talkback remain roadmap work.
 
 ### Device Management Tools
 

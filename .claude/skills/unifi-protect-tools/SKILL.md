@@ -9,7 +9,7 @@ Protect tools talk to the Protect integration API on the local console. Read thi
 
 ## Module map
 
-16 modules, 80 functions, 80 registered tool names.
+16 modules, 83 functions, 83 registered tool names.
 
 | Module | Tools | Examples |
 |--------|-------|----------|

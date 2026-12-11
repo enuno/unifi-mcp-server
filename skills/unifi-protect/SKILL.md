@@ -162,6 +162,17 @@ apply. See [unifi-safe-changes](../unifi-safe-changes/SKILL.md).
 A relay output may be wired to a door strike, a gate or a light. Activating
 one can open a physical door.
 
+## Camera PTZ
+
+| Tool | Does |
+|---|---|
+| `goto_protect_camera_preset` | Moves a PTZ camera to a saved preset (`-1` is home) |
+| `start_protect_camera_patrol` | Starts a saved patrol (slots 0-4) |
+| `stop_protect_camera_patrol` | Stops the active patrol |
+
+Moving a PTZ camera changes what it records. A camera parked away from its
+usual view may miss events there until it is moved back.
+
 ## Miscellaneous
 
 | Tool | Does |

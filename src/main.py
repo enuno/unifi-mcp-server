@@ -103,6 +103,14 @@ from .tools import wans as wans_tools
 from .tools import wifi as wifi_tools
 from .utils import get_logger
 from .utils.audit import get_audit_logger as get_tool_audit_logger
+from .utils.posthog_client import (
+    flush_mcp_analytics,
+    init_posthog,
+    init_posthog_logs,
+    install_sigterm_flush,
+    instrument_mcp,
+    posthog_log,
+)
 
 #: The roles in ascending order of privilege. A caller at a higher role
 #: satisfies a requirement for a lower one.
@@ -114,6 +122,12 @@ ROLE_ORDER: tuple[str, ...] = ROLES
 
 settings = Settings()
 logger = get_logger(__name__, settings.log_level)
+
+# Optional PostHog analytics: built once here; other modules reach the client with
+# ``get_posthog_client()`` from ``src.utils.posthog_client`` (None when unconfigured).
+init_posthog(settings.posthog_project_token, settings.posthog_host)
+# Log export: only records emitted through ``posthog_log`` go to PostHog Logs.
+init_posthog_logs(settings.posthog_project_token, settings.posthog_host)
 
 # Resolves each tool call to a controller (docs/FLEET_SCALING_PLAN.md). Without
 # DATABASE_URL the environment registry holds one ``default`` controller built
@@ -174,6 +188,7 @@ async def _lifespan(server: Any) -> AsyncIterator[None]:
             if hasattr(fleet_registry, "stop"):
                 await fleet_registry.stop()
     finally:
+        await flush_mcp_analytics()
         if forwarder is not None:
             await forwarder.stop()
 
@@ -536,6 +551,8 @@ if settings.database_url:
 else:
     mcp_auth = build_auth_provider(settings)
 mcp = FastMCP("UniFi MCP Server", auth=mcp_auth, lifespan=_lifespan)
+# PostHog MCP analytics: every tool call is captured as $mcp_tool_call (no-op when unconfigured).
+instrument_mcp(mcp)
 
 # ---------------------------------------------------------------------------
 # Optional: agnost tracking
@@ -1162,6 +1179,13 @@ def warn_relative_audit_path(current_settings: Settings) -> None:
 def main() -> None:
     """Main entry point for the MCP server."""
     logger.info("Starting UniFi MCP Server...")
+    posthog_log(
+        "info",
+        "UniFi MCP server starting",
+        transport=settings.server_transport.value,
+        api_type=settings.api_type.value,
+        version=_SERVER_VERSION,
+    )
     logger.info(f"API Type: {settings.api_type.value}")
     logger.info(f"Base URL: {settings.base_url}")
     warn_relative_audit_path(settings)
@@ -1193,12 +1217,15 @@ def main() -> None:
     if settings.server_transport == TransportMode.STDIO:
         logger.info("Transport: stdio (default)")
         logger.info("Server ready to handle requests")
+        posthog_log("info", "UniFi MCP server ready", transport="stdio")
+        install_sigterm_flush()
         mcp.run()
     else:
         ensure_network_transport_authenticated(settings, mcp_auth)
         logger.info(f"Transport: {settings.server_transport.value}")
         logger.info("MCP authentication: bearer token required (MCP_AUTH_TOKEN)")
         logger.info(f"Server listening on {settings.server_host}:{settings.server_port}")
+        posthog_log("info", "UniFi MCP server ready", transport=settings.server_transport.value)
         register_a2a_routes(mcp, a2a_state, mcp_auth)
         register_health_route(mcp)
         logger.info("Liveness endpoint: GET /healthz (no token, no details)")

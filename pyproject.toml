@@ -36,6 +36,10 @@ dependencies = [
     "authlib>=1.6.9",
     "PyJWT>=2.12.0",
     "websockets>=17.4,<18",
+    "posthog~=8.0",
+    "opentelemetry-api>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
+    "opentelemetry-exporter-otlp>=1.46.1",
 ]
 
 [project.optional-dependencies]

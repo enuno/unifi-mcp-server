@@ -24,6 +24,7 @@ from starlette.responses import JSONResponse
 
 from ..config import Settings
 from ..utils import get_logger
+from ..utils.posthog_client import capture_event
 
 #: Most webhook publishes allowed to be in flight at once. Reached only when
 #: Redis stops answering; further events are dropped from the fan-out with a
@@ -235,6 +236,17 @@ class WebhookReceiver:
         # handler success so observers on other processes still see the event.
         if self.event_bus is not None:
             self._dispatch_publish(event)
+
+        # Signed webhooks come from the controller, not a caller: personless.
+        capture_event(
+            "webhook_event_processed",
+            {
+                "event_type": event.event_type,
+                "handler_count": len(all_handlers),
+                "handler_error_count": len(handler_errors),
+                "fanned_out": self.event_bus is not None,
+            },
+        )
 
     def _dispatch_publish(self, event: WebhookEvent) -> None:
         """Schedule the Redis fan-out for ``event`` without blocking the response.

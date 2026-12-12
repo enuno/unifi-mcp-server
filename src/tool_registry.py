@@ -31,6 +31,7 @@ from .utils.audit import AuditLogger, ToolCallRecorder, get_audit_logger
 from .utils.exceptions import ResourceNotFoundError, ValidationError
 from .utils.logger import get_logger
 from .utils.metrics import REGISTRY as METRICS
+from .utils.posthog_client import capture_event, posthog_log, request_scope
 from .utils.tool_kind import UndeclaredToolError, declared_kind
 from .utils.validators import coerce_bool
 
@@ -358,6 +359,22 @@ def _make_tool_wrapper(
                 }
 
             async def record_denied(error: Exception, target: str | None) -> None:
+                capture_event(
+                    "tool_call_refused",
+                    {
+                        "tool": metric_tool_name,
+                        "tier": tier,
+                        "reason": type(error).__name__,
+                    },
+                    distinct_id=principal.id,
+                )
+                posthog_log(
+                    "warning",
+                    "Tool call refused",
+                    tool=metric_tool_name,
+                    tier=tier,
+                    reason=type(error).__name__,
+                )
                 if audit is not None:
                     await audit.alog_event(
                         "denied", result="denied", error=str(error), controller=target, **context
@@ -441,7 +458,15 @@ def _make_tool_wrapper(
                 start = time.perf_counter()
 
                 async def call() -> Any:
-                    return await fn(*args, **kwargs)
+                    # Identify this request's caller for everything PostHog
+                    # reports while the tool runs, errors included.
+                    with request_scope(
+                        principal.id,
+                        principal.role,
+                        principal.break_glass,
+                        _request_ids()[0],
+                    ):
+                        return await fn(*args, **kwargs)
 
                 try:
                     if cache_key is not None:
@@ -463,6 +488,16 @@ def _make_tool_wrapper(
                 if metrics_on:
                     METRICS.record_tool_call(
                         metric_tool_name, "success", time.perf_counter() - start
+                    )
+                if mutating:
+                    capture_event(
+                        "controller_change_made",
+                        {
+                            "tool": metric_tool_name,
+                            "tier": tier,
+                            "dry_run": coerce_bool(kwargs.get("dry_run", False)),
+                        },
+                        distinct_id=principal.id,
                     )
                 if recorder is not None:
                     dry_run = coerce_bool(kwargs.get("dry_run", False))

@@ -613,6 +613,19 @@ class Settings(BaseSettings):
         validation_alias="SUPERMEMORY_API_KEY",
     )
 
+    # PostHog Configuration (optional product analytics)
+    posthog_project_token: str | None = Field(
+        default=None,
+        description="PostHog project token (public phc_ key); analytics is off when unset",
+        validation_alias="POSTHOG_PROJECT_TOKEN",
+    )
+
+    posthog_host: str | None = Field(
+        default=None,
+        description="PostHog ingestion host, e.g. https://us.i.posthog.com",
+        validation_alias="POSTHOG_HOST",
+    )
+
     # MCP Server Transport Configuration
     server_transport: TransportMode = Field(
         default=TransportMode.STDIO,

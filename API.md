@@ -969,6 +969,21 @@ result = await mcp.call_tool("list_protect_cameras", {"limit": 10, "offset": 0})
 camera = await mcp.call_tool("get_protect_camera", {"camera_id": "cam-1"})
 ```
 
+**PTZ control.**
+
+- `goto_protect_camera_preset(camera_id, slot, confirm=False, dry_run=False)`
+- `start_protect_camera_patrol(camera_id, slot, confirm=False, dry_run=False)`
+- `stop_protect_camera_patrol(camera_id, confirm=False, dry_run=False)`
+
+```python
+result = await mcp.call_tool(
+    "goto_protect_camera_preset",
+    {"camera_id": "5f3e9a1c7b2d4e6f8a0c1d2e", "slot": -1, "confirm": True},
+)
+```
+
+These map to the Protect specification v7.4.96 endpoints `POST /v1/cameras/{id}/ptz/goto/{slot}`, `POST /v1/cameras/{id}/ptz/patrol/start/{slot}` and `POST /v1/cameras/{id}/ptz/patrol/stop`. None take a request body; each answers HTTP 204, which `ProtectClient` normalizes to `{}`, so the tools report success rather than a JSON decode failure. All three are write tier, require `confirm=True` and support `dry_run`. For `goto`, slot `-1` is the home position and `0` and up select presets saved in Protect; for patrol, slot is `0`-`4`, and stop takes no slot. The API numbers presets and patrols from `0`, while the Protect app numbers them from `1`: slot `0` is the app's "Preset 1" / "Patrol 1". `camera_id` is validated with `validate_object_id` (a 24-hex ObjectId or a UUID), so a value containing `/` or `..` cannot retarget the request. The Integration API never returns `canPtz` (it is `null` even for PTZ cameras); it is used only as a hint, so an explicit `false` is rejected early and otherwise Protect decides and its error is surfaced to the caller. A `goto` to a slot with no saved preset, or `start` on a patrol that is not configured, returns HTTP 404 (`Entity 'preset' not found` / `Entity 'patrol' not found`); any PTZ call on a camera that is not PTZ returns HTTP 400 (`Camera is not a type of PTZ`). `stop` succeeds (HTTP 204) on a PTZ camera even when no patrol is running. `goto_protect_camera_preset` is listed in `RISKY_NAME_EXEMPTIONS` in `tests/unit/fleet/test_tiers.py` because `"reset"` only matches inside `"preset"`. Live-verified on Protect 7.4.114 with a UVC G6 PTZ and a UVC AI PTZ Precision.
+
 #### NVRs
 
 - `list_protect_nvrs()`
@@ -1057,7 +1072,7 @@ External arm profile IDs are validated as a single path segment before interpola
 
 #### Still planned / not yet exposed
 
-Snapshot capture, media stream helpers, talkback, and PTZ operations remain roadmap work.
+Snapshot capture, media stream helpers, and talkback remain roadmap work.
 
 ### Device Management Tools
 

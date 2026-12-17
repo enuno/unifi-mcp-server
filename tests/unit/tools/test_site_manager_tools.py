@@ -14,6 +14,7 @@ from src.tools.site_manager import (
     list_vantage_points,
     search_across_sites,
 )
+from src.utils.exceptions import ResourceNotFoundError
 
 
 @pytest.fixture
@@ -631,41 +632,100 @@ async def test_list_vantage_points_list_format(mock_settings):
 # =============================================================================
 
 
+def _sm_site(site_id, name, *, total_device, wifi_client, wired_client, lan, wifi_cfg, wan):
+    """Build a Site Manager site record as the live /v1/sites endpoint returns it."""
+    return {
+        "siteId": site_id,
+        "meta": {"name": name},
+        "statistics": {
+            "counts": {
+                "totalDevice": total_device,
+                "wifiClient": wifi_client,
+                "wiredClient": wired_client,
+                "lanConfiguration": lan,
+                "wifiConfiguration": wifi_cfg,
+                "wanConfiguration": wan,
+            }
+        },
+    }
+
+
 @pytest.mark.asyncio
 async def test_get_site_inventory_specific_site(mock_settings):
-    """Test inventory retrieval for a specific site."""
+    """Test inventory retrieval for a specific site (filtered from the site list)."""
     mock_response = {
-        "data": {
-            "site_id": "site-1",
-            "name": "Main Office",
-            "device_count": 15,
-            "device_types": {"uap": 8, "usw": 5, "ugw": 2},
-            "client_count": 75,
-            "network_count": 5,
-            "ssid_count": 3,
-            "uplink_count": 2,
-            "vpn_tunnel_count": 4,
-            "firewall_rule_count": 25,
-            "last_updated": "2026-01-24T00:00:00Z",
-        }
+        "data": [
+            _sm_site(
+                "site-1",
+                "Main Office",
+                total_device=15,
+                wifi_client=50,
+                wired_client=25,
+                lan=5,
+                wifi_cfg=3,
+                wan=2,
+            ),
+            _sm_site(
+                "site-2",
+                "Branch",
+                total_device=1,
+                wifi_client=0,
+                wired_client=0,
+                lan=1,
+                wifi_cfg=0,
+                wan=1,
+            ),
+        ]
     }
 
     with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
         mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
+        mock_client.list_sites = AsyncMock(return_value=mock_response)
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)  # a truthy value would swallow errors
         mock_client_class.return_value = mock_client
 
         result = await get_site_inventory(mock_settings, site_id="site-1")
 
-        assert result["site_id"] == "site-1"
-        assert result["site_name"] == "Main Office"
-        assert result["device_count"] == 15
-        assert result["device_types"]["uap"] == 8
-        assert result["client_count"] == 75
-        assert result["network_count"] == 5
-        mock_client.get.assert_called_once_with("sites/site-1")
+        assert len(result["inventories"]) == 1
+        site = result["inventories"][0]
+        assert site["site_id"] == "site-1"
+        assert site["site_name"] == "Main Office"
+        assert site["device_count"] == 15
+        assert site["client_count"] == 75  # wifiClient + wiredClient
+        assert site["network_count"] == 5
+        assert site["ssid_count"] == 3
+        assert site["uplink_count"] == 2
+        mock_client.list_sites.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_get_site_inventory_specific_site_not_found(mock_settings):
+    """Test that an unknown site_id raises ResourceNotFoundError."""
+    mock_response = {
+        "data": [
+            _sm_site(
+                "site-1",
+                "Main Office",
+                total_device=1,
+                wifi_client=0,
+                wired_client=0,
+                lan=1,
+                wifi_cfg=0,
+                wan=1,
+            )
+        ]
+    }
+
+    with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
+        mock_client = AsyncMock()
+        mock_client.list_sites = AsyncMock(return_value=mock_response)
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client_class.return_value = mock_client
+
+        with pytest.raises(ResourceNotFoundError):
+            await get_site_inventory(mock_settings, site_id="does-not-exist")
 
 
 @pytest.mark.asyncio
@@ -673,32 +733,26 @@ async def test_get_site_inventory_all_sites(mock_settings):
     """Test inventory retrieval for all sites."""
     mock_response = {
         "data": [
-            {
-                "site_id": "site-1",
-                "name": "Office 1",
-                "device_count": 10,
-                "device_types": {"uap": 6, "usw": 4},
-                "client_count": 50,
-                "network_count": 3,
-                "ssid_count": 2,
-                "uplink_count": 1,
-                "vpn_tunnel_count": 0,
-                "firewall_rule_count": 15,
-                "last_updated": "2026-01-24T00:00:00Z",
-            },
-            {
-                "site_id": "site-2",
-                "name": "Office 2",
-                "device_count": 5,
-                "device_types": {"uap": 3, "usw": 2},
-                "client_count": 25,
-                "network_count": 2,
-                "ssid_count": 1,
-                "uplink_count": 1,
-                "vpn_tunnel_count": 2,
-                "firewall_rule_count": 10,
-                "last_updated": "2026-01-24T00:00:00Z",
-            },
+            _sm_site(
+                "site-1",
+                "Office 1",
+                total_device=10,
+                wifi_client=40,
+                wired_client=10,
+                lan=3,
+                wifi_cfg=2,
+                wan=1,
+            ),
+            _sm_site(
+                "site-2",
+                "Office 2",
+                total_device=5,
+                wifi_client=20,
+                wired_client=5,
+                lan=2,
+                wifi_cfg=1,
+                wan=1,
+            ),
         ]
     }
 
@@ -711,12 +765,12 @@ async def test_get_site_inventory_all_sites(mock_settings):
 
         result = await get_site_inventory(mock_settings)
 
-        assert isinstance(result, list)
-        assert len(result) == 2
-        assert result[0]["site_id"] == "site-1"
-        assert result[0]["device_count"] == 10
-        assert result[1]["site_id"] == "site-2"
-        assert result[1]["client_count"] == 25
+        inventories = result["inventories"]
+        assert len(inventories) == 2
+        assert inventories[0]["site_id"] == "site-1"
+        assert inventories[0]["device_count"] == 10
+        assert inventories[1]["site_id"] == "site-2"
+        assert inventories[1]["client_count"] == 25  # 20 + 5
         mock_client.list_sites.assert_called_once()
 
 
@@ -733,32 +787,32 @@ async def test_get_site_inventory_disabled(mock_settings_disabled):
 async def test_get_site_inventory_empty_devices(mock_settings):
     """Test inventory with no devices."""
     mock_response = {
-        "data": {
-            "site_id": "site-1",
-            "name": "New Site",
-            "device_count": 0,
-            "device_types": {},
-            "client_count": 0,
-            "network_count": 1,
-            "ssid_count": 0,
-            "uplink_count": 0,
-            "vpn_tunnel_count": 0,
-            "firewall_rule_count": 0,
-            "last_updated": "2026-01-24T00:00:00Z",
-        }
+        "data": [
+            _sm_site(
+                "site-1",
+                "New Site",
+                total_device=0,
+                wifi_client=0,
+                wired_client=0,
+                lan=1,
+                wifi_cfg=0,
+                wan=0,
+            )
+        ]
     }
 
     with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
         mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
+        mock_client.list_sites = AsyncMock(return_value=mock_response)
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)  # a truthy value would swallow errors
         mock_client_class.return_value = mock_client
 
         result = await get_site_inventory(mock_settings, site_id="site-1")
 
-        assert result["device_count"] == 0
-        assert result["client_count"] == 0
+        site = result["inventories"][0]
+        assert site["device_count"] == 0
+        assert site["client_count"] == 0
 
 
 # =============================================================================

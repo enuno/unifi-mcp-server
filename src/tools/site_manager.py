@@ -228,9 +228,7 @@ async def list_vantage_points(settings: Settings) -> list[dict[str, Any]]:
 
 @read_tool
 @require_site_manager
-async def get_site_inventory(
-    settings: Settings, site_id: str | None = None
-) -> dict[str, Any] | list[dict[str, Any]]:
+async def get_site_inventory(settings: Settings, site_id: str | None = None) -> dict[str, Any]:
     """Get comprehensive inventory for a site or all sites.
 
     Provides detailed breakdown of resources including devices, clients,
@@ -241,45 +239,38 @@ async def get_site_inventory(
         site_id: Optional site identifier. If None, returns inventory for all sites.
 
     Returns:
-        Site inventory or list of site inventories
+        A dict with an ``inventories`` list: one entry for the given site, or one
+        per site when ``site_id`` is None.
     """
     async with SiteManagerClient(settings) as client:
         logger.info(sanitize_log_message(f"Retrieving site inventory (site_id={site_id})"))
 
         if site_id:
-            # Get inventory for specific site
-            try:
-                site_response = await client.get(f"sites/{site_id}")
-            except ResourceNotFoundError:
-                logger.warning(f"sites/{site_id} endpoint not available; using list_sites fallback")
-                site_response = {}
+            # Get inventory for a specific site: list all, filter by siteId
+            sites_response = await client.list_sites()
+            sites_data = (
+                sites_response
+                if isinstance(sites_response, list)
+                else sites_response.get("data", sites_response.get("sites", []))
+            ) or []
 
-            if isinstance(site_response, list):
-                site_data = site_response[0] if site_response else {}
-            else:
-                _raw = (
-                    site_response.get("data", site_response)
-                    if isinstance(site_response, dict)
-                    else site_response
-                )
-                site_data = _raw[0] if isinstance(_raw, list) else _raw
+            site = next((s for s in sites_data if s.get("siteId") == site_id), None)
+            if site is None:
+                raise ResourceNotFoundError("site", site_id)
 
-            # Fetch detailed counts (these would come from various endpoints)
-            # For now, using available data from site response
+            _counts = site.get("statistics", {}).get("counts", {})
             inventory = SiteInventory(
-                site_id=site_id,
-                site_name=site_data.get("name", site_id),
-                device_count=site_data.get("device_count", 0),
-                device_types=site_data.get("device_types", {}),
-                client_count=site_data.get("client_count", 0),
-                network_count=site_data.get("network_count", 0),
-                ssid_count=site_data.get("ssid_count", 0),
-                uplink_count=site_data.get("uplink_count", 0),
-                vpn_tunnel_count=site_data.get("vpn_tunnel_count", 0),
-                firewall_rule_count=site_data.get("firewall_rule_count", 0),
-                last_updated=site_data.get("last_updated", ""),
+                site_id=site.get("siteId", ""),
+                site_name=site.get("meta", {}).get("name", ""),
+                device_count=_counts.get("totalDevice", 0),
+                device_types=site.get("device_types", {}),
+                client_count=_counts.get("wifiClient", 0) + _counts.get("wiredClient", 0),
+                network_count=_counts.get("lanConfiguration", 0),
+                ssid_count=_counts.get("wifiConfiguration", 0),
+                uplink_count=_counts.get("wanConfiguration", 0),
+                last_updated=site.get("last_updated", ""),
             )
-            return inventory.model_dump()
+            return {"inventories": [inventory.model_dump()]}
         else:
             # Get inventory for all sites
             sites_response = await client.list_sites()
@@ -291,22 +282,21 @@ async def get_site_inventory(
 
             inventories = []
             for site in sites_data:
+                _counts = site.get("statistics", {}).get("counts", {})
                 inventory = SiteInventory(
-                    site_id=site.get("site_id", ""),
-                    site_name=site.get("name", ""),
-                    device_count=site.get("device_count", 0),
+                    site_id=site.get("siteId", ""),
+                    site_name=site.get("meta", {}).get("name", ""),
+                    device_count=_counts.get("totalDevice", 0),
                     device_types=site.get("device_types", {}),
-                    client_count=site.get("client_count", 0),
-                    network_count=site.get("network_count", 0),
-                    ssid_count=site.get("ssid_count", 0),
-                    uplink_count=site.get("uplink_count", 0),
-                    vpn_tunnel_count=site.get("vpn_tunnel_count", 0),
-                    firewall_rule_count=site.get("firewall_rule_count", 0),
+                    client_count=_counts.get("wifiClient", 0) + _counts.get("wiredClient", 0),
+                    network_count=_counts.get("lanConfiguration", 0),
+                    ssid_count=_counts.get("wifiConfiguration", 0),
+                    uplink_count=_counts.get("wanConfiguration", 0),
                     last_updated=site.get("last_updated", ""),
                 )
                 inventories.append(inventory.model_dump())
 
-            return inventories
+            return {"inventories": inventories}
 
 
 @read_tool

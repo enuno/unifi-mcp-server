@@ -687,15 +687,14 @@ async def test_get_site_inventory_specific_site(mock_settings):
 
         result = await get_site_inventory(mock_settings, site_id="site-1")
 
-        assert len(result["inventories"]) == 1
-        site = result["inventories"][0]
-        assert site["site_id"] == "site-1"
-        assert site["site_name"] == "Main Office"
-        assert site["device_count"] == 15
-        assert site["client_count"] == 75  # wifiClient + wiredClient
-        assert site["network_count"] == 5
-        assert site["ssid_count"] == 3
-        assert site["uplink_count"] == 2
+        assert isinstance(result, dict)
+        assert result["site_id"] == "site-1"
+        assert result["site_name"] == "Main Office"
+        assert result["device_count"] == 15
+        assert result["client_count"] == 75  # wifiClient + wiredClient
+        assert result["network_count"] == 5
+        assert result["ssid_count"] == 3
+        assert result["uplink_count"] == 2
         mock_client.list_sites.assert_called_once()
 
 
@@ -765,12 +764,12 @@ async def test_get_site_inventory_all_sites(mock_settings):
 
         result = await get_site_inventory(mock_settings)
 
-        inventories = result["inventories"]
-        assert len(inventories) == 2
-        assert inventories[0]["site_id"] == "site-1"
-        assert inventories[0]["device_count"] == 10
-        assert inventories[1]["site_id"] == "site-2"
-        assert inventories[1]["client_count"] == 25  # 20 + 5
+        assert isinstance(result, list)
+        assert len(result) == 2
+        assert result[0]["site_id"] == "site-1"
+        assert result[0]["device_count"] == 10
+        assert result[1]["site_id"] == "site-2"
+        assert result[1]["client_count"] == 25  # 20 + 5
         mock_client.list_sites.assert_called_once()
 
 
@@ -810,9 +809,9 @@ async def test_get_site_inventory_empty_devices(mock_settings):
 
         result = await get_site_inventory(mock_settings, site_id="site-1")
 
-        site = result["inventories"][0]
-        assert site["device_count"] == 0
-        assert site["client_count"] == 0
+        assert isinstance(result, dict)
+        assert result["device_count"] == 0
+        assert result["client_count"] == 0
 
 
 # =============================================================================

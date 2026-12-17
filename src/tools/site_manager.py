@@ -228,19 +228,24 @@ async def list_vantage_points(settings: Settings) -> list[dict[str, Any]]:
 
 @read_tool
 @require_site_manager
-async def get_site_inventory(settings: Settings, site_id: str | None = None) -> dict[str, Any]:
+async def get_site_inventory(
+    settings: Settings, site_id: str | None = None
+) -> dict[str, Any] | list[dict[str, Any]]:
     """Get comprehensive inventory for a site or all sites.
 
-    Provides detailed breakdown of resources including devices, clients,
-    networks, SSIDs, VPN tunnels, and firewall rules.
+    Provides a breakdown of resources including devices, clients, networks,
+    SSIDs and WAN uplinks.
 
     Args:
         settings: Application settings
         site_id: Optional site identifier. If None, returns inventory for all sites.
 
     Returns:
-        A dict with an ``inventories`` list: one entry for the given site, or one
-        per site when ``site_id`` is None.
+        A single site inventory object when ``site_id`` is given, or a list of
+        inventory objects (one per site) when ``site_id`` is None.
+
+    Raises:
+        ResourceNotFoundError: if ``site_id`` is given but no such site exists.
     """
     async with SiteManagerClient(settings) as client:
         logger.info(sanitize_log_message(f"Retrieving site inventory (site_id={site_id})"))
@@ -268,9 +273,8 @@ async def get_site_inventory(settings: Settings, site_id: str | None = None) -> 
                 network_count=_counts.get("lanConfiguration", 0),
                 ssid_count=_counts.get("wifiConfiguration", 0),
                 uplink_count=_counts.get("wanConfiguration", 0),
-                last_updated=site.get("last_updated", ""),
             )
-            return {"inventories": [inventory.model_dump()]}
+            return inventory.model_dump()
         else:
             # Get inventory for all sites
             sites_response = await client.list_sites()
@@ -292,11 +296,10 @@ async def get_site_inventory(settings: Settings, site_id: str | None = None) -> 
                     network_count=_counts.get("lanConfiguration", 0),
                     ssid_count=_counts.get("wifiConfiguration", 0),
                     uplink_count=_counts.get("wanConfiguration", 0),
-                    last_updated=site.get("last_updated", ""),
                 )
                 inventories.append(inventory.model_dump())
 
-            return {"inventories": inventories}
+            return inventories
 
 
 @read_tool

@@ -100,9 +100,6 @@ class SiteInventory(BaseModel):
     network_count: int = Field(0, description="Total networks/VLANs")
     ssid_count: int = Field(0, description="Total SSIDs")
     uplink_count: int = Field(0, description="Total WAN uplinks")
-    vpn_tunnel_count: int = Field(0, description="Total VPN tunnels")
-    firewall_rule_count: int = Field(0, description="Total firewall rules")
-    last_updated: str = Field(..., description="Inventory timestamp (ISO)")
 
 
 class SitePerformanceMetrics(BaseModel):

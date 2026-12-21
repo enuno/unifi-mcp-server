@@ -16,8 +16,38 @@ permissions:
   actions: read
 
 jobs:
+  dynamic-ci:
+    name: Dynamic CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      codeql: ${{ steps.dynamic-ci.outputs.codeql }}
+      dependency-scan: ${{ steps.dynamic-ci.outputs.dependency-scan }}
+      secret-scanning: ${{ steps.dynamic-ci.outputs.secret-scanning }}
+      bandit-scan: ${{ steps.dynamic-ci.outputs.bandit-scan }}
+      trivy-scan: ${{ steps.dynamic-ci.outputs.trivy-scan }}
+      docker-scan: ${{ steps.dynamic-ci.outputs.docker-scan }}
+      osv-scanner: ${{ steps.dynamic-ci.outputs.osv-scanner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          clean: false
+      - id: dynamic-ci
+        name: Trunk Dynamic CI
+        uses: trunk-io/dynamic-ci@v1
+        with:
+          token: ${{ secrets.TRUNK_API_TOKEN }}
+
   codeql:
     name: CodeQL Analysis
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.codeql != 'false'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -45,8 +75,29 @@ jobs:
         with:
           category: "/language:${{ matrix.language }}"
 
+  # Reporting job for the CodeQL language matrix: required branch protection
+  # should name this check instead of the per-language "CodeQL Analysis
+  # (python)" check, since Dynamic CI can skip individual matrix variations.
+  codeql-pass:
+    name: CodeQL Analysis
+    runs-on: ubuntu-latest
+    needs: [codeql]
+    if: always()
+    steps:
+      - name: Check matrix result
+        run: |
+          result="${{ needs.codeql.result }}"
+          echo "CodeQL matrix result: $result"
+          if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+            exit 1
+          fi
+
   dependency-scan:
     name: Dependency Vulnerability Scan
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.dependency-scan != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -87,6 +138,10 @@ jobs:
 
   secret-scanning:
     name: Secret Scanning
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.secret-scanning != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -133,6 +188,10 @@ jobs:
 
   bandit-scan:
     name: Bandit Security Linter
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.bandit-scan != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -181,6 +240,10 @@ jobs:
 
   trivy-scan:
     name: Trivy Security Scanner
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.trivy-scan != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -222,8 +285,12 @@ jobs:
 
   docker-scan:
     name: Docker Image Security Scan
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'schedule') &&
+      needs.dynamic-ci.outputs.docker-scan != 'false'
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -271,6 +338,10 @@ jobs:
 
   osv-scanner:
     name: OSV Scanner
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.osv-scanner != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

@@ -40,8 +40,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dynamic-ci:
+    name: Dynamic CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      validate: ${{ steps.dynamic-ci.outputs.validate }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          clean: false
+      - id: dynamic-ci
+        name: Trunk Dynamic CI
+        uses: trunk-io/dynamic-ci@v1
+        with:
+          token: ${{ secrets.TRUNK_API_TOKEN }}
+
   validate:
     name: Validate plugin manifests
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.validate != 'false'
     runs-on: ubuntu-latest
     env:
       # The SHA256 of https://claude.ai/install.sh as it stood when this

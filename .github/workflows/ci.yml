@@ -18,8 +18,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dynamic-ci:
+    name: Dynamic CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      lint: ${{ steps.dynamic-ci.outputs.lint }}
+      test: ${{ steps.dynamic-ci.outputs.test }}
+      security: ${{ steps.dynamic-ci.outputs.security }}
+      docs: ${{ steps.dynamic-ci.outputs.docs }}
+      docker-build: ${{ steps.dynamic-ci.outputs.docker-build }}
+      dependency-review: ${{ steps.dynamic-ci.outputs.dependency-review }}
+      pre-commit: ${{ steps.dynamic-ci.outputs.pre-commit }}
+      deploy: ${{ steps.dynamic-ci.outputs.deploy }}
+      ansible-molecule: ${{ steps.dynamic-ci.outputs.ansible-molecule }}
+      helm: ${{ steps.dynamic-ci.outputs.helm }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          clean: false
+      - id: dynamic-ci
+        name: Trunk Dynamic CI
+        uses: trunk-io/dynamic-ci@eeb2b20e389285b0f4a8f6d456b2ab5152c054aa # v0.1.16
+        with:
+          token: ${{ secrets.TRUNK_API_TOKEN }}
+
   lint:
     name: Lint and Format Check
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.lint != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -62,6 +95,10 @@ jobs:
 
   test:
     name: Test (Python ${{ matrix.python-version }})
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.test != 'false'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -106,8 +143,42 @@ jobs:
           name: codecov-umbrella
           fail_ci_if_error: false
 
+  # Reporting job for the Test matrix: required branch protection should name
+  # this check instead of the per-version "Test (Python x.y)" checks, since
+  # Dynamic CI's gate output applies uniformly to the whole matrix, and a
+  # per-version check that Dynamic CI decides to skip would otherwise be
+  # missing from a run, which branch protection can't require reliably.
+  #
+  # A skipped test job only counts as a pass when dynamic-ci itself reports
+  # success: that is the only way the skip can come from a genuine "not
+  # needed" verdict rather than dynamic-ci crashing, timing out, or being
+  # cancelled, any of which would otherwise skip test via `!cancelled()` and
+  # must not satisfy this required check with zero tests run.
+  test-pass:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: [dynamic-ci, test]
+    if: always()
+    steps:
+      - name: Check matrix result
+        run: |
+          test_result="${{ needs.test.result }}"
+          dynamic_ci_result="${{ needs.dynamic-ci.result }}"
+          echo "Test matrix result: $test_result (dynamic-ci: $dynamic_ci_result)"
+          if [ "$test_result" = "success" ]; then
+            exit 0
+          fi
+          if [ "$test_result" = "skipped" ] && [ "$dynamic_ci_result" = "success" ]; then
+            exit 0
+          fi
+          exit 1
+
   security:
     name: Security Checks
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.security != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -142,6 +213,10 @@ jobs:
 
   docs:
     name: Documentation Coverage
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.docs != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -160,6 +235,10 @@ jobs:
 
   docker-build:
     name: Docker Build Test
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.docker-build != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -180,8 +259,12 @@ jobs:
 
   dependency-review:
     name: Dependency Review
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'pull_request') &&
+      needs.dynamic-ci.outputs.dependency-review != 'false'
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -194,6 +277,10 @@ jobs:
 
   pre-commit:
     name: Pre-commit Hooks
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.pre-commit != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -213,6 +300,10 @@ jobs:
 
   deploy:
     name: Deploy Files Check
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.deploy != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -242,6 +333,10 @@ jobs:
 
   ansible-molecule:
     name: Ansible Playbook Converge Test
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.ansible-molecule != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -277,6 +372,10 @@ jobs:
 
   helm:
     name: Helm Chart Check
+    needs: [dynamic-ci]
+    if: >-
+      !cancelled() &&
+      needs.dynamic-ci.outputs.helm != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

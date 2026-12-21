@@ -56,7 +56,7 @@ jobs:
           clean: false
       - id: dynamic-ci
         name: Trunk Dynamic CI
-        uses: trunk-io/dynamic-ci@v1
+        uses: trunk-io/dynamic-ci@eeb2b20e389285b0f4a8f6d456b2ab5152c054aa # v0.1.16
         with:
           token: ${{ secrets.TRUNK_API_TOKEN }}
 

@@ -1,5 +1,7 @@
 """Site Manager API client for multi-site management."""
 
+import base64
+import json
 from typing import Any, cast
 
 import httpx
@@ -8,6 +10,8 @@ from ..config import Settings
 from ..utils import APIError, AuthenticationError, NetworkError, ResourceNotFoundError, get_logger
 
 logger = get_logger(__name__)
+
+_MAX_ASSET_BYTES = 8 * 1024 * 1024
 
 #: A decoded JSON reply: most Site Manager endpoints answer with an object, but
 #: endpoints reached through the Cloud Connector proxy can answer with an array.
@@ -130,6 +134,51 @@ class SiteManagerClient:
         except Exception as e:
             self.logger.error(f"Unexpected error in Site Manager API request: {e}")
             raise APIError(f"Unexpected error: {e}") from e
+
+    async def get_innerspace_asset(self, endpoint: str) -> dict[str, Any]:
+        """Stream a bounded image or legacy JSON object without logging its body.
+
+        Args:
+            endpoint: Relative InnerSpace asset path under the connector.
+        """
+        if not self._authenticated:
+            await self.authenticate()
+        headers = {
+            "Accept": "image/jpeg, image/png, application/json",
+            "Accept-Encoding": "identity",
+        }
+        try:
+            async with self.client.stream("GET", endpoint, headers=headers) as response:
+                status = response.status_code
+                if status == 401:
+                    raise AuthenticationError("Site Manager API authentication failed")
+                if status == 404:
+                    raise ResourceNotFoundError("resource", endpoint)
+                if status != 200:
+                    raise APIError("InnerSpace asset request failed", status_code=status)
+                mime = response.headers.get("content-type", "").split(";")[0].strip().lower()
+                if mime not in {"image/jpeg", "image/png", "application/json"}:
+                    raise APIError("Unsupported InnerSpace asset media type")
+                if response.headers.get("content-encoding", "identity").lower() != "identity":
+                    raise APIError("Unexpected InnerSpace asset encoding")
+                body = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=65536):
+                    if len(body) + len(chunk) > _MAX_ASSET_BYTES:
+                        raise APIError("InnerSpace asset exceeds size limit")
+                    body.extend(chunk)
+                if not body:
+                    raise APIError("Empty InnerSpace asset")
+                if mime == "application/json":
+                    try:
+                        obj = json.loads(body)
+                    except ValueError as exc:
+                        raise APIError("Invalid InnerSpace asset JSON") from exc
+                    if not isinstance(obj, dict):
+                        raise APIError("Expected InnerSpace asset object")
+                    return obj
+                return {"mime_type": mime, "base64": base64.b64encode(body).decode("ascii")}
+        except httpx.RequestError as exc:
+            raise NetworkError("InnerSpace asset download failed") from exc
 
     async def _mutate(
         self,

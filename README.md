@@ -441,6 +441,7 @@ matrix, the validation rules and the manual acceptance steps.
 | [docs/AUDIT_A2A_SKILLS.md](docs/AUDIT_A2A_SKILLS.md) | The A2A and skills audit: what was implemented, what was not, and why |
 | [docs/SKILLS.md](docs/SKILLS.md) | Agent skills, profiles and the CLI wrapper |
 | [docs/UNIFI_API.md](docs/UNIFI_API.md) | The UniFi endpoints behind the tools |
+| [Vendor API references](docs/api-specs/README.md) | Mobility and InnerSpace snapshots, standalone Access reference and coverage plan |
 | [MULTI_CONTROLLER.md](MULTI_CONTROLLER.md) | Fleet mode: controllers, tokens and roles |
 | [METRICS.md](METRICS.md), [WEBHOOK_SETUP.md](WEBHOOK_SETUP.md), [A2A.md](A2A.md) | Metrics, webhooks, the A2A agent endpoints |
 | [NETWORK_PLAYBOOK.md](NETWORK_PLAYBOOK.md), [HARBOR_SETUP.md](HARBOR_SETUP.md) | Operating runbooks |

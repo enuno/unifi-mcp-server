@@ -4617,6 +4617,8 @@ All proxy through the Cloud Connector under `/v1/connector/consoles/{consoleId}/
 
 ### Phase 6 — Mobility, InnerSpace, Carrier Fabric (implemented 2026-09-27)
 
+See the [vendor references](api-specs/README.md) and [operation matrix](../DEVELOPMENT_PLAN.md#2026-12-24-product-coverage) for source coverage, pending InnerSpace parameters and the separate, not yet implemented standalone Access API.
+
 > Verified against the canonical spec snapshots `scripts/mobility-api-spec-v1.0.0.json`,
 > `scripts/innerspace-api-spec-v1.3.23.json`, and `scripts/carrier-fabric-api-spec-v1.0.0.json`.
 > All 25 operations implemented. **Mock-tested only — verify against live Ubiquiti cloud

@@ -17,7 +17,7 @@ class FakeMCP:
     def __init__(self) -> None:
         self.registered: list[str] = []
 
-    def tool(self) -> Any:
+    def tool(self, *, annotations: Any = None) -> Any:
         def decorator(fn: Any) -> Any:
             self.registered.append(fn.__name__)
             return fn

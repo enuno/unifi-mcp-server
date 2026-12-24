@@ -595,6 +595,57 @@ class TestToolModuleSets:
         assert "list_protect_device_updates" not in duplicates
 
 
+class TestReadOnlyHints:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("read_only", [False, True])
+    async def test_list_tools(self, read_only: bool) -> None:
+        mod = _reload_main(UNIFI_PROFILE="all", UNIFI_READ_ONLY=str(read_only), DEBUG="true")
+        async with Client(mod.mcp) as client:
+            tools = {tool.name: tool for tool in await client.list_tools()}
+        hinted = {
+            name
+            for name, tool in tools.items()
+            if tool.annotations and tool.annotations.readOnlyHint
+        }
+        assert "list_sites" in hinted
+        unhinted = {
+            "list_controllers",
+            "get_active_controller",
+            "select_controller",
+            "health_check",
+            "download_backup",
+            "connector_network_get",
+            "connector_protect_get",
+            "list_protect_device_updates",
+            "get_protect_device_updates",
+            "get_protect_subscribe_devices",
+            "list_protect_events",
+            "get_protect_event_messages",
+            "get_protect_subscribe_events",
+            "list_protect_model_updates",
+        }
+        assert unhinted <= tools.keys()
+        assert hinted == {
+            name for name in tools if name not in unhinted and mod.TOOL_TIERS[name] == "read"
+        }
+        if read_only:
+            assert tools.keys() == hinted | unhinted
+        for name in ("restart_device", "debug_api_request"):
+            assert (name in tools) is not read_only
+            assert name not in hinted
+
+    @pytest.mark.asyncio
+    async def test_shared_cache_refresh_is_not_hinted(self) -> None:
+        with patch("src.cache.ReadCache.from_settings", return_value=MagicMock()):
+            mod = _reload_main(
+                UNIFI_PROFILE="all", UNIFI_CACHE_ENABLED="true", REDIS_HOST="localhost"
+            )
+        tools = {tool.name: tool for tool in await mod.mcp.list_tools()}
+        assert "fresh" in tools["list_sites"].parameters["properties"]
+        assert tools["list_sites"].annotations is None
+        assert tools["get_site_statistics"].annotations.readOnlyHint is True
+
+
 class TestInventoryEvidenceMCP:
     @pytest.mark.asyncio
     async def test_discovery_follows_local_mode_and_profile(self) -> None:

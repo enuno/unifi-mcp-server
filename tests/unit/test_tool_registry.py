@@ -31,7 +31,7 @@ class FakeMCP:
     def __init__(self) -> None:
         self.registered: list[str] = []
 
-    def tool(self) -> Callable[[Any], Any]:
+    def tool(self, *, annotations: Any = None) -> Callable[[Any], Any]:
         def decorator(fn: Any) -> Any:
             self.registered.append(fn.__name__)
             return fn
@@ -231,11 +231,20 @@ def test_every_tool_in_every_module_is_declared() -> None:
     """Every public tool carries ``@read_tool`` or ``@write_tool``."""
     import inspect as _inspect
 
+    reads = writes = 0
     for module in _iter_tool_modules():
         for name, obj in _inspect.getmembers(module, _inspect.iscoroutinefunction):
             if name.startswith("_") or obj.__module__ != module.__name__:
                 continue
             check_tool_declaration(obj)
+            if is_mutating_tool(obj):
+                writes += 1
+            else:
+                reads += 1
+
+    # Review new declarations for non-controller effects before hinting them.
+    # Count definitions, including variants that share a public name.
+    assert (reads, writes) == (225, 156)
 
 
 def test_read_only_mode_skips_mutating_tools(read_only_settings: MagicMock) -> None:

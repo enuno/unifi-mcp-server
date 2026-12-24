@@ -319,69 +319,126 @@ Protect,protect_views,create_protect_live_view,write,implemented,mcp-unifi-appli
 Protect,protect_views,update_protect_viewer,write,implemented,mcp-unifi-applications,patch-v1viewersid
 Protect,protect_views,update_protect_live_view,write,implemented,mcp-unifi-applications,patch-v1liveviewsid
 Protect,protect_views,get_protect_meta_info,read,implemented,mcp-unifi-applications,get-v1metainfo
-Access,access_api,users,/api/v1/developer/users,missing,unifi-access-api-openapi,path=/api/v1/developer/users
-Access,access_api,users,/api/v1/developer/users/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}
-Access,access_api,users,/api/v1/developer/users/{id}/access_policies,missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}/access_policies
-Access,access_api,users,/api/v1/developer/users/{id}/nfc_cards,missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}/nfc_cards
-Access,access_api,users,/api/v1/developer/users/{id}/nfc_cards/delete,missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}/nfc_cards/delete
-Access,access_api,users,/api/v1/developer/users/{id}/pin_codes,missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}/pin_codes
-Access,access_api,user_groups,/api/v1/developer/user_groups,missing,unifi-access-api-openapi,path=/api/v1/developer/user_groups
-Access,access_api,user_groups,/api/v1/developer/user_groups/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/user_groups/{id}
-Access,access_api,user_groups,/api/v1/developer/user_groups/{id}/users,missing,unifi-access-api-openapi,path=/api/v1/developer/user_groups/{id}/users
-Access,access_api,user_groups,/api/v1/developer/user_groups/{id}/users/delete,missing,unifi-access-api-openapi,path=/api/v1/developer/user_groups/{id}/users/delete
-Access,access_api,user_groups,/api/v1/developer/user_groups/{id}/users/all,missing,unifi-access-api-openapi,path=/api/v1/developer/user_groups/{id}/users/all
-Access,access_api,user_groups,/api/v1/developer/user_groups/{id}/access_policies,missing,unifi-access-api-openapi,path=/api/v1/developer/user_groups/{id}/access_policies
-Access,access_api,users,/api/v1/developer/users/search,missing,unifi-access-api-openapi,path=/api/v1/developer/users/search
-Access,access_api,users,/api/v1/developer/users/{user_id}/touch_passes/{touch_pass_id},missing,unifi-access-api-openapi,path=/api/v1/developer/users/{user_id}/touch_passes/{touch_pass_id}
-Access,access_api,users,/api/v1/developer/users/touch_passes/assign,missing,unifi-access-api-openapi,path=/api/v1/developer/users/touch_passes/assign
-Access,access_api,users,/api/v1/developer/users/{id}/license_plates,missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}/license_plates
-Access,access_api,users,/api/v1/developer/users/{user_id}/license_plates/{license_plate_id},missing,unifi-access-api-openapi,path=/api/v1/developer/users/{user_id}/license_plates/{license_plate_id}
-Access,access_api,users,/api/v1/developer/users/{id}/avatar,missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}/avatar
-Access,access_api,visitors,/api/v1/developer/visitors,missing,unifi-access-api-openapi,path=/api/v1/developer/visitors
-Access,access_api,visitors,/api/v1/developer/visitors/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/visitors/{id}
-Access,access_api,visitors,/api/v1/developer/visitors/{id}/nfc_cards,missing,unifi-access-api-openapi,path=/api/v1/developer/visitors/{id}/nfc_cards
-Access,access_api,visitors,/api/v1/developer/visitors/{id}/nfc_cards/delete,missing,unifi-access-api-openapi,path=/api/v1/developer/visitors/{id}/nfc_cards/delete
-Access,access_api,visitors,/api/v1/developer/visitors/{id}/pin_codes,missing,unifi-access-api-openapi,path=/api/v1/developer/visitors/{id}/pin_codes
-Access,access_api,visitors,/api/v1/developer/visitors/{id}/qr_codes,missing,unifi-access-api-openapi,path=/api/v1/developer/visitors/{id}/qr_codes
-Access,access_api,visitors,/api/v1/developer/visitors/{id}/license_plates,missing,unifi-access-api-openapi,path=/api/v1/developer/visitors/{id}/license_plates
-Access,access_api,visitors,/api/v1/developer/visitors/{visitor_id}/license_plates/{license_plate_id},missing,unifi-access-api-openapi,path=/api/v1/developer/visitors/{visitor_id}/license_plates/{license_plate_id}
-Access,access_api,access_policies,/api/v1/developer/access_policies,missing,unifi-access-api-openapi,path=/api/v1/developer/access_policies
-Access,access_api,access_policies,/api/v1/developer/access_policies/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/access_policies/{id}
-Access,access_api,access_policies,/api/v1/developer/access_policies/holiday_groups,missing,unifi-access-api-openapi,path=/api/v1/developer/access_policies/holiday_groups
-Access,access_api,access_policies,/api/v1/developer/access_policies/holiday_groups/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/access_policies/holiday_groups/{id}
-Access,access_api,access_policies,/api/v1/developer/access_policies/schedules,missing,unifi-access-api-openapi,path=/api/v1/developer/access_policies/schedules
-Access,access_api,access_policies,/api/v1/developer/access_policies/schedules/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/access_policies/schedules/{id}
-Access,access_api,credentials,/api/v1/developer/credentials/pin_codes,missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/pin_codes
-Access,access_api,credentials,/api/v1/developer/credentials/nfc_cards/sessions,missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/nfc_cards/sessions
-Access,access_api,credentials,/api/v1/developer/credentials/nfc_cards/sessions/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/nfc_cards/sessions/{id}
-Access,access_api,credentials,/api/v1/developer/credentials/nfc_cards/tokens/{token},missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/nfc_cards/tokens/{token}
-Access,access_api,credentials,/api/v1/developer/credentials/nfc_cards/tokens,missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/nfc_cards/tokens
-Access,access_api,credentials,/api/v1/developer/credentials/touch_passes,missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/touch_passes
-Access,access_api,credentials,/api/v1/developer/credentials/touch_passes/search,missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/touch_passes/search
-Access,access_api,credentials,/api/v1/developer/credentials/touch_passes/assignable,missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/touch_passes/assignable
-Access,access_api,credentials,/api/v1/developer/credentials/touch_passes/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/touch_passes/{id}
-Access,access_api,credentials,/api/v1/developer/credentials/qr_codes/download/{visitor_id},missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/qr_codes/download/{visitor_id}
-Access,access_api,credentials,/api/v1/developer/credentials/nfc_cards/import,missing,unifi-access-api-openapi,path=/api/v1/developer/credentials/nfc_cards/import
-Access,access_api,door_groups,/api/v1/developer/door_groups/topology,missing,unifi-access-api-openapi,path=/api/v1/developer/door_groups/topology
-Access,access_api,door_groups,/api/v1/developer/door_groups,missing,unifi-access-api-openapi,path=/api/v1/developer/door_groups
-Access,access_api,door_groups,/api/v1/developer/door_groups/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/door_groups/{id}
-Access,access_api,doors,/api/v1/developer/doors/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/doors/{id}
-Access,access_api,doors,/api/v1/developer/doors,missing,unifi-access-api-openapi,path=/api/v1/developer/doors
-Access,access_api,doors,/api/v1/developer/doors/{id}/unlock,missing,unifi-access-api-openapi,path=/api/v1/developer/doors/{id}/unlock
-Access,access_api,doors,/api/v1/developer/doors/{id}/lock_rule,missing,unifi-access-api-openapi,path=/api/v1/developer/doors/{id}/lock_rule
-Access,access_api,doors,/api/v1/developer/doors/settings/emergency,missing,unifi-access-api-openapi,path=/api/v1/developer/doors/settings/emergency
-Access,access_api,devices,/api/v1/developer/devices,missing,unifi-access-api-openapi,path=/api/v1/developer/devices
-Access,access_api,devices,/api/v1/developer/devices/{device_id}/settings,missing,unifi-access-api-openapi,path=/api/v1/developer/devices/{device_id}/settings
-Access,access_api,devices,/api/v1/developer/devices/{device_id}/doorbell,missing,unifi-access-api-openapi,path=/api/v1/developer/devices/{device_id}/doorbell
-Access,access_api,system,/api/v1/developer/system/logs,missing,unifi-access-api-openapi,path=/api/v1/developer/system/logs
-Access,access_api,system,/api/v1/developer/system/logs/export,missing,unifi-access-api-openapi,path=/api/v1/developer/system/logs/export
-Access,access_api,system,/api/v1/developer/system/logs/resource/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/system/logs/resource/{id}
-Access,access_api,system,/api/v1/developer/system/static/{path},missing,unifi-access-api-openapi,path=/api/v1/developer/system/static/{path}
-Access,access_api,users,/api/v1/developer/users/identity/invitations,missing,unifi-access-api-openapi,path=/api/v1/developer/users/identity/invitations
-Access,access_api,users,/api/v1/developer/users/identity/assignments,missing,unifi-access-api-openapi,path=/api/v1/developer/users/identity/assignments
-Access,access_api,users,/api/v1/developer/users/{id}/identity/assignments,missing,unifi-access-api-openapi,path=/api/v1/developer/users/{id}/identity/assignments
-Access,access_api,user_groups,/api/v1/developer/user_groups/{id}/identity/assignments,missing,unifi-access-api-openapi,path=/api/v1/developer/user_groups/{id}/identity/assignments
-Access,access_api,devices,/api/v1/developer/devices/notifications,missing,unifi-access-api-openapi,path=/api/v1/developer/devices/notifications
-Access,access_api,webhooks,/api/v1/developer/webhooks/endpoints,missing,unifi-access-api-openapi,path=/api/v1/developer/webhooks/endpoints
-Access,access_api,webhooks,/api/v1/developer/webhooks/endpoints/{id},missing,unifi-access-api-openapi,path=/api/v1/developer/webhooks/endpoints/{id}
-Access,access_api,api_server,/api/v1/developer/api_server/certificates,missing,unifi-access-api-openapi,path=/api/v1/developer/api_server/certificates
+Mobility,mobility,list_mobility_workspaces,read,implemented,scripts/mobility-api-spec-v1.0.0.json,GET /v1/mobility/workspaces
+Mobility,mobility,list_mobility_workspace_admins,read,implemented,scripts/mobility-api-spec-v1.0.0.json,GET /v1/mobility/workspaces/{workspaceID}/admins
+Mobility,mobility,list_mobility_devices,read,implemented,scripts/mobility-api-spec-v1.0.0.json,GET /v1/mobility/workspaces/{workspaceID}/devices
+Mobility,mobility,get_mobility_device,read,implemented,scripts/mobility-api-spec-v1.0.0.json,GET /v1/mobility/workspaces/{workspaceID}/devices/{deviceID}
+Mobility,mobility,update_mobility_device,write,implemented,scripts/mobility-api-spec-v1.0.0.json,PUT /v1/mobility/workspaces/{workspaceID}/devices/{deviceID}
+Mobility,mobility,list_mobility_device_clients,read,implemented,scripts/mobility-api-spec-v1.0.0.json,GET /v1/mobility/workspaces/{workspaceID}/devices/{deviceID}/clients
+Mobility,mobility,update_mobility_device_network,write,implemented,scripts/mobility-api-spec-v1.0.0.json,PUT /v1/mobility/workspaces/{workspaceID}/devices/{deviceID}/network
+Mobility,mobility,update_mobility_device_wireless,write,implemented,scripts/mobility-api-spec-v1.0.0.json,PUT /v1/mobility/workspaces/{workspaceID}/devices/{deviceID}/wireless
+InnerSpace,innerspace,get_innerspace_project,read,partial,scripts/innerspace-api-spec-v1.3.23.json,GET /v1/project; missing mode
+InnerSpace,innerspace,list_innerspace_floor_plans,read,partial,scripts/innerspace-api-spec-v1.3.23.json,GET /v1/floor_plans; missing siteId
+InnerSpace,innerspace,list_innerspace_access_points,read,partial,scripts/innerspace-api-spec-v1.3.23.json,GET /v1/access_points; missing siteId
+InnerSpace,innerspace,list_innerspace_switches,read,implemented,scripts/innerspace-api-spec-v1.3.23.json,GET /v1/switches
+InnerSpace,innerspace,list_innerspace_inventory,read,partial,scripts/innerspace-api-spec-v1.3.23.json,GET /v1/inventory; missing siteId
+InnerSpace,innerspace,download_innerspace_asset,read,implemented,scripts/innerspace-api-spec-v1.3.23.json,GET /v1/assets/{planId}/{filename}
+Access,access_api,create_access_user,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.2 C/W POST /api/v1/developer/users edit:user planned surface
+Access,access_api,update_access_user,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.3 C/W PUT /api/v1/developer/users/:id edit:user planned surface
+Access,access_api,get_access_user,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.4 B/R GET /api/v1/developer/users/:id view:user planned surface
+Access,access_api,list_access_users,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.5 B/R GET /api/v1/developer/users view:user planned surface
+Access,access_api,assign_access_user_policy,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.6 C/W PUT /api/v1/developer/users/:id/access_policies edit:user planned surface
+Access,access_api,assign_access_user_nfc_card,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.7 C/W PUT /api/v1/developer/users/:id/nfc_cards edit:user planned surface
+Access,access_api,unassign_access_user_nfc_card,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.8 C/W PUT /api/v1/developer/users/:id/nfc_cards/delete edit:user planned surface
+Access,access_api,assign_access_user_pin,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.9 C/W PUT /api/v1/developer/users/:id/pin_codes edit:user planned surface
+Access,access_api,unassign_access_user_pin,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.10 C/W DELETE /api/v1/developer/users/:id/pin_codes edit:user planned surface
+Access,access_api,create_access_user_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.11 C/W POST /api/v1/developer/user_groups edit:user planned surface
+Access,access_api,list_access_user_groups,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.12 B/R GET /api/v1/developer/user_groups view:user planned surface
+Access,access_api,get_access_user_group,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.13 B/R GET /api/v1/developer/user_groups/:id view:user planned surface
+Access,access_api,update_access_user_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.14 C/W PUT /api/v1/developer/user_groups/:id edit:user planned surface
+Access,access_api,delete_access_user_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.15 C/W DELETE /api/v1/developer/user_groups/:id edit:user planned surface
+Access,access_api,assign_access_group_user,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.16 C/W POST /api/v1/developer/user_groups/:id/users edit:user planned surface
+Access,access_api,unassign_access_group_user,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.17 C/W POST /api/v1/developer/user_groups/:id/users/delete edit:user planned surface
+Access,access_api,list_access_group_users,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.18 B/R GET /api/v1/developer/user_groups/:id/users view:user planned surface
+Access,access_api,list_access_all_group_users,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.19 B/R GET /api/v1/developer/user_groups/:id/users/all view:user planned surface
+Access,access_api,list_access_user_policies,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.20 B/R GET /api/v1/developer/users/:id/access_policies view:user planned surface
+Access,access_api,assign_access_group_policy,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.21 C/W PUT /api/v1/developer/user_groups/:id/access_policies edit:user planned surface
+Access,access_api,list_access_group_policies,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.22 B/R GET /api/v1/developer/user_groups/:id/access_policies view:user planned surface
+Access,access_api,delete_access_user,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.23 C/W DELETE /api/v1/developer/users/:id edit:user planned surface
+Access,access_api,search_access_users,read,planned,docs/api-specs/unifi-access-api-spec.md,§3.24 B/R GET /api/v1/developer/users/search view:user planned surface
+Access,access_api,assign_access_user_touch_pass,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.25 C/W PUT /api/v1/developer/users/:user_id/touch_passes/:touch_pass_id edit:user planned surface
+Access,access_api,unassign_access_user_touch_pass,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.26 C/W DELETE /api/v1/developer/users/:user_id/touch_passes/:touch_pass_id edit:user planned surface
+Access,access_api,batch_access_assign_touch_passes,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.27 C/W PUT /api/v1/developer/users/touch_passes/assign edit:user planned surface
+Access,access_api,assign_access_user_plates,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.28 C/W PUT /api/v1/developer/users/:id/license_plates edit:user planned surface
+Access,access_api,unassign_access_user_plates,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.29 C/W DELETE /api/v1/developer/users/:user_id/license_plates/:license_plate_id edit:user planned surface
+Access,access_api,upload_access_user_picture,write,planned,docs/api-specs/unifi-access-api-spec.md,§3.30 C/W POST /api/v1/developer/users/:id/avatar edit:user planned surface
+Access,access_api,create_access_visitor,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.2 C/W POST /api/v1/developer/visitors edit:visitor planned surface
+Access,access_api,get_access_visitor,read,planned,docs/api-specs/unifi-access-api-spec.md,§4.3 B/R GET /api/v1/developer/visitors/:id view:visitor planned surface
+Access,access_api,list_access_visitors,read,planned,docs/api-specs/unifi-access-api-spec.md,§4.4 B/R GET /api/v1/developer/visitors view:visitor planned surface
+Access,access_api,update_access_visitor,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.5 C/W PUT /api/v1/developer/visitors/:id edit:visitor planned surface
+Access,access_api,delete_access_visitor,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.6 C/W DELETE /api/v1/developer/visitors/:id edit:visitor planned surface
+Access,access_api,assign_access_visitor_nfc_card,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.7 C/W PUT /api/v1/developer/visitors/:id/nfc_cards edit:visitor planned surface
+Access,access_api,unassign_access_visitor_nfc_card,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.8 C/W PUT /api/v1/developer/visitors/:id/nfc_cards/delete edit:visitor planned surface
+Access,access_api,assign_access_visitor_pin,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.9 C/W PUT /api/v1/developer/visitors/:id/pin_codes edit:visitor planned surface
+Access,access_api,unassign_access_visitor_pin,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.10 C/W DELETE /api/v1/developer/visitors/:id/pin_codes edit:visitor planned surface
+Access,access_api,assign_access_visitor_qr,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.11 C/W PUT /api/v1/developer/visitors/:id/qr_codes edit:visitor planned surface
+Access,access_api,unassign_access_visitor_qr,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.12 C/W DELETE /api/v1/developer/visitors/:id/qr_codes edit:visitor planned surface
+Access,access_api,assign_access_visitor_plates,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.13 C/W PUT /api/v1/developer/visitors/:id/license_plates edit:visitor planned surface
+Access,access_api,unassign_access_visitor_plate,write,planned,docs/api-specs/unifi-access-api-spec.md,§4.14 C/W DELETE /api/v1/developer/visitors/:visitor_id/license_plates/:license_plate_id edit:visitor planned surface
+Access,access_api,create_access_policy,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.2 C/W POST /api/v1/developer/access_policies edit:policy planned surface
+Access,access_api,update_access_policy,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.3 C/W PUT /api/v1/developer/access_policies/:id edit:policy planned surface
+Access,access_api,delete_access_policy,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.4 C/W DELETE /api/v1/developer/access_policies/:id edit:policy planned surface
+Access,access_api,get_access_policy,read,planned,docs/api-specs/unifi-access-api-spec.md,§5.5 B/R GET /api/v1/developer/access_policies/:id view:policy planned surface
+Access,access_api,list_access_policies,read,planned,docs/api-specs/unifi-access-api-spec.md,§5.6 B/R GET /api/v1/developer/access_policies view:policy planned surface
+Access,access_api,create_access_holiday_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.8 C/W POST /api/v1/developer/access_policies/holiday_groups edit:policy planned surface
+Access,access_api,update_access_holiday_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.9 C/W PUT /api/v1/developer/access_policies/holiday_groups/:id edit:policy planned surface
+Access,access_api,delete_access_holiday_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.10 C/W DELETE /api/v1/developer/access_policies/holiday_groups/:id edit:policy planned surface
+Access,access_api,get_access_holiday_group,read,planned,docs/api-specs/unifi-access-api-spec.md,§5.11 B/R GET /api/v1/developer/access_policies/holiday_groups/:id view:policy planned surface
+Access,access_api,list_access_holiday_groups,read,planned,docs/api-specs/unifi-access-api-spec.md,§5.12 B/R GET /api/v1/developer/access_policies/holiday_groups view:policy planned surface
+Access,access_api,create_access_schedule,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.14 C/W POST /api/v1/developer/access_policies/schedules edit:policy planned surface
+Access,access_api,update_access_schedule,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.15 C/W PUT /api/v1/developer/access_policies/schedules/:id edit:policy planned surface
+Access,access_api,get_access_schedule,read,planned,docs/api-specs/unifi-access-api-spec.md,§5.16 B/R GET /api/v1/developer/access_policies/schedules/:id view:policy planned surface
+Access,access_api,list_access_schedules,read,planned,docs/api-specs/unifi-access-api-spec.md,§5.17 B/R GET /api/v1/developer/access_policies/schedules view:policy planned surface
+Access,access_api,delete_access_schedule,write,planned,docs/api-specs/unifi-access-api-spec.md,§5.18 C/W DELETE /api/v1/developer/access_policies/schedules/:id edit:policy planned surface
+Access,access_api,,write,excluded,docs/api-specs/unifi-access-api-spec.md,§6.1 X/W POST /api/v1/developer/credentials/pin_codes view:credential PIN generation returns a secret
+Access,access_api,enroll_access_nfc_card,write,planned,docs/api-specs/unifi-access-api-spec.md,§6.2 C/W POST /api/v1/developer/credentials/nfc_cards/sessions edit:credential planned surface
+Access,access_api,get_access_nfc_enrollment,read,planned,docs/api-specs/unifi-access-api-spec.md,§6.3 B/R GET /api/v1/developer/credentials/nfc_cards/sessions/:id edit:credential planned surface
+Access,access_api,delete_access_nfc_enrollment,write,planned,docs/api-specs/unifi-access-api-spec.md,§6.4 C/W DELETE /api/v1/developer/credentials/nfc_cards/sessions/:id edit:credential planned surface
+Access,access_api,get_access_nfc_card,read,planned,docs/api-specs/unifi-access-api-spec.md,§6.7 B/R GET /api/v1/developer/credentials/nfc_cards/tokens/:token view:credential planned surface
+Access,access_api,list_access_nfc_cards,read,planned,docs/api-specs/unifi-access-api-spec.md,§6.8 B/R GET /api/v1/developer/credentials/nfc_cards/tokens view:credential planned surface
+Access,access_api,delete_access_nfc_card,write,planned,docs/api-specs/unifi-access-api-spec.md,§6.9 C/W DELETE /api/v1/developer/credentials/nfc_cards/tokens/:token edit:credential planned surface
+Access,access_api,update_access_nfc_card,write,planned,docs/api-specs/unifi-access-api-spec.md,§6.10 C/W PUT /api/v1/developer/credentials/nfc_cards/tokens/:token edit:credential planned surface
+Access,access_api,list_access_touch_passes,read,planned,docs/api-specs/unifi-access-api-spec.md,§6.12 B/R GET /api/v1/developer/credentials/touch_passes view:credential planned surface
+Access,access_api,search_access_touch_passes,read,planned,docs/api-specs/unifi-access-api-spec.md,§6.13 B/R GET /api/v1/developer/credentials/touch_passes/search view:credential planned surface
+Access,access_api,list_access_assignable_touch_passes,read,planned,docs/api-specs/unifi-access-api-spec.md,§6.14 B/R GET /api/v1/developer/credentials/touch_passes/assignable view:credential planned surface
+Access,access_api,update_access_touch_pass,write,planned,docs/api-specs/unifi-access-api-spec.md,§6.15 C/W PUT /api/v1/developer/credentials/touch_passes/:id edit:credential planned surface
+Access,access_api,get_access_touch_pass,read,planned,docs/api-specs/unifi-access-api-spec.md,§6.16 B/R GET /api/v1/developer/credentials/touch_passes/:id view:credential planned surface
+Access,access_api,,write,excluded,docs/api-specs/unifi-access-api-spec.md,§6.17 X/W POST /api/v1/developer/credentials/touch_passes edit:credential Touch Pass purchase/payment
+Access,access_api,,read,excluded,docs/api-specs/unifi-access-api-spec.md,§6.18 X/R GET /api/v1/developer/credentials/qr_codes/download/:visitor_id view:credential QR credential export
+Access,access_api,import_access_nfc_cards,write,planned,docs/api-specs/unifi-access-api-spec.md,§6.19 C/W POST /api/v1/developer/credentials/nfc_cards/import edit:credential planned surface
+Access,access_api,get_access_door_group_topology,read,planned,docs/api-specs/unifi-access-api-spec.md,§7.1 B/R GET /api/v1/developer/door_groups/topology view:space planned surface
+Access,access_api,create_access_door_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§7.2 C/W POST /api/v1/developer/door_groups edit:space planned surface
+Access,access_api,get_access_door_group,read,planned,docs/api-specs/unifi-access-api-spec.md,§7.3 B/R GET /api/v1/developer/door_groups/:id view:space planned surface
+Access,access_api,update_access_door_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§7.4 C/W PUT /api/v1/developer/door_groups/:id edit:space planned surface
+Access,access_api,list_access_door_groups,read,planned,docs/api-specs/unifi-access-api-spec.md,§7.5 B/R GET /api/v1/developer/door_groups view:space planned surface
+Access,access_api,delete_access_door_group,write,planned,docs/api-specs/unifi-access-api-spec.md,§7.6 C/W DELETE /api/v1/developer/door_groups/:id edit:space planned surface
+Access,access_api,get_access_door,read,planned,docs/api-specs/unifi-access-api-spec.md,§7.7 B/R GET /api/v1/developer/doors/:id view:space planned surface
+Access,access_api,list_access_doors,read,planned,docs/api-specs/unifi-access-api-spec.md,§7.8 B/R GET /api/v1/developer/doors view:space planned surface
+Access,access_api,unlock_access_door,write,planned,docs/api-specs/unifi-access-api-spec.md,§7.9 C/W PUT /api/v1/developer/doors/:id/unlock edit:space planned surface
+Access,access_api,set_access_door_lock_rule,write,planned,docs/api-specs/unifi-access-api-spec.md,§7.10 C/W PUT /api/v1/developer/doors/:id/lock_rule edit:space planned surface
+Access,access_api,get_access_door_lock_rule,read,planned,docs/api-specs/unifi-access-api-spec.md,§7.11 B/R GET /api/v1/developer/doors/:id/lock_rule view:space planned surface
+Access,access_api,set_access_door_emergency_status,write,planned,docs/api-specs/unifi-access-api-spec.md,§7.12 C/W PUT /api/v1/developer/doors/settings/emergency edit:space planned surface
+Access,access_api,get_access_door_emergency_status,read,planned,docs/api-specs/unifi-access-api-spec.md,§7.13 B/R GET /api/v1/developer/doors/settings/emergency view:space planned surface
+Access,access_api,list_access_devices,read,planned,docs/api-specs/unifi-access-api-spec.md,§8.1 B/R GET /api/v1/developer/devices view:device planned surface
+Access,access_api,get_access_device_methods,read,planned,docs/api-specs/unifi-access-api-spec.md,§8.2 B/R GET /api/v1/developer/devices/:device_id/settings view:device planned surface
+Access,access_api,update_access_device_methods,write,planned,docs/api-specs/unifi-access-api-spec.md,§8.3 C/W PUT /api/v1/developer/devices/:device_id/settings edit:device planned surface
+Access,access_api,trigger_access_doorbells,write,planned,docs/api-specs/unifi-access-api-spec.md,§8.4 C/W POST /api/v1/developer/devices/:device_id/doorbell edit:device planned surface
+Access,access_api,list_access_system_logs,read,planned,docs/api-specs/unifi-access-api-spec.md,§9.2 B/R POST /api/v1/developer/system/logs view:system_log planned surface
+Access,access_api,export_access_system_logs,read,planned,docs/api-specs/unifi-access-api-spec.md,§9.3 B/R POST /api/v1/developer/system/logs/export view:system_log planned surface
+Access,access_api,get_access_log_resource,read,planned,docs/api-specs/unifi-access-api-spec.md,§9.4 B/R GET api/v1/developer/system/logs/resource/:id view:system_log planned surface
+Access,access_api,get_access_log_static_resource,read,planned,docs/api-specs/unifi-access-api-spec.md,§9.5 B/R GET api/v1/developer/system/static/:path view:system_log planned surface
+Access,access_api,send_access_identity_invitations,write,planned,docs/api-specs/unifi-access-api-spec.md,§10.1 C/W POST /api/v1/developer/users/identity/invitations edit:user planned surface
+Access,access_api,list_access_available_resources,read,planned,docs/api-specs/unifi-access-api-spec.md,§10.2 B/R GET /api/v1/developer/users/identity/assignments view:user planned surface
+Access,access_api,assign_access_user_resources,write,planned,docs/api-specs/unifi-access-api-spec.md,§10.3 C/W POST /api/v1/developer/users/:id/identity/assignments edit:user planned surface
+Access,access_api,list_access_user_resources,read,planned,docs/api-specs/unifi-access-api-spec.md,§10.4 B/R GET /api/v1/developer/users/:id/identity/assignments view:user planned surface
+Access,access_api,assign_access_group_resources,write,planned,docs/api-specs/unifi-access-api-spec.md,§10.5 C/W POST /api/v1/developer/user_groups/:id/identity/assignments edit:user planned surface
+Access,access_api,list_access_group_resources,read,planned,docs/api-specs/unifi-access-api-spec.md,§10.6 B/R GET /api/v1/developer/user_groups/:id/identity/assignments view:user planned surface
+Access,access_api,watch_access_notifications,read,design,docs/api-specs/unifi-access-api-spec.md,§11.1 D/R GET /api/v1/developer/devices/notifications view:device planned surface
+Access,access_api,,n/a,design,docs/api-specs/unifi-access-api-spec.md,"§11.2 D  — — event catalog, no request"
+Access,access_api,list_access_webhooks,read,design,docs/api-specs/unifi-access-api-spec.md,§11.3 D/R GET /api/v1/developer/webhooks/endpoints view:webhook planned surface
+Access,access_api,create_access_webhook,write,design,docs/api-specs/unifi-access-api-spec.md,§11.4 D/W POST /api/v1/developer/webhooks/endpoints edit:webhook planned surface
+Access,access_api,update_access_webhook,write,design,docs/api-specs/unifi-access-api-spec.md,§11.5 D/W PUT /api/v1/developer/webhooks/endpoints/:id edit:webhook planned surface
+Access,access_api,delete_access_webhook,write,design,docs/api-specs/unifi-access-api-spec.md,§11.6 D/W DELETE /api/v1/developer/webhooks/endpoints/:id edit:webhook planned surface
+Access,access_api,,n/a,design,docs/api-specs/unifi-access-api-spec.md,"§11.7 D POST Your webhook endpoint — inbound callback, not a console tool"
+Access,access_api,,write,excluded,docs/api-specs/unifi-access-api-spec.md,§12.1 X/W POST /api/v1/developer/api_server/certificates edit:api_server certificate upload changes trust
+Access,access_api,,write,excluded,docs/api-specs/unifi-access-api-spec.md,§12.2 X/W DELETE /api/v1/developer/api_server/certificates edit:api_server certificate deletion changes trust

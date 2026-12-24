@@ -18,7 +18,7 @@ The roadmap preserves the current Network and Site Manager baseline while adding
 - native Protect API coverage — complete through v7.3.68/v7.3.70 (v6-era surface plus the 39-operation v7 expansion, §2.3, §4.5a); write paths await hardware verification
 - API-spec alignment: codebase and docs pinned to current official specs (Network v11.0.97, Protect v7.3.70) with a repeatable diff/audit workflow, re-run quarterly (§2.3)
 - UniFi Network 11 / UniFi OS 6 compatibility — **in progress** (Phase 8, §4): compatible per released documentation; USG-gating detection, the compatibility doc, and the N1/N3 doc-only halves landed 2026-10-27; two platform-level breaks (USG gateways, the standalone Network Application Server) and four items still need a live-controller test before "full support" can be claimed
-- Access API expansion — **blocked** (no official spec published as of 2026-10-27)
+- Standalone Access API — [actionable, 0/109 implemented](#2026-12-24-product-coverage)
 - multi-controller / multi-site orchestration
 - dry-run / change-safe execution
 - tool-level RBAC
@@ -106,7 +106,7 @@ Describe how to execute the plan without losing sight of the current production 
 | Tagged MACs | Complete | Device tag CRUD on legacy `rest/tag` (local only) |
 | Device Migration | Complete | Move between sites (`move-device`), migrate to another controller (`migrate` / `cancel-migrate`); local only |
 | Protect | Complete (v7.3.68, mock-tested) | Cameras, devices, NVR, views, events, MCP resources, plus the v7 surface (Phase 5a): arm profiles/alarm control, sirens, speakers, fobs, relays, bridges, link stations, alarm hubs, users, POS ingestion. Write paths await hardware verification |
-| Mobility / InnerSpace / Carrier Fabric | Complete (mock-tested) | Phase 6: 8 + 6 + 11 tools over the Site Manager client and Cloud Connector proxy |
+| Mobility / InnerSpace / Carrier Fabric | Named tools (mock-tested); InnerSpace parameters partial | Phase 6: 8 + 6 + 11 tools over the Site Manager client and Cloud Connector proxy |
 | Fleet | Complete | Per-call `controller` routing, Postgres controller registry, shared connection pool, Redis read cache, several replicas, workers and `fleet_*` tools, hardening (fleet Phases 0–5); cloud-account discovery deferred |
 | A2A | Complete | Agent card, discovery, delegation, playbooks; `/a2a/*` served behind bearer auth |
 | Access controls | Complete | Bearer auth on network transports, roles over risk tiers with server-issued tokens (fleet Phase 2b), `UNIFI_READ_ONLY`, `UNIFI_DRY_RUN`, `UNIFI_PROFILE` (network, devices, security, system, minimal, protect), `confirm=True` and `dry_run` on every write tool |
@@ -116,10 +116,10 @@ Describe how to execute the plan without losing sight of the current production 
 
 - Traffic flow historical trends and streaming are not feasible under the current v2 cap and remain documented as unsupported.
 - Traffic Route writes are not available until the v2 write path is verified on real hardware.
-- Access API is not yet implemented. **Blocked upstream**: no official Access spec exists as of 2026-10-27 (`developer.ui.com/access/` returns 404; the API does not appear in the developer portal index).
+- Access is not implemented. The [official reference](docs/api-specs/README.md) documents standalone console support independently of the developer portal.
 - Multi-controller orchestration: fleet Phases 0–5 shipped; discovering the consoles behind a cloud account is deferred until per-console routing exists (`docs/FLEET_SCALING_PLAN.md` Phase 4b).
 - The Redis webhook event bus is implemented: verified webhook deliveries on `POST /webhooks/unifi` are published to `unifi:webhooks:v1:events` after local handlers run, with origin deduplication and graceful Redis outage handling (`src/fleet/bus.py`, `src/webhooks/receiver.py`, `WEBHOOK_SETUP.md`).
-- Tool profiles exist for network, devices, security, system, minimal, and protect; access, talk, and drive profiles remain blocked — no published spec exists for any of them as of 2026-10-27 (`developer.ui.com/access|talk|drive/` all 404).
+- Tool profiles exist for network, devices, security, system, minimal, and protect. Access is planned; Talk and Drive remain pending vendor specifications per the 2026-10-27 audit.
 - **UniFi Network 11 / UniFi OS 6 support is not yet claimed.** Per the 2026-10-22 audit (§2.4) the server is compatible with Network 11.0.83 per released documentation. USG-gated controllers are now flagged automatically in `fleet_health` (landed 2026-10-27); the standalone-Network-Application-Server break has no API signal to auto-detect and needs operator labelling instead. Four items still need a live-controller test before full support can be claimed. Phase 8 (§4) carries the remaining work; the honest current claim is "compatible per released documentation, with four items pending live verification".
 
 ### 2.3 API specification baseline (audited 2026-09-26, re-audited 2026-10-27)
@@ -137,7 +137,7 @@ Findings from the Network v11.0.97 / Protect v7.3.70 re-audit (2026-10-27, routi
 
 - **Network Integration API remains endpoint-stable**: still 73 operations across 44 paths, zero added/removed. Two optional fields appeared: `reportFlowEnabled` (boolean, defaults `true`) on the `/v1/sites/{siteId}/firewall/policies` create/read/patch schemas, and a new `DISABLED` enum value on the read-only `Wireless radio overview` schema's `txPowerMode` field. **Neither is implementable right now without a live controller**: this server's firewall-policy CRUD (`src/tools/firewall_policies.py`) and AP radio configuration (`src/tools/device_control.py`'s `set_ap_radio_channel`) deliberately call the v2 local API and the legacy `rest/device` endpoint respectively, not the public Integration API paths these two fields belong to — so the Integration API's own schema addition doesn't confirm the v2/legacy endpoints accept or return the same field. Recorded as a documented, deferred capability (see §2.2) rather than coded blind. `docs/UNIFI_API.md` bumped to v11.0.97 header/version-history; `scripts/update-api-docs.js` pins bumped to match.
 - **Protect unchanged**: v7.3.70 vs the pinned v7.3.68 snapshot — same 74 operations, 55 paths, 302 schemas, zero property-level diffs. No doc or pin changes needed beyond recording the reconfirmation.
-- No new top-level API products appeared (Mobility/InnerSpace/Carrier Fabric unchanged; `developer.ui.com/access/`, `/talk/`, `/drive/` still all 404 — Access/Talk/Drive profiles in §2.2 remain blocked on an upstream spec that does not exist yet).
+- No new top-level API products appeared in that portal audit (Mobility/InnerSpace/Carrier Fabric unchanged). The separate Access PDF supersedes the portal finding for Access; see the 2026-12-24 matrix.
 
 ### 2.4 UniFi Network 11 / UniFi OS 6 compatibility baseline (audited 2026-10-22)
 
@@ -195,7 +195,7 @@ The audited commit is an ancestor of the current `main`, and `git diff b4f4f1d..
 | ID | Gap | Priority | Outcome |
 |---|---|---:|---|
 | G1 | Protect API | Highest | v6 surface native (cameras, NVR, viewers, events); **v7.3.68 expansion complete** (39 ops, §4.5a) |
-| G2 | Access API | Highest | Doors, credentials, visitors, and policy support — **blocked: no official spec published as of 2026-10-27** |
+| G2 | Access API | Highest | Standalone console support — actionable; client foundation and reads first |
 | G3 | Multi-controller orchestration | Highest | Single-server fleet operations across controllers |
 | G4 | Protect v7 expansion | High | Arm profiles/alarm control, sirens, speakers, fobs, relays, bridges, link stations, alarm hubs, users, POS ingestion |
 | G5 | Mobility API | Medium | Workspace/device/client config for UniFi Mobility |
@@ -408,7 +408,7 @@ So a fleet whose base is a cloud type can *route* to a registered local gateway,
 - Ops: device configuration (3), workspaces (2), devices (2), clients (1)
 - Deliverables: ~~`src/api/mobility_client.py`~~ tools reuse `SiteManagerClient` (zero new transport — deviation from plan, recorded here), `src/models/mobility.py`, `src/tools/mobility.py` (8 tools), docs section, 20 mocked tests — done
 
-#### 6.2 InnerSpace v1.3.23 (6 operations) — **done (2026-09-27)**
+#### 6.2 InnerSpace v1.3.23 (6 operations) — tools added 2026-09-27; parameter work pending
 
 - Served via the **Cloud Connector proxy** pattern already used for Network/Protect proxying (`/v1/connector/consoles/{consoleId}/proxy/innerspace/integration`)
 - Indoor-location/analytics data (per spec tags); read-oriented surface
@@ -425,7 +425,7 @@ So a fleet whose base is a cloud type can *route* to a registered local gateway,
 - Each domain ships behind its own tool exposure profile (extends P7)
 - All writes respect `UNIFI_READ_ONLY`, `confirm=True`, dry-run, and audit
 - Docs separate implemented vs planned per domain; spec snapshots pinned in `scripts/`
-- Access API remains parked until Ubiquiti publishes a spec; if it appears, it slots into Phase 5/6 ahead of or alongside these domains
+- Standalone Access follows the [2026-12-24 delivery order](#2026-12-24-product-coverage); do not route it through the cloud client.
 
 ---
 
@@ -602,7 +602,7 @@ Live-hardware verification of Protect 7.4.96 writes and Network 11 stats payload
 | v0.2.5 | Earlier release | Tag `v0.2.5`; `v0.2.6` exists only on `batch2-review*` branches, not `main` |
 | v1.0.0 | Phase 5 | Enterprise scale & operational excellence |
 | v0.7.0 | Post-release increments | **Released 2026-10-29**: Phase 8 code/doc halves (N3 caveat in the stats tool output, N1 doc steering, N6 USG gating), the 10.6.109 live-controller baseline evidence and the early N1 answer (`.analysis-reports/live-controller-10.6-baseline-2026-10-29/`), local-build deployment paths, native MCP prompts, live A2A capabilities, Redis webhook event bus, `UNIFI_MIXED_MODE`, and the converge-and-idempotence playbook test. Breaking: `list_top_applications` / `get_speed_test_history` / `get_historical_stats` return dicts |
-| v0.7.1+ | Later increments | Access API if/when Ubiquiti publishes a spec; remaining Phase 5 items; Phase 8's verification half (N1–N4 on a Network 11 controller, checklist step 5's UI capture, N5's URL-source field name, N1's deprecation decision) |
+| v0.7.1+ | Later increments | Standalone Access API per the 2026-12-24 plan; remaining Phase 5 items; Phase 8's verification half (N1–N4 on a Network 11 controller, checklist step 5's UI capture, N5's URL-source field name, N1's deprecation decision) |
 
 ---
 
@@ -737,3 +737,197 @@ repairs within the documented cooperative contract, found no new blocker in
 mode/profile discovery, wrapper authorization, prompt purity or resource
 compatibility, and retained EV-11 as a P1 hard-deadline design gap. This is
 review evidence, not lab interoperability or a release approval.
+
+## 2026-12-24 product coverage
+
+Basis: v0.14.0 (`e7029eb2`), [vendor references](docs/api-specs/README.md) received 2026-12-23. Counts below compare named tools with documented operations, not live behavior, active profiles or full schema compatibility. No runtime changes. [COVERAGE_MATRIX.csv](COVERAGE_MATRIX.csv) tracks these products by operation, replacing the old Access path-only inventory. Do not count planned, design or excluded rows as tools.
+
+### Mobility v1.0.0 — 8/8 in source
+
+[Mobility tools](src/tools/mobility.py) use the Site Manager cloud API key. Paths below follow `/v1/mobility/workspaces`; `W` in the path denotes `{workspaceID}` and `D` denotes `{deviceID}`. All three PUT tools require confirmation for execution and support `dry_run`.
+
+| Method and suffix | Kind | Existing tool | Inputs beyond IDs |
+| --- | --- | --- | --- |
+| GET (base) | Read | `list_mobility_workspaces` | None |
+| GET /W/admins | Read | `list_mobility_workspace_admins` | None |
+| GET /W/devices | Read | `list_mobility_devices` | limit, offset |
+| GET /W/devices/D | Read | `get_mobility_device` | None |
+| GET /W/devices/D/clients | Read | `list_mobility_device_clients` | limit, offset |
+| PUT /W/devices/D | Write | `update_mobility_device` | name |
+| PUT /W/devices/D/network | Write | `update_mobility_device_network` | LAN and DHCP settings |
+| PUT /W/devices/D/wireless | Write | `update_mobility_device_wireless` | SSID and secret input |
+
+The direct deployment reportedly lists only five reads. [Registration](src/tool_registry.py) skips mutating tools when `settings.read_only` is true; that is a hypothesis, not a deployment finding. Record the image revision, API mode, `UNIFI_PROFILE`, effective `UNIFI_READ_ONLY`, caller role and any gateway allowlist without dumping environment values. Compare all pages of authenticated `tools/list` directly and through the gateway with an isolated same-revision registration test in both modes. Verify the three write schemas and mocked dry runs, not real changes. Elvis decides whether to expose writes; do not relax policy to test discovery.
+
+Quarterly and before each release or vendor update, diff both cloud snapshots against Ubiquiti's current specifications by method, path, arguments, required fields, media types and response envelopes. Retain versioned pins, test drift and update this matrix in the same PR.
+
+### InnerSpace v1.3.23 — 6/6 GET tools, four parameter gaps
+
+[InnerSpace tools](src/tools/innerspace.py) use the cloud key and Cloud Connector console ID. These read paths follow `/v1/connector/consoles/{consoleId}/proxy/innerspace/integration/v1/`.
+
+| GET suffix | Existing tool | Query or path coverage |
+| --- | --- | --- |
+| `access_points` | `list_innerspace_access_points` | Missing optional `siteId` |
+| `floor_plans` | `list_innerspace_floor_plans` | Missing optional `siteId` |
+| `inventory` | `list_innerspace_inventory` | Missing optional `siteId` |
+| `switches` | `list_innerspace_switches` | `site_id` → `siteId` present |
+| `project` | `get_innerspace_project` | Missing optional `mode` (vendor default `3D`) |
+| `assets/{planId}/{filename}` | `download_innerspace_asset` | Both path inputs present |
+
+Next PR: mirror switches with `site_id: str | None = None` on the three lists and `mode: Literal["3D", "2D"] | None = None` on project. Omit unset keys, reject invalid modes before I/O, and test both modes, exact `siteId` serialization, omission and unchanged paths in `tests/unit/tools/test_innerspace.py`. Update descriptions and parameter coverage, not the tool count.
+
+Separate contract tests are needed: `_extract_collection` accepts lists or `data`, but the spec uses `access_points`, `floor_plans`, `devices` and `switches`. A valid result may look empty. [Models](src/models/innerspace.py) permit extras and do not type the project’s nested shapes, plans, products, wall types, attenuation types and project data. [SiteManagerClient.get](src/api/site_manager_client.py) parses JSON while assets specify JPEG/PNG. Test named envelopes, empty vs malformed responses, nested data and bounded binary handling before calling this schema-complete.
+
+### Standalone Access — actionable, 0/109 implemented
+
+The [official PDF](https://assets.identity.ui.com/unifi-access/api_reference.pdf) and [sanitized conversion](docs/api-specs/unifi-access-api-spec.md#operation-index) supersede the portal-only assessment. No generic proxy, Network access control or role check counts as Access coverage. Site Manager v1.0 lacks the Fabric/People/Roles/Identity endpoints needed for Fabric/ZTNA orchestration; that remains upstream-blocked, distinct from Carrier Fabric. SCIM provisioning is a separate slice, not an Access endpoint.
+
+| Reference group | Sections counted |
+| --- | ---: |
+| §3 Users and groups | 29 |
+| §4 Visitors | 13 |
+| §5 Policies, holidays and schedules | 15 |
+| §6 Credentials (omit schema and flowchart sections) | 16 |
+| §7 Spaces and doors | 13 |
+| §8 Devices | 4 |
+| §9 System logs | 4 |
+| §10 UniFi Identity resources | 6 |
+| §11 Notifications and webhooks | 7 |
+| §12 API-server certificates | 2 |
+| Total | 109 |
+
+#### Delivery order and acceptance
+
+Estimates are engineering days before hardware scheduling. Phase A underpins every tool. B precedes C within each resource group. D is design only; X is excluded by design.
+
+1. A — client and auth (0 operations, 3–5 days). Add opt-in Access settings, a secret token from Access Settings and a `Settings` path helper for `https://<console>:12445/api/v1/developer/`. Send Bearer auth only to that console. Follow [TLS policy](src/config/config.py): verify by default, support a trusted local CA for self-signed consoles, never silently downgrade or follow cross-host redirects. Require the listed permission key even for reads using edit scope. Mock TLS, absent configuration, scope failures, timeouts and application errors before registration.
+2. B — 40 reads (10–15 days). Start with users/groups and visitors, then policies, schedules and holidays; credentials metadata; spaces, devices, logs and Identity resources. Test each group against sanitized examples, sparse responses, empty pages, boundaries and permission failures. Treat §§9.2–9.3 as read-only POST queries; cap export sizes and return only approved, redacted data. No arbitrary paths, URLs or credential material.
+3. C — 57 writes (20–30 days). Follow B's resource order, leaving physical actions until last. Test confirmed, denied, ambiguous, dry-run, duplicate and partial-result cases for each tool. Mock physical operations; require separate human approval for each live action. Document reversal or irreversibility before enabling writes.
+4. D — 7 design entries (3–5 days). Design bounded, cancellable WebSocket reads (§11.1), the event catalog (§11.2), webhook management (§§11.3–11.6) and inbound delivery (§11.7). No listener or endpoint registration in this phase. Elvis must choose an isolated receiver versus an existing trusted ingress. Require signature verification, timestamp/replay checks, rate and size limits, deduplication, destination allowlisting and secret isolation. The catalog and callback are not outbound tools.
+5. X — 5 excluded sections. No PIN generation returning a secret, QR credential download, Touch Pass purchase/payment or API-server certificate upload/delete. Never export credential secrets through related reads, logs, resources or previews.
+
+For every phase, run targeted mocked tests and sanitized contract fixtures, then `pytest tests/ -m "not integration" --cov=src --cov-fail-under=80`, `make lint`, `make typecheck`, `make docs-coverage` and `git diff --check`. Check registration, read-only filtering and tier snapshots. Update the API reference, skills, agent card, matrix and verified tool counts with each implementation; PRs must list covered, deferred and excluded sections and test evidence. No count increase for foundations or design. Mark implemented tools **implemented-needs-verification** until Elvis provides an approved standalone lab console. Record version, TLS and least-privilege scope, compare sanitized responses with fixtures, check pagination and denial paths, preview writes, then independently verify and reverse only explicitly approved test changes. Never test unlock or emergency actions on occupied sites.
+
+#### Rules for every Access matrix row
+
+Use the method and path suffix below with the Phase A prefix. Section numbers key the exact request and response tables in the conversion. R/W means semantic read/write, not HTTP verb. The last column names proposals, not registered tools. Use only the cited vendor sources; discovery indexes are not endpoint evidence.
+
+- Define operation-specific Pydantic v2 request and result models (`extra="forbid"`), explicit aliases and constrained enums/IDs, typed envelopes and lists. Project safe response fields before serialization; fail closed on incompatible shapes. No raw dict dispatch. Use opaque local references for credential inputs, including `:token`, and never log the resolved URL. Do not expose raw secrets, PINs, webhook headers, QR images or tokens in outputs, errors, fixtures, commits or audit logs. Use obviously fake fixtures.
+- Only §§3.5, 3.24, 4.4, 6.8, 6.12 and 9.2 expose `page_num`/`page_size`. Respect each section's bounds and query/body placement. Preserve documented filters (user keyword/status/admin, visitor status/keyword, pass status or search condition, log topic/time/actor); omit unset values. Do not invent paging for other rows. Limit batches and binary responses.
+- Check HTTP status and vendor `code` even on HTTP success. Distinguish invalid input, authentication, missing scope, not found, conflict, rate limit and transient failure. Map `CODE_OTHERS_UID_ADOPTED_NOT_SUPPORTED` to a non-retryable message: Identity Enterprise upgrade disables this standalone API; use the separate SCIM provisioning path. Never retry a mutation after an uncertain outcome.
+- Every write uses `@write_tool`, `confirm` and `dry_run`; preview without mutation. Resolve all targets before execution; on any missing, partial or ambiguous match stop and list safe candidates. Compare current state before updates, avoid duplicate assignments, reconcile per-target successes and failures before any retry. Audit actor, operation, safe target IDs and outcome only.
+- Remote unlock, temporary unlock rules, emergency, evacuation and lockdown changes require a second action-specific confirmation bound to the console, current state and explicit affected door IDs. Never permit wildcard or implicit bulk unlock. Reject stale previews and any console-wide operation whose affected doors cannot be enumerated and confirmed individually.
+
+#### Access operation matrix
+
+| § | Phase/kind | Method and suffix | Permission key | Proposed tool or reason |
+| --- | --- | --- | --- | --- |
+| 3.2 | C/W | `POST /users` | `edit:user` | `create_access_user` |
+| 3.3 | C/W | `PUT /users/:id` | `edit:user` | `update_access_user` |
+| 3.4 | B/R | `GET /users/:id` | `view:user` | `get_access_user` |
+| 3.5 | B/R | `GET /users` | `view:user` | `list_access_users` |
+| 3.6 | C/W | `PUT /users/:id/access_policies` | `edit:user` | `assign_access_user_policy` |
+| 3.7 | C/W | `PUT /users/:id/nfc_cards` | `edit:user` | `assign_access_user_nfc_card` |
+| 3.8 | C/W | `PUT /users/:id/nfc_cards/delete` | `edit:user` | `unassign_access_user_nfc_card` |
+| 3.9 | C/W | `PUT /users/:id/pin_codes` | `edit:user` | `assign_access_user_pin` |
+| 3.10 | C/W | `DELETE /users/:id/pin_codes` | `edit:user` | `unassign_access_user_pin` |
+| 3.11 | C/W | `POST /user_groups` | `edit:user` | `create_access_user_group` |
+| 3.12 | B/R | `GET /user_groups` | `view:user` | `list_access_user_groups` |
+| 3.13 | B/R | `GET /user_groups/:id` | `view:user` | `get_access_user_group` |
+| 3.14 | C/W | `PUT /user_groups/:id` | `edit:user` | `update_access_user_group` |
+| 3.15 | C/W | `DELETE /user_groups/:id` | `edit:user` | `delete_access_user_group` |
+| 3.16 | C/W | `POST /user_groups/:id/users` | `edit:user` | `assign_access_group_user` |
+| 3.17 | C/W | `POST /user_groups/:id/users/delete` | `edit:user` | `unassign_access_group_user` |
+| 3.18 | B/R | `GET /user_groups/:id/users` | `view:user` | `list_access_group_users` |
+| 3.19 | B/R | `GET /user_groups/:id/users/all` | `view:user` | `list_access_all_group_users` |
+| 3.20 | B/R | `GET /users/:id/access_policies` | `view:user` | `list_access_user_policies` |
+| 3.21 | C/W | `PUT /user_groups/:id/access_policies` | `edit:user` | `assign_access_group_policy` |
+| 3.22 | B/R | `GET /user_groups/:id/access_policies` | `view:user` | `list_access_group_policies` |
+| 3.23 | C/W | `DELETE /users/:id` | `edit:user` | `delete_access_user` |
+| 3.24 | B/R | `GET /users/search` | `view:user` | `search_access_users` |
+| 3.25 | C/W | `PUT /users/:user_id/touch_passes/:touch_pass_id` | `edit:user` | `assign_access_user_touch_pass` |
+| 3.26 | C/W | `DELETE /users/:user_id/touch_passes/:touch_pass_id` | `edit:user` | `unassign_access_user_touch_pass` |
+| 3.27 | C/W | `PUT /users/touch_passes/assign` | `edit:user` | `batch_access_assign_touch_passes` |
+| 3.28 | C/W | `PUT /users/:id/license_plates` | `edit:user` | `assign_access_user_plates` |
+| 3.29 | C/W | `DELETE /users/:user_id/license_plates/:license_plate_id` | `edit:user` | `unassign_access_user_plates` |
+| 3.30 | C/W | `POST /users/:id/avatar` | `edit:user` | `upload_access_user_picture` |
+| 4.2 | C/W | `POST /visitors` | `edit:visitor` | `create_access_visitor` |
+| 4.3 | B/R | `GET /visitors/:id` | `view:visitor` | `get_access_visitor` |
+| 4.4 | B/R | `GET /visitors` | `view:visitor` | `list_access_visitors` |
+| 4.5 | C/W | `PUT /visitors/:id` | `edit:visitor` | `update_access_visitor` |
+| 4.6 | C/W | `DELETE /visitors/:id` | `edit:visitor` | `delete_access_visitor` |
+| 4.7 | C/W | `PUT /visitors/:id/nfc_cards` | `edit:visitor` | `assign_access_visitor_nfc_card` |
+| 4.8 | C/W | `PUT /visitors/:id/nfc_cards/delete` | `edit:visitor` | `unassign_access_visitor_nfc_card` |
+| 4.9 | C/W | `PUT /visitors/:id/pin_codes` | `edit:visitor` | `assign_access_visitor_pin` |
+| 4.10 | C/W | `DELETE /visitors/:id/pin_codes` | `edit:visitor` | `unassign_access_visitor_pin` |
+| 4.11 | C/W | `PUT /visitors/:id/qr_codes` | `edit:visitor` | `assign_access_visitor_qr` |
+| 4.12 | C/W | `DELETE /visitors/:id/qr_codes` | `edit:visitor` | `unassign_access_visitor_qr` |
+| 4.13 | C/W | `PUT /visitors/:id/license_plates` | `edit:visitor` | `assign_access_visitor_plates` |
+| 4.14 | C/W | `DELETE /visitors/:visitor_id/license_plates/:license_plate_id` | `edit:visitor` | `unassign_access_visitor_plate` |
+| 5.2 | C/W | `POST /access_policies` | `edit:policy` | `create_access_policy` |
+| 5.3 | C/W | `PUT /access_policies/:id` | `edit:policy` | `update_access_policy` |
+| 5.4 | C/W | `DELETE /access_policies/:id` | `edit:policy` | `delete_access_policy` |
+| 5.5 | B/R | `GET /access_policies/:id` | `view:policy` | `get_access_policy` |
+| 5.6 | B/R | `GET /access_policies` | `view:policy` | `list_access_policies` |
+| 5.8 | C/W | `POST /access_policies/holiday_groups` | `edit:policy` | `create_access_holiday_group` |
+| 5.9 | C/W | `PUT /access_policies/holiday_groups/:id` | `edit:policy` | `update_access_holiday_group` |
+| 5.10 | C/W | `DELETE /access_policies/holiday_groups/:id` | `edit:policy` | `delete_access_holiday_group` |
+| 5.11 | B/R | `GET /access_policies/holiday_groups/:id` | `view:policy` | `get_access_holiday_group` |
+| 5.12 | B/R | `GET /access_policies/holiday_groups` | `view:policy` | `list_access_holiday_groups` |
+| 5.14 | C/W | `POST /access_policies/schedules` | `edit:policy` | `create_access_schedule` |
+| 5.15 | C/W | `PUT /access_policies/schedules/:id` | `edit:policy` | `update_access_schedule` |
+| 5.16 | B/R | `GET /access_policies/schedules/:id` | `view:policy` | `get_access_schedule` |
+| 5.17 | B/R | `GET /access_policies/schedules` | `view:policy` | `list_access_schedules` |
+| 5.18 | C/W | `DELETE /access_policies/schedules/:id` | `edit:policy` | `delete_access_schedule` |
+| 6.1 | X/W | `POST /credentials/pin_codes` | `view:credential` | PIN generation returns a secret |
+| 6.2 | C/W | `POST /credentials/nfc_cards/sessions` | `edit:credential` | `enroll_access_nfc_card` |
+| 6.3 | B/R | `GET /credentials/nfc_cards/sessions/:id` | `edit:credential` | `get_access_nfc_enrollment` |
+| 6.4 | C/W | `DELETE /credentials/nfc_cards/sessions/:id` | `edit:credential` | `delete_access_nfc_enrollment` |
+| 6.7 | B/R | `GET /credentials/nfc_cards/tokens/:token` | `view:credential` | `get_access_nfc_card` |
+| 6.8 | B/R | `GET /credentials/nfc_cards/tokens` | `view:credential` | `list_access_nfc_cards` |
+| 6.9 | C/W | `DELETE /credentials/nfc_cards/tokens/:token` | `edit:credential` | `delete_access_nfc_card` |
+| 6.10 | C/W | `PUT /credentials/nfc_cards/tokens/:token` | `edit:credential` | `update_access_nfc_card` |
+| 6.12 | B/R | `GET /credentials/touch_passes` | `view:credential` | `list_access_touch_passes` |
+| 6.13 | B/R | `GET /credentials/touch_passes/search` | `view:credential` | `search_access_touch_passes` |
+| 6.14 | B/R | `GET /credentials/touch_passes/assignable` | `view:credential` | `list_access_assignable_touch_passes` |
+| 6.15 | C/W | `PUT /credentials/touch_passes/:id` | `edit:credential` | `update_access_touch_pass` |
+| 6.16 | B/R | `GET /credentials/touch_passes/:id` | `view:credential` | `get_access_touch_pass` |
+| 6.17 | X/W | `POST /credentials/touch_passes` | `edit:credential` | Touch Pass purchase/payment |
+| 6.18 | X/R | `GET /credentials/qr_codes/download/:visitor_id` | `view:credential` | QR credential export |
+| 6.19 | C/W | `POST /credentials/nfc_cards/import` | `edit:credential` | `import_access_nfc_cards` |
+| 7.1 | B/R | `GET /door_groups/topology` | `view:space` | `get_access_door_group_topology` |
+| 7.2 | C/W | `POST /door_groups` | `edit:space` | `create_access_door_group` |
+| 7.3 | B/R | `GET /door_groups/:id` | `view:space` | `get_access_door_group` |
+| 7.4 | C/W | `PUT /door_groups/:id` | `edit:space` | `update_access_door_group` |
+| 7.5 | B/R | `GET /door_groups` | `view:space` | `list_access_door_groups` |
+| 7.6 | C/W | `DELETE /door_groups/:id` | `edit:space` | `delete_access_door_group` |
+| 7.7 | B/R | `GET /doors/:id` | `view:space` | `get_access_door` |
+| 7.8 | B/R | `GET /doors` | `view:space` | `list_access_doors` |
+| 7.9 | C/W | `PUT /doors/:id/unlock` | `edit:space` | `unlock_access_door` |
+| 7.10 | C/W | `PUT /doors/:id/lock_rule` | `edit:space` | `set_access_door_lock_rule` |
+| 7.11 | B/R | `GET /doors/:id/lock_rule` | `view:space` | `get_access_door_lock_rule` |
+| 7.12 | C/W | `PUT /doors/settings/emergency` | `edit:space` | `set_access_door_emergency_status` |
+| 7.13 | B/R | `GET /doors/settings/emergency` | `view:space` | `get_access_door_emergency_status` |
+| 8.1 | B/R | `GET /devices` | `view:device` | `list_access_devices` |
+| 8.2 | B/R | `GET /devices/:device_id/settings` | `view:device` | `get_access_device_methods` |
+| 8.3 | C/W | `PUT /devices/:device_id/settings` | `edit:device` | `update_access_device_methods` |
+| 8.4 | C/W | `POST /devices/:device_id/doorbell` | `edit:device` | `trigger_access_doorbells` |
+| 9.2 | B/R | `POST /system/logs` | `view:system_log` | `list_access_system_logs` |
+| 9.3 | B/R | `POST /system/logs/export` | `view:system_log` | `export_access_system_logs` |
+| 9.4 | B/R | `GET /system/logs/resource/:id` | `view:system_log` | `get_access_log_resource` |
+| 9.5 | B/R | `GET /system/static/:path` | `view:system_log` | `get_access_log_static_resource` |
+| 10.1 | C/W | `POST /users/identity/invitations` | `edit:user` | `send_access_identity_invitations` |
+| 10.2 | B/R | `GET /users/identity/assignments` | `view:user` | `list_access_available_resources` |
+| 10.3 | C/W | `POST /users/:id/identity/assignments` | `edit:user` | `assign_access_user_resources` |
+| 10.4 | B/R | `GET /users/:id/identity/assignments` | `view:user` | `list_access_user_resources` |
+| 10.5 | C/W | `POST /user_groups/:id/identity/assignments` | `edit:user` | `assign_access_group_resources` |
+| 10.6 | B/R | `GET /user_groups/:id/identity/assignments` | `view:user` | `list_access_group_resources` |
+| 11.1 | D/R | `GET /devices/notifications` | `view:device` | `watch_access_notifications` |
+| 11.2 | D | `—` | `—` | event catalog, no request |
+| 11.3 | D/R | `GET /webhooks/endpoints` | `view:webhook` | `list_access_webhooks` |
+| 11.4 | D/W | `POST /webhooks/endpoints` | `edit:webhook` | `create_access_webhook` |
+| 11.5 | D/W | `PUT /webhooks/endpoints/:id` | `edit:webhook` | `update_access_webhook` |
+| 11.6 | D/W | `DELETE /webhooks/endpoints/:id` | `edit:webhook` | `delete_access_webhook` |
+| 11.7 | D | `POST Your webhook endpoint` | `—` | inbound callback, not a console tool |
+| 12.1 | X/W | `POST /api_server/certificates` | `edit:api_server` | certificate upload changes trust |
+| 12.2 | X/W | `DELETE /api_server/certificates` | `edit:api_server` | certificate deletion changes trust |

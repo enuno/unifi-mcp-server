@@ -46,6 +46,8 @@ Fleet tools are built inside functions, not defined at module level, so the "eve
   - `settings.get_integration_path()` gives `/v1/...` for cloud-v1 and `/integration/v1/...` for cloud-ea.
 - Profiles: `UNIFI_PROFILE` has `mobility`, `innerspace` and `carrier` sets.
 
+InnerSpace lists (access points, floor plans, inventory and switches) accept optional `site_id` as the `siteId` query string. `get_innerspace_project` accepts optional `mode` (`3D` or `2D`). Reject other modes before I/O. Omit absent query keys; do not send a client-side default.
+
 ## Per-call routing
 
 Routing happens in the registry wrapper (`_make_tool_wrapper()` in `src/tool_registry.py`), not in tool bodies.

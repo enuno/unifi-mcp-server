@@ -83,6 +83,8 @@ The cloud modes do register the Site Manager, connector, Mobility,
 InnerSpace and Carrier Fabric tools, and those need
 `UNIFI_SITE_MANAGER_ENABLED=true` to run.
 
+For InnerSpace, use `console_id` from `list_hosts`. Filter access points, floor plans, inventory or switches with optional `site_id`. Ask `get_innerspace_project` for `mode` `2D` or `3D`, or omit it for the API default (`3D`).
+
 ## Step 3: Check the exposure profile
 
 Three settings narrow what the server registers. Read them off the card

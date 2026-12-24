@@ -167,6 +167,8 @@ class InnerSpaceSwitch(BaseModel):
 
 
 __all__ = [
+    "COLLECTION_SCHEMAS",
+    "PROJECT_SCHEMA",
     "InnerSpaceAccessPoint",
     "InnerSpaceFloorPlan",
     "InnerSpaceInventoryItem",

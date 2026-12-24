@@ -106,7 +106,7 @@ Describe how to execute the plan without losing sight of the current production 
 | Tagged MACs | Complete | Device tag CRUD on legacy `rest/tag` (local only) |
 | Device Migration | Complete | Move between sites (`move-device`), migrate to another controller (`migrate` / `cancel-migrate`); local only |
 | Protect | Complete (v7.3.68, mock-tested) | Cameras, devices, NVR, views, events, MCP resources, plus the v7 surface (Phase 5a): arm profiles/alarm control, sirens, speakers, fobs, relays, bridges, link stations, alarm hubs, users, POS ingestion. Write paths await hardware verification |
-| Mobility / InnerSpace / Carrier Fabric | Named tools (mock-tested); InnerSpace parameters partial | Phase 6: 8 + 6 + 11 tools over the Site Manager client and Cloud Connector proxy |
+| Mobility / InnerSpace / Carrier Fabric | Named tools (mock-tested); InnerSpace inputs covered | Phase 6: 8 + 6 + 11 tools over the Site Manager client and Cloud Connector proxy |
 | Fleet | Complete | Per-call `controller` routing, Postgres controller registry, shared connection pool, Redis read cache, several replicas, workers and `fleet_*` tools, hardening (fleet Phases 0–5); cloud-account discovery deferred |
 | A2A | Complete | Agent card, discovery, delegation, playbooks; `/a2a/*` served behind bearer auth |
 | Access controls | Complete | Bearer auth on network transports, roles over risk tiers with server-issued tokens (fleet Phase 2b), `UNIFI_READ_ONLY`, `UNIFI_DRY_RUN`, `UNIFI_PROFILE` (network, devices, security, system, minimal, protect), `confirm=True` and `dry_run` on every write tool |
@@ -408,11 +408,11 @@ So a fleet whose base is a cloud type can *route* to a registered local gateway,
 - Ops: device configuration (3), workspaces (2), devices (2), clients (1)
 - Deliverables: ~~`src/api/mobility_client.py`~~ tools reuse `SiteManagerClient` (zero new transport — deviation from plan, recorded here), `src/models/mobility.py`, `src/tools/mobility.py` (8 tools), docs section, 20 mocked tests — done
 
-#### 6.2 InnerSpace v1.3.23 (6 operations) — tools added 2026-09-27; parameter work pending
+#### 6.2 InnerSpace v1.3.23 (6 operations) — tools added 2026-09-27; inputs covered
 
 - Served via the **Cloud Connector proxy** pattern already used for Network/Protect proxying (`/v1/connector/consoles/{consoleId}/proxy/innerspace/integration`)
 - Indoor-location/analytics data (per spec tags); read-oriented surface
-- Deliverables: `src/models/innerspace.py`, `src/tools/innerspace.py` (6 read-only tools), docs section, 16 mocked tests — done
+- Deliverables: `src/models/innerspace.py`, `src/tools/innerspace.py` (6 read-only tools), docs section and mocked input tests
 
 #### 6.3 Carrier Fabric v1.0.0 (11 operations) — **done (2026-09-27)**
 
@@ -761,20 +761,20 @@ The direct deployment reportedly lists only five reads. [Registration](src/tool_
 
 Quarterly and before each release or vendor update, diff both cloud snapshots against Ubiquiti's current specifications by method, path, arguments, required fields, media types and response envelopes. Retain versioned pins, test drift and update this matrix in the same PR.
 
-### InnerSpace v1.3.23 — 6/6 GET tools, four parameter gaps
+### InnerSpace v1.3.23 — 6/6 GET tools, inputs covered
 
 [InnerSpace tools](src/tools/innerspace.py) use the cloud key and Cloud Connector console ID. These read paths follow `/v1/connector/consoles/{consoleId}/proxy/innerspace/integration/v1/`.
 
 | GET suffix | Existing tool | Query or path coverage |
 | --- | --- | --- |
-| `access_points` | `list_innerspace_access_points` | Missing optional `siteId` |
-| `floor_plans` | `list_innerspace_floor_plans` | Missing optional `siteId` |
-| `inventory` | `list_innerspace_inventory` | Missing optional `siteId` |
+| `access_points` | `list_innerspace_access_points` | `site_id` → `siteId` present |
+| `floor_plans` | `list_innerspace_floor_plans` | `site_id` → `siteId` present |
+| `inventory` | `list_innerspace_inventory` | `site_id` → `siteId` present |
 | `switches` | `list_innerspace_switches` | `site_id` → `siteId` present |
-| `project` | `get_innerspace_project` | Missing optional `mode` (vendor default `3D`) |
+| `project` | `get_innerspace_project` | Optional `mode`: `3D` (vendor default) or `2D` |
 | `assets/{planId}/{filename}` | `download_innerspace_asset` | Both path inputs present |
 
-Next PR: mirror switches with `site_id: str | None = None` on the three lists and `mode: Literal["3D", "2D"] | None = None` on project. Omit unset keys, reject invalid modes before I/O, and test both modes, exact `siteId` serialization, omission and unchanged paths in `tests/unit/tools/test_innerspace.py`. Update descriptions and parameter coverage, not the tool count.
+Mocked tests in `tests/unit/tools/test_innerspace.py` cover query serialization, omitted parameters and rejection of invalid modes before I/O. This does not verify live responses.
 
 Separate contract tests are needed: `_extract_collection` accepts lists or `data`, but the spec uses `access_points`, `floor_plans`, `devices` and `switches`. A valid result may look empty. [Models](src/models/innerspace.py) permit extras and do not type the project’s nested shapes, plans, products, wall types, attenuation types and project data. [SiteManagerClient.get](src/api/site_manager_client.py) parses JSON while assets specify JPEG/PNG. Test named envelopes, empty vs malformed responses, nested data and bounded binary handling before calling this schema-complete.
 

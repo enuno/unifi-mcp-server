@@ -11,7 +11,7 @@ gating. All tools are reads — no confirmation or dry_run handling.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from ..api.site_manager_client import SiteManagerClient
 from ..config import Settings
@@ -65,12 +65,15 @@ def _proxy_endpoint(console_id: str, path: str) -> str:
 
 
 @read_tool
-async def list_innerspace_access_points(console_id: str, settings: Settings) -> dict[str, Any]:
-    """List access points known to InnerSpace on a console.
+async def list_innerspace_access_points(
+    console_id: str, settings: Settings, site_id: str | None = None
+) -> dict[str, Any]:
+    """List InnerSpace access points, optionally filtered by site_id (siteId).
 
     Args:
         console_id: Cloud Connector console UUID (from ``list_hosts``)
         settings: Application settings
+        site_id: Optional UniFi site identifier
 
     Raises:
         ValueError: If the cloud API is not enabled or ``console_id`` is empty.
@@ -80,7 +83,10 @@ async def list_innerspace_access_points(console_id: str, settings: Settings) -> 
     console_id = _validate_uuid(console_id, "console_id")
 
     async with SiteManagerClient(settings) as client:
-        response = await client.get(_proxy_endpoint(console_id, "v1/access_points"))
+        response = await client.get(
+            _proxy_endpoint(console_id, "v1/access_points"),
+            params={"siteId": site_id} if site_id is not None else None,
+        )
 
     data = _extract_collection(response)
     access_points = [
@@ -95,12 +101,15 @@ async def list_innerspace_access_points(console_id: str, settings: Settings) -> 
 
 
 @read_tool
-async def list_innerspace_floor_plans(console_id: str, settings: Settings) -> dict[str, Any]:
-    """List InnerSpace floor plans on a console.
+async def list_innerspace_floor_plans(
+    console_id: str, settings: Settings, site_id: str | None = None
+) -> dict[str, Any]:
+    """List InnerSpace floor plans, optionally filtered by site_id (siteId).
 
     Args:
         console_id: Cloud Connector console UUID (from ``list_hosts``)
         settings: Application settings
+        site_id: Optional UniFi site identifier
 
     Raises:
         ValueError: If the cloud API is not enabled or ``console_id`` is empty.
@@ -110,7 +119,10 @@ async def list_innerspace_floor_plans(console_id: str, settings: Settings) -> di
     console_id = _validate_uuid(console_id, "console_id")
 
     async with SiteManagerClient(settings) as client:
-        response = await client.get(_proxy_endpoint(console_id, "v1/floor_plans"))
+        response = await client.get(
+            _proxy_endpoint(console_id, "v1/floor_plans"),
+            params={"siteId": site_id} if site_id is not None else None,
+        )
 
     data = _extract_collection(response)
     floor_plans = [
@@ -125,12 +137,15 @@ async def list_innerspace_floor_plans(console_id: str, settings: Settings) -> di
 
 
 @read_tool
-async def list_innerspace_inventory(console_id: str, settings: Settings) -> dict[str, Any]:
-    """List unplaced devices in InnerSpace inventory on a console.
+async def list_innerspace_inventory(
+    console_id: str, settings: Settings, site_id: str | None = None
+) -> dict[str, Any]:
+    """List unplaced InnerSpace devices, optionally filtered by site_id (siteId).
 
     Args:
         console_id: Cloud Connector console UUID (from ``list_hosts``)
         settings: Application settings
+        site_id: Optional UniFi site identifier
 
     Raises:
         ValueError: If the cloud API is not enabled or ``console_id`` is empty.
@@ -140,7 +155,10 @@ async def list_innerspace_inventory(console_id: str, settings: Settings) -> dict
     console_id = _validate_uuid(console_id, "console_id")
 
     async with SiteManagerClient(settings) as client:
-        response = await client.get(_proxy_endpoint(console_id, "v1/inventory"))
+        response = await client.get(
+            _proxy_endpoint(console_id, "v1/inventory"),
+            params={"siteId": site_id} if site_id is not None else None,
+        )
 
     data = _extract_collection(response)
     inventory = [
@@ -155,12 +173,15 @@ async def list_innerspace_inventory(console_id: str, settings: Settings) -> dict
 
 
 @read_tool
-async def get_innerspace_project(console_id: str, settings: Settings) -> dict[str, Any]:
-    """Get the InnerSpace project data for the integration on a console.
+async def get_innerspace_project(
+    console_id: str, settings: Settings, mode: Literal["3D", "2D"] | None = None
+) -> dict[str, Any]:
+    """Get the InnerSpace project in optional 3D or 2D mode (API default: 3D).
 
     Args:
         console_id: Cloud Connector console UUID (from ``list_hosts``)
         settings: Application settings
+        mode: Optional view, either 3D or 2D
 
     Raises:
         ValueError: If the cloud API is not enabled or ``console_id`` is empty.
@@ -169,8 +190,13 @@ async def get_innerspace_project(console_id: str, settings: Settings) -> dict[st
     logger = get_logger(__name__, settings.log_level)
     console_id = _validate_uuid(console_id, "console_id")
 
+    if mode is not None and mode not in ("3D", "2D"):
+        raise ValidationError("mode must be 3D or 2D")
     async with SiteManagerClient(settings) as client:
-        response = await client.get(_proxy_endpoint(console_id, "v1/project"))
+        response = await client.get(
+            _proxy_endpoint(console_id, "v1/project"),
+            params={"mode": mode} if mode is not None else None,
+        )
 
     project = InnerSpaceProject.model_validate(_extract_item(response))
     logger.info(sanitize_log_message(f"Retrieved InnerSpace project on console {console_id}"))

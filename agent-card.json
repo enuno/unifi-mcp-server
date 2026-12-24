@@ -11331,7 +11331,7 @@
       }
     },
     {
-      "description": "Get the InnerSpace project data for the integration on a console.",
+      "description": "Get the InnerSpace project in optional 3D or 2D mode (API default: 3D).",
       "examples": [
         {
           "arguments": {
@@ -11358,6 +11358,22 @@
             ],
             "default": null,
             "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "3D",
+                  "2D"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional view, either 3D or 2D"
           }
         },
         "required": [
@@ -17091,7 +17107,7 @@
       }
     },
     {
-      "description": "List access points known to InnerSpace on a console.",
+      "description": "List InnerSpace access points, optionally filtered by site_id (siteId).",
       "examples": [
         {
           "arguments": {
@@ -17118,6 +17134,18 @@
             ],
             "default": null,
             "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional UniFi site identifier"
           }
         },
         "required": [
@@ -17132,7 +17160,7 @@
       }
     },
     {
-      "description": "List InnerSpace floor plans on a console.",
+      "description": "List InnerSpace floor plans, optionally filtered by site_id (siteId).",
       "examples": [
         {
           "arguments": {
@@ -17159,6 +17187,18 @@
             ],
             "default": null,
             "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional UniFi site identifier"
           }
         },
         "required": [
@@ -17173,7 +17213,7 @@
       }
     },
     {
-      "description": "List unplaced devices in InnerSpace inventory on a console.",
+      "description": "List unplaced InnerSpace devices, optionally filtered by site_id (siteId).",
       "examples": [
         {
           "arguments": {
@@ -17200,6 +17240,18 @@
             ],
             "default": null,
             "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional UniFi site identifier"
           }
         },
         "required": [

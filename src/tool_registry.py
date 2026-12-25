@@ -16,7 +16,8 @@ import functools
 import inspect
 import time
 import types
-from typing import Annotated, Any, cast
+from contextvars import ContextVar
+from typing import Annotated, Any, Literal, cast
 
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_context
@@ -37,7 +38,7 @@ from .utils.validators import coerce_bool
 
 #: Type of the ``fresh`` argument cached read tools gain.
 FreshArg = Annotated[
-    bool,
+    bool | Literal["true", "false", "yes", "no", "1", "0"],
     Field(description="Skip cached results and read from the controller (refreshes the cache)."),
 ]
 
@@ -134,6 +135,9 @@ DESTRUCTIVE_TOOLS = frozenset(
 #: from tool names.
 TOOL_TIERS: dict[str, Tier] = {}
 
+# Request-local provenance, never accepted as a public tool argument.
+discovery_call: ContextVar[bool] = ContextVar("discovery_call", default=False)
+
 
 def tool_tier(fn: Any) -> Tier:
     """Return the risk tier of tool *fn*.
@@ -180,6 +184,28 @@ def _request_ids() -> tuple[str | None, str | None]:
     except RuntimeError:
         # A context without a session: the ids are simply not available.
         return None, None
+
+
+async def audit_discovery_denial(settings: Settings, name: str, tier: str, reason: str) -> None:
+    """Record a refusal before wrapper entry, without unvalidated arguments."""
+    audit = _audit_logger_for(settings)
+    if audit is None:
+        return
+    principal = request_principal(settings.stdio_role)
+    session_id, request_id = _request_ids()
+    await audit.alog_event(
+        "denied",
+        operation=name,
+        tool=name,
+        tier=tier,
+        via="discovery",
+        principal=principal.audit_view(),
+        user=principal.id,
+        session_id=session_id,
+        request_id=request_id,
+        result="denied",
+        error=reason,
+    )
 
 
 def is_mutating_tool(fn: Any) -> bool:
@@ -375,6 +401,8 @@ def _make_tool_wrapper(
                     "request_id": request_id,
                     "parameters": arguments,
                 }
+                if discovery_call.get():
+                    context["via"] = "discovery"
 
             async def record_denied(error: Exception, target: str | None) -> None:
                 if audit is not None:

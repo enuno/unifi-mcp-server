@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in `UNIFI_TOOL_MODE=discovery` for searching, describing and calling profile-filtered tools without advertising every schema. Discovery and A2A validate arguments before dispatch ([#400](https://github.com/enuno/unifi-mcp-server/issues/400)).
+
 ## [0.15.0] - 2026-12-25
 
 ### Added

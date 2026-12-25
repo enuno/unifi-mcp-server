@@ -18,11 +18,16 @@ from typing import Any
 
 from fastmcp import FastMCP
 from fastmcp.tools.function_tool import FunctionTool
+from jsonschema import Draft202012Validator
 
 from ..utils import get_logger
 from .capabilities import iter_registered_tools
 
 logger = get_logger(__name__)
+
+
+class InvalidToolArguments(ValueError):
+    """Rejected by the published schema before entering the tool wrapper."""
 
 
 class UnknownToolError(LookupError):
@@ -41,7 +46,9 @@ def _tool_map(mcp: FastMCP) -> dict[str, FunctionTool]:
     return {tool.name: tool for tool in iter_registered_tools(mcp)}
 
 
-async def execute_tool_call(mcp: FastMCP, tool_name: str, params: dict[str, Any]) -> Any:
+async def execute_tool_call(
+    mcp: FastMCP, tool_name: str, params: dict[str, Any] | None = None, *, mcp_result: bool = False
+) -> Any:
     """Run a registered tool as a delegated call.
 
     The tool is invoked through its registered wrapper, so the role check,
@@ -51,7 +58,9 @@ async def execute_tool_call(mcp: FastMCP, tool_name: str, params: dict[str, Any]
     Args:
         mcp: The FastMCP server whose registered tools may be called.
         tool_name: The public name of the tool to run.
-        params: The arguments for the tool.
+        params: JSON arguments matching the schema. Omitted A2A arguments mean
+            an empty object. Quoted booleans require explicit schema support.
+        mcp_result: Return native MCP content blocks instead of the raw A2A value.
 
     Returns:
         The tool's result.
@@ -63,7 +72,15 @@ async def execute_tool_call(mcp: FastMCP, tool_name: str, params: dict[str, Any]
     if tool is None:
         raise UnknownToolError(f"Unknown tool: {tool_name}")
 
-    arguments = dict(params or {})
+    if params is None and not mcp_result:
+        params = {}
+    # Validate before FastMCP or Python can coerce values (especially confirmation).
+    # Never echo argument values: fleet administration accepts credentials.
+    if params is None or not Draft202012Validator(tool.parameters).is_valid(params):
+        raise InvalidToolArguments(f"Invalid arguments for {tool_name}; check the tool schema")
+    if mcp_result:
+        return await tool.run(params)
+    arguments = dict(params)
     # The wrapper needs the settings the tool was registered with. They are
     # bound in the wrapper's closure, so only the public arguments are
     # passed.
@@ -81,7 +98,7 @@ def build_tool_executor(mcp: FastMCP) -> Any:
         An async callable taking the tool name and the arguments.
     """
 
-    async def executor(tool_name: str, params: dict[str, Any]) -> Any:
+    async def executor(tool_name: str, params: dict[str, Any] | None = None) -> Any:
         """Run one registered tool.
 
         Args:
@@ -96,4 +113,4 @@ def build_tool_executor(mcp: FastMCP) -> Any:
     return executor
 
 
-__all__ = ["UnknownToolError", "build_tool_executor", "execute_tool_call"]
+__all__ = ["InvalidToolArguments", "UnknownToolError", "build_tool_executor", "execute_tool_call"]

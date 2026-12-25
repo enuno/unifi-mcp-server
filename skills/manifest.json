@@ -67,11 +67,13 @@
         ],
         "read": [
           "connector_network_get",
+          "get_active_controller",
           "get_innerspace_project",
           "get_isp_metrics",
           "get_site_details",
           "get_site_statistics",
           "list_all_sites_aggregated",
+          "list_controllers",
           "list_hosts",
           "list_innerspace_floor_plans",
           "list_integration_sites",
@@ -81,6 +83,7 @@
         ],
         "write": [
           "create_carrier_subscriber",
+          "select_controller",
           "update_mobility_device"
         ]
       }
@@ -146,6 +149,7 @@
         "destructive": [],
         "read": [
           "get_innerspace_project",
+          "health_check",
           "list_hosts"
         ],
         "write": []
@@ -169,8 +173,13 @@
       "audience": "operator",
       "requiredTools": {
         "destructive": [],
-        "read": [],
-        "write": []
+        "read": [
+          "get_active_controller",
+          "list_controllers"
+        ],
+        "write": [
+          "select_controller"
+        ]
       }
     },
     {

@@ -57,7 +57,7 @@
       "For destructive skills, supply confirm=true and optional dry_run=true for preview."
     ],
     "readOnly": false,
-    "readToolCount": 219,
+    "readToolCount": 222,
     "resourceCount": 6,
     "resources": [
       {
@@ -1189,33 +1189,12 @@
         "destructive": false,
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
-        "toolName": "list_controllers"
-      },
-      {
-        "confirmationLevel": "required",
-        "destructive": false,
-        "reason": "Mutating controller state requires explicit confirmation.",
-        "sensitiveFields": [],
         "toolName": "select_controller"
-      },
-      {
-        "confirmationLevel": "required",
-        "destructive": false,
-        "reason": "Mutating controller state requires explicit confirmation.",
-        "sensitiveFields": [],
-        "toolName": "get_active_controller"
-      },
-      {
-        "confirmationLevel": "required",
-        "destructive": false,
-        "reason": "Mutating controller state requires explicit confirmation.",
-        "sensitiveFields": [],
-        "toolName": "health_check"
       }
     ],
     "toolCount": 375,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 103
+    "writeToolCount": 100
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",

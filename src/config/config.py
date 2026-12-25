@@ -427,6 +427,10 @@ class Settings(BaseSettings):
         validation_alias="LOG_API_REQUESTS",
     )
 
+    tool_mode: Literal["direct", "discovery"] = Field(
+        default="direct", validation_alias="UNIFI_TOOL_MODE"
+    )
+
     # Safety
     read_only: bool = Field(
         default=False,

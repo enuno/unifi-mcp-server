@@ -1,8 +1,13 @@
 {
   "name": "unifi-mcp-server",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "An MCP server that leverages official UniFi API",
   "main": "index.js",
+  "files": [
+    "index.js",
+    "mcp-registry.json",
+    "server.json"
+  ],
   "keywords": [
     "unifi",
     "mcp",

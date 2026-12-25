@@ -219,6 +219,7 @@ def _context_for(
         registered_tools=frozenset(registered_tools),
         read_only=getattr(settings, "read_only", False) is True,
         dry_run=getattr(settings, "dry_run", False) is True,
+        discovery=getattr(settings, "tool_mode", None) == "discovery",
     )
 
 

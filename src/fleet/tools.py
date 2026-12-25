@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from ..access import ROLES, PermissionDeniedError, Principal, request_principal
 from ..config import APIType
@@ -28,12 +29,15 @@ def _caller(router: FleetRouter) -> Principal:
     return request_principal(role if role in ROLES else "fleet-admin")
 
 
-def register_fleet_tools(mcp: FastMCP, router: FleetRouter) -> list[str]:
+def register_fleet_tools(
+    mcp: FastMCP, router: FleetRouter, *, discovery: bool = False
+) -> list[str]:
     """Register ``list_controllers``, ``select_controller`` and ``get_active_controller``.
 
     Args:
         mcp: The FastMCP server instance
         router: The router the server's tools resolve controllers through
+        discovery: Attach read hints in the shadow catalog for gateway aggregation.
 
     Returns:
         The registered tool names
@@ -96,5 +100,10 @@ def register_fleet_tools(mcp: FastMCP, router: FleetRouter) -> list[str]:
 
     tools = (list_controllers, select_controller, get_active_controller)
     for tool in tools:
-        mcp.tool()(tool)
+        annotations = (
+            ToolAnnotations(readOnlyHint=True)
+            if discovery and tool in (list_controllers, get_active_controller)
+            else None
+        )
+        mcp.tool(annotations=annotations)(tool)
     return [tool.__name__ for tool in tools]

@@ -282,3 +282,78 @@ async def test_fleet_admin_not_callable_through_write(monkeypatch):
     for name in ("call_read_tool", "call_write_tool"):
         with pytest.raises(PermissionError):
             await (await outer.get_tool(name)).fn("admin_operation", {})
+
+
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_gateway_prompt(monkeypatch, read_only):
+    from fastmcp import Client
+
+    main = server(monkeypatch, UNIFI_READ_ONLY=str(read_only))
+    async with Client(main.mcp) as client:
+        assert "investigate_device" in {p.name for p in await client.list_prompts()}
+        prompt = await client.get_prompt(
+            "investigate_device",
+            {"site_id": "default", "device_identifier": "switch", "symptoms": "offline"},
+        )
+        text = prompt.messages[0].content.text
+        assert "describe_tool" in text and "call_read_tool" in text
+        assert 'name="search_devices"' in text
+        assert "call_write_tool" not in text
+        result = await client.call_tool("describe_tool", {"name": "search_devices"})
+        assert result.data["tier"] == "read"
+
+
+async def test_delegation_compatibility():
+    from src.a2a.executor import build_tool_executor
+    from src.tool_registry import FreshArg
+    from src.utils.validators import coerce_bool
+
+    catalog = FastMCP("test")
+
+    @catalog.tool()
+    async def cached(fresh: FreshArg = False):
+        return coerce_bool(fresh)
+
+    execute = build_tool_executor(catalog)
+    assert await execute("cached", None) is False
+    assert await execute("cached") is False
+    assert await execute("cached", {"fresh": "true"}) is True
+    assert await execute("cached", {"fresh": "false"}) is False
+    for invalid in ([], False, {"fresh": 1}, {"fresh": "maybe"}):
+        with pytest.raises(ValueError, match="Invalid arguments"):
+            await execute("cached", invalid)
+
+
+async def test_catalog_helpers_and_hints(monkeypatch):
+    from src.a2a.capabilities import tool_tier
+    from src.a2a.delegation import _active_mcp
+    from src.a2a.discovery import _resolve_active_mcp
+
+    main = server(monkeypatch, UNIFI_READ_ONLY="true")
+    assert _active_mcp() is _resolve_active_mcp() is main.catalog
+    for name in ("health_check", "list_controllers", "get_active_controller"):
+        assert tool_tier(await main.catalog.get_tool(name)) == "read"
+    gateway = await main.mcp.get_tool("call_read_tool")
+    assert gateway.annotations and gateway.annotations.readOnlyHint
+
+
+async def test_unknown_denials_use_safe_sentinel(monkeypatch, tmp_path):
+    import json
+
+    from src.a2a.executor import UnknownToolError
+
+    audit = tmp_path / "calls.jsonl"
+    main = server(monkeypatch, UNIFI_AUDIT_LOG_ENABLED="true", UNIFI_AUDIT_LOG_PATH=str(audit))
+    for gateway in ("call_read_tool", "call_write_tool"):
+        with pytest.raises(UnknownToolError):
+            await (await main.mcp.get_tool(gateway)).fn(
+                "untrusted-name", {"key": "untrusted-value"}
+            )
+    raw = audit.read_text()
+    assert "untrusted" not in raw
+    records = [json.loads(line) for line in raw.splitlines()]
+    assert len(records) == 2
+    assert all(
+        r["via"] == "discovery" and r["tool"] == "unknown" and r["result"] == "denied"
+        for r in records
+    )

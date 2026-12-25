@@ -153,12 +153,14 @@ class RenderContext:
         registered_tools: Every tool name registered on the server.
         read_only: True when the server registered no mutating tools.
         dry_run: True when the server forces every mutating call to preview.
+        discovery: Route catalog names through the served gateways.
     """
 
     available_tools: frozenset[str] = frozenset()
     registered_tools: frozenset[str] = frozenset()
     read_only: bool = False
     dry_run: bool = False
+    discovery: bool = False
 
 
 #: The operating contract every workflow repeats. It is the part of the prompt
@@ -317,7 +319,20 @@ def _evidence_section(spec: WorkflowSpec, context: RenderContext) -> list[str]:
     unavailable = [tool for tool in spec.evidence if tool.name not in context.available_tools]
 
     lines = ["## Evidence available in this session", ""]
-    if available:
+    if available and context.discovery:
+        lines.extend(
+            [
+                "Tool names in this workflow are catalog entries, not direct MCP calls. "
+                "Check each schema with `describe_tool(name=...)` first. Pass the matching "
+                "JSON object as `arguments` to the read gateway.",
+                "",
+            ]
+        )
+        lines.extend(
+            f'- `call_read_tool(name="{tool.name}", arguments=...)` - {tool.purpose}'
+            for tool in available
+        )
+    elif available:
         lines.extend(f"- {_quote(tool.name)} - {tool.purpose}" for tool in available)
     else:
         lines.append("- No evidence tool for this workflow is registered here.")
@@ -350,6 +365,12 @@ def _planning_section(spec: WorkflowSpec, context: RenderContext) -> list[str]:
     else:
         candidates = [name for name in spec.mutating_candidates if name in context.registered_tools]
         if candidates:
+            if context.discovery:
+                lines.append(
+                    "Treat each proposed mutation as a catalog name. Show the proposed "
+                    "`call_write_tool(name=..., arguments=...)` after checking `describe_tool`; "
+                    "do not execute it."
+                )
             lines.append(
                 "Propose the exact tool calls that would apply the change, using the "
                 "mutating tools this server registers: "

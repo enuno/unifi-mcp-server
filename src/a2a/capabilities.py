@@ -176,6 +176,15 @@ def tool_tier(tool: FunctionTool | str) -> str:
     # tier comes from its own function, classified the same way the
     # registry classifies one.
     function = getattr(tool, "fn", None)
+    # These read-only built-ins bypass module registration. Never grant a
+    # lower tier by name alone; select_controller changes session state.
+    if (getattr(function, "__module__", None), name) in {
+        ("src.main", "health_check"),
+        ("__main__", "health_check"),
+        ("src.fleet.tools", "list_controllers"),
+        ("src.fleet.tools", "get_active_controller"),
+    }:
+        return "read"
     if function is None:
         return "destructive"
     try:

@@ -17,7 +17,7 @@ import inspect
 import time
 import types
 from contextvars import ContextVar
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_context
@@ -38,7 +38,7 @@ from .utils.validators import coerce_bool
 
 #: Type of the ``fresh`` argument cached read tools gain.
 FreshArg = Annotated[
-    bool,
+    bool | Literal["true", "false", "yes", "no", "1", "0"],
     Field(description="Skip cached results and read from the controller (refreshes the cache)."),
 ]
 

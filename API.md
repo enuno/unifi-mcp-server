@@ -641,6 +641,52 @@ Tools are executable functions that perform actions on the UniFi Controller.
 - **Read-only Tools:** Read-only operations for querying network information
 - **Mutating Tools:** Mutating operations with safety mechanisms (confirm + dry-run)
 
+### Discovery gateways
+
+With `UNIFI_TOOL_MODE=discovery`, the server exposes these gateways and `health_check` instead of the individual tool schemas. The examples below are MCP `tools/call` parameter objects. Catalog names are scoped to the active profile, API mode and safety settings. Unknown and filtered names produce the same unknown-tool error.
+
+#### `search_tools`
+
+**Parameters:** `query` (required string; empty to browse), `domain` (optional string, exact match), `tier` (optional string: `read`, `write`, `destructive` or `fleet-admin`), `limit` (optional integer, default `10`; nonpositive returns no results).
+
+**Returns:** A ranked array of objects with `name`, `domain`, `tier`, `mutating` (boolean), `direct_only` (boolean) and `description` (one line). Exact names rank first, then matches on name, parameter names and description. A direct-only result cannot be invoked through either gateway.
+
+```json
+{"name":"search_tools","arguments":{"query":"active clients","domain":"clients","tier":"read","limit":3}}
+```
+
+#### `describe_tool`
+
+**Parameters:** `name` (required string), a catalog name.
+
+**Returns:** The search summary with the full `description`, `parameters` (JSON Schema), `annotations` (object or null) and boolean safety flags. `requires_confirm` indicates a confirmation gate for execution. `supports_dry_run` indicates preview support, `requires_dry_run` means the argument must be supplied, and `dry_run_forced` means the server forces preview regardless of its value.
+
+```json
+{"name":"describe_tool","arguments":{"name":"list_active_clients"}}
+```
+
+#### `call_read_tool`
+
+**Parameters:** `name` (required string, read tier only) and `arguments` (required object matching the described schema; use `{}` for no arguments).
+
+**Returns:** The underlying read's MCP content blocks and structured content, if present, without a second result envelope. Image data is preserved. The example returns connected clients for the selected site.
+
+```json
+{"name":"call_read_tool","arguments":{"name":"list_active_clients","arguments":{"site_id":"default","limit":10}}}
+```
+
+#### `call_write_tool`
+
+**Parameters:** `name` (required string, write or destructive tier only) and `arguments` (required object matching the described schema). Not registered in read-only mode. Fleet administration requires direct mode.
+
+**Returns:** The underlying tool's native MCP result, including its preview when requested or forced. The example previews adoption without applying the change. A real change still requires the appropriate role and explicit confirmation where gated.
+
+```json
+{"name":"call_write_tool","arguments":{"name":"adopt_device","arguments":{"site_id":"default","mac":"02:00:00:00:00:01","dry_run":true}}}
+```
+
+Both call gateways reject mismatched tiers and invalid arguments before invoking a handler. Prefer native JSON booleans; strings are accepted only where the schema explicitly allows them. The injected `fresh` option also accepts `"true"`, `"false"`, `"yes"`, `"no"`, `"1"` and `"0"`. The A2A executor uses the same validation but treats omitted or null parameters as `{}`.
+
 ### Health Check
 
 #### `health_check`

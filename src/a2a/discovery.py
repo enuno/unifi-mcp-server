@@ -26,6 +26,11 @@ def _resolve_active_mcp() -> FastMCP | None:
     """Return the live FastMCP instance if the main module is already loaded."""
     import sys
 
+    # Prefer the explicitly registered UniFi catalog over re-exported gateways.
+    for module_name in ("src.main", "__main__"):
+        catalog = getattr(sys.modules.get(module_name), "catalog", None)
+        if isinstance(catalog, FastMCP):
+            return catalog
     for module in list(sys.modules.values()):
         if module is None:
             continue

@@ -11,7 +11,7 @@ from mcp.types import ToolAnnotations
 from .a2a.capabilities import domain_for_tool, iter_registered_tools, tool_tier
 from .a2a.executor import InvalidToolArguments, UnknownToolError, execute_tool_call
 from .config import Settings
-from .tool_registry import TOOL_TIERS, audit_discovery_denial, discovery_call
+from .tool_registry import audit_discovery_denial, discovery_call
 
 
 def _tokens(text: str) -> set[str]:
@@ -19,15 +19,7 @@ def _tokens(text: str) -> set[str]:
 
 
 def _summary(tool: FunctionTool) -> dict[str, Any]:
-    # These built-ins predate registry declarations. Leave session-changing
-    # select_controller on the conservative write path.
     tier = tool_tier(tool)
-    if tool.name not in TOOL_TIERS and tool.name in {
-        "health_check",
-        "list_controllers",
-        "get_active_controller",
-    }:
-        tier = "read"
     return {
         "name": tool.name,
         "domain": domain_for_tool(tool),
@@ -41,7 +33,7 @@ def _summary(tool: FunctionTool) -> dict[str, Any]:
 def register_discovery(
     server: FastMCP, catalog: FastMCP, *, read_only: bool, settings: Settings | None = None
 ) -> None:
-    """Index only registered functions; never resolve names against the global tier table."""
+    """Resolve names only in the catalog; use registry tiers for classification."""
     tools = {}
     summaries = {}
     for tool in iter_registered_tools(catalog):
@@ -104,7 +96,13 @@ def register_discovery(
         }
 
     async def dispatch(name: str, arguments: dict[str, Any], allowed: set[str]) -> ToolResult:
-        resolve(name)
+        try:
+            resolve(name)
+        except UnknownToolError:
+            # Never persist caller-controlled names or reveal filtered registrations.
+            if settings is not None:
+                await audit_discovery_denial(settings, "unknown", "unknown", "Unknown tool")
+            raise
         tier = summaries[name]["tier"]
         if tier not in allowed:
             reason = "Tool tier not permitted by this call"

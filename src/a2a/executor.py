@@ -47,7 +47,7 @@ def _tool_map(mcp: FastMCP) -> dict[str, FunctionTool]:
 
 
 async def execute_tool_call(
-    mcp: FastMCP, tool_name: str, params: dict[str, Any], *, mcp_result: bool = False
+    mcp: FastMCP, tool_name: str, params: dict[str, Any] | None = None, *, mcp_result: bool = False
 ) -> Any:
     """Run a registered tool as a delegated call.
 
@@ -58,7 +58,8 @@ async def execute_tool_call(
     Args:
         mcp: The FastMCP server whose registered tools may be called.
         tool_name: The public name of the tool to run.
-        params: The arguments for the tool.
+        params: JSON arguments matching the schema. Omitted A2A arguments mean
+            an empty object. Quoted booleans require explicit schema support.
         mcp_result: Return native MCP content blocks instead of the raw A2A value.
 
     Returns:
@@ -71,9 +72,11 @@ async def execute_tool_call(
     if tool is None:
         raise UnknownToolError(f"Unknown tool: {tool_name}")
 
+    if params is None and not mcp_result:
+        params = {}
     # Validate before FastMCP or Python can coerce values (especially confirmation).
     # Never echo argument values: fleet administration accepts credentials.
-    if not Draft202012Validator(tool.parameters).is_valid(params):
+    if params is None or not Draft202012Validator(tool.parameters).is_valid(params):
         raise InvalidToolArguments(f"Invalid arguments for {tool_name}; check the tool schema")
     if mcp_result:
         return await tool.run(params)
@@ -95,7 +98,7 @@ def build_tool_executor(mcp: FastMCP) -> Any:
         An async callable taking the tool name and the arguments.
     """
 
-    async def executor(tool_name: str, params: dict[str, Any]) -> Any:
+    async def executor(tool_name: str, params: dict[str, Any] | None = None) -> Any:
         """Run one registered tool.
 
         Args:

@@ -17,6 +17,7 @@ except importlib.metadata.PackageNotFoundError:
     _SERVER_VERSION = "unknown"
 
 from fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from .a2a import A2AState
 from .a2a.audit import get_audit_logger
@@ -885,7 +886,7 @@ else:
             catalog, _module, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
         )
 
-register_fleet_tools(catalog, fleet_router)
+register_fleet_tools(catalog, fleet_router, discovery=catalog is not mcp)
 if settings.database_url:
     from .fleet.admin_tools import register_admin_tools
 
@@ -1116,7 +1117,7 @@ async def get_site_manager_internet_health_resource() -> str:
 if catalog is not mcp:
     from .discovery import register_discovery
 
-    catalog.tool()(health_check)
+    catalog.tool(annotations=ToolAnnotations(readOnlyHint=True))(health_check)
     # A2A counts static resources alongside tools. Keep their MCP routes on mcp.
     for _resource in iter_registered_resources(mcp):
         catalog.add_resource(_resource)

@@ -134,9 +134,11 @@ async def _tools(server: FastMCP) -> dict[str, Any]:
 
 async def test_every_wrapped_tool_has_a_known_tier(server: FastMCP) -> None:
     tools = await _tools(server)
-    untiered = sorted(set(tools) - set(TOOL_TIERS))
+    # Session tools stay unwrapped (they enforce controller scope themselves)
+    # but now publish a tier for discovery and the agent card.
+    missing = sorted(name for name in tools if name not in UNWRAPPED and name not in TOOL_TIERS)
 
-    assert untiered == sorted(UNWRAPPED)
+    assert missing == []
     assert {TOOL_TIERS[n] for n in tools if n not in UNWRAPPED} <= {
         "read",
         "write",

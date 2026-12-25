@@ -1,0 +1,132 @@
+name: Recover v0.15.0 containers
+on:
+  push:
+    branches: [fix/release-015-resume]
+permissions:
+  contents: read
+concurrency: recover-unifi-015
+env:
+  IMAGE: ghcr.io/enuno/unifi-mcp-server
+  SOURCE: cc608a6be4dc150635c4e03c34e268b29349a714
+jobs:
+  verify:
+    if: github.repository == 'enuno/unifi-mcp-server' && github.actor == 'enuno'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the original release plus only the audited Dockerfile
+        run: |
+          test "$(git rev-parse 'v0.15.0^{commit}')" = 0cd57a5724c4d69a7c642440cb1651be434987ce
+          test "$(git tag --sort=-v:refname | sed -n '1p')" = v0.15.0
+          test "$(git diff --name-only v0.15.0 "$SOURCE")" = Dockerfile
+          test "$(git rev-parse "$SOURCE:Dockerfile")" = 409cbe082034d594dd5153a50d44f8eae18be8d6
+          test "$(git diff --name-only "$SOURCE" HEAD)" = .github/workflows/resume-015.yml
+          curl -fsSL https://api.github.com/repos/enuno/unifi-mcp-server/releases/latest |
+            python3 -c 'import sys,json; assert json.load(sys.stdin)["tag_name"] == "v0.14.0"'
+      - name: Verify published Python files without uploading them again
+        run: |
+          curl -fsSL https://pypi.org/pypi/unifi-mcp-server/0.15.0/json |
+            python3 -c 'import sys,json; print(*sorted(x["digests"]["sha256"] for x in json.load(sys.stdin)["urls"] if not x["yanked"]),sep="\n")' > actual
+          printf '%s\n' f6de44dc34033267b86029763381075bdd827595de46c78d8d50cde5658d3458 fb898010c3bde10ed4344f15e2337cb92ef2270b79ec5111629cddc5a59b4b75 | diff - actual
+  scan:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        variant: [standard, fleet]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    env:
+      LOCAL: unifi:${{ matrix.variant }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - name: Build and smoke test offline
+        run: |
+          extras=''
+          if [[ '${{ matrix.variant }}' == fleet ]]; then extras=fleet; fi
+          docker build --pull --build-arg EXTRAS="$extras" \
+            --label org.opencontainers.image.revision="$SOURCE" \
+            --label org.opencontainers.image.version=0.15.0 \
+            --label org.opencontainers.image.source=https://github.com/enuno/unifi-mcp-server \
+            -t "$LOCAL" .
+          test "$(docker image inspect "$LOCAL" --format '{{.Architecture}}')" = '${{ matrix.arch }}'
+          docker run --network none --read-only -e UNIFI_API_KEY=x -e UNIFI_LOCAL_HOST=192.0.2.1 -e UNIFI_API_TYPE=local \
+            --entrypoint python "$LOCAL" -c 'import asyncio,src,src.main,sys; assert src.__version__ == "0.15.0" and len(asyncio.run(src.main.mcp.list_tools())) == 375; assert not sys.argv[1] or __import__("asyncpg")' "$extras"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.LOCAL }}
+          format: table
+          exit-code: '1'
+          severity: HIGH,CRITICAL
+      - run: docker save "$LOCAL" -o '${{ matrix.variant }}-${{ matrix.arch }}.tar'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ matrix.variant }}-${{ matrix.arch }}
+          path: '*.tar'
+          retention-days: 1
+  publish:
+    needs: scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish only scanned images, without rebuilding
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suffix in '' -fleet; do
+            if docker buildx imagetools inspect "$IMAGE:0.15.0$suffix" > /dev/null 2>err; then exit 1; fi
+            grep -q 'not found' err
+          done
+          for variant in standard fleet; do
+            suffix=''; if [[ $variant == fleet ]]; then suffix=-fleet; fi
+            refs=()
+            for arch in amd64 arm64; do
+              docker load -i "$variant-$arch.tar"
+              ref="$IMAGE:0.15.0$suffix-$arch"
+              docker tag "unifi:$variant-$arch" "$ref"
+              docker push "$ref" | tee push.log
+              digest=$(awk '/digest: sha256:/{print $3}' push.log)
+              [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+              refs+=("$IMAGE@$digest")
+            done
+            tags=(-t "$IMAGE:0.15.0$suffix" -t "$IMAGE:0.15$suffix" -t "$IMAGE:latest$suffix")
+            if [[ $variant == standard ]]; then tags+=(-t "$IMAGE:0"); fi
+            docker buildx imagetools create "${tags[@]}" "${refs[@]}"
+          done
+  sbom:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - uses: anchore/sbom-action@v0
+        with:
+          image: ghcr.io/enuno/unifi-mcp-server:0.15.0
+          format: cyclonedx-json
+          output-file: sbom.cyclonedx.json
+          upload-artifact: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom
+          path: sbom.cyclonedx.json
+          if-no-files-found: error

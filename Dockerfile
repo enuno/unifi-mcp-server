@@ -43,8 +43,8 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH"
 
-# Refresh inherited runtime packages even when the Python image lags Alpine.
-# Keep BusyBox and its split packages at matching revisions.
+# Target the BusyBox family and SQLite inherited from the Python image
+# (CVE-2026-124747 and CVE-2026-119586). Leave unrelated packages unchanged.
 RUN apk upgrade --no-cache busybox busybox-binsh ssl_client sqlite-libs && \
     apk add --no-cache \
     libffi \

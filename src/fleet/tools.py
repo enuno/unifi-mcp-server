@@ -7,6 +7,8 @@ from mcp.types import ToolAnnotations
 
 from ..access import ROLES, PermissionDeniedError, Principal, request_principal
 from ..config import APIType
+from ..tool_registry import TOOL_TIERS, tool_tier
+from ..utils.tool_kind import read_tool
 from .registry import ControllerProfile
 from .router import FleetRouter
 
@@ -43,6 +45,7 @@ def register_fleet_tools(
         The registered tool names
     """
 
+    @read_tool
     async def list_controllers() -> dict[str, Any]:
         """List the UniFi controllers this server can reach.
 
@@ -85,6 +88,7 @@ def register_fleet_tools(
         profile = await router.select(name)
         return {"selected": profile.name}
 
+    @read_tool
     async def get_active_controller() -> dict[str, Any]:
         """Show which controller a tool call without ``controller`` would target.
 
@@ -106,4 +110,5 @@ def register_fleet_tools(
             else None
         )
         mcp.tool(annotations=annotations)(tool)
+        TOOL_TIERS[tool.__name__] = tool_tier(tool)
     return [tool.__name__ for tool in tools]

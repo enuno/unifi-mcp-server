@@ -104,6 +104,7 @@ from .tools import wans as wans_tools
 from .tools import wifi as wifi_tools
 from .utils import get_logger
 from .utils.audit import get_audit_logger as get_tool_audit_logger
+from .utils.tool_kind import read_tool
 
 #: The roles in ascending order of privilege. A caller at a higher role
 #: satisfies a requirement for a lower one.
@@ -935,6 +936,7 @@ if settings.api_type == APIType.LOCAL:
 
 
 @mcp.tool()
+@read_tool
 async def health_check() -> dict[str, str]:
     """Health check endpoint to verify server is running.
 
@@ -946,6 +948,9 @@ async def health_check() -> dict[str, str]:
         "version": _SERVER_VERSION,
         "api_type": settings.api_type.value,
     }
+
+
+TOOL_TIERS["health_check"] = "read"
 
 
 # Debug passthrough: arbitrary GET or DELETE to any controller endpoint. Only

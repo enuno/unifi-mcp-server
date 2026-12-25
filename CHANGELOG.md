@@ -7,11 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-25
+
 ### Added
 
 - InnerSpace access points, floor plans and inventory now accept optional `site_id`, matching switches. Project accepts optional `mode` (`3D` or `2D`). Omitted inputs leave the query unchanged.
 
 - Protect PTZ camera control: `goto_protect_camera_preset`, `start_protect_camera_patrol` and `stop_protect_camera_patrol`. They map to the Protect v7.4.96 `ptz/goto/{slot}`, `ptz/patrol/start/{slot}` and `ptz/patrol/stop` endpoints, are write tier, require `confirm=True` and support `dry_run`. `goto` slot `-1` is the home position and `0`+ are saved presets; patrol slot is `0`-`4`. The API numbers presets and patrols from `0` while the Protect app numbers them from `1`, so API slot `0` is the app's "Preset 1" / "Patrol 1". An explicit `canPtz=false` is rejected early; otherwise Protect decides and its error is surfaced. Live-verified on Protect 7.4.114 with a UVC G6 PTZ and a UVC AI PTZ Precision. (#342)
+
+### Changed
+
+- Vetted read tools now advertise the MCP `readOnlyHint` annotation. This is a client hint, not an authorization check. Use `UNIFI_READ_ONLY=true` to exclude mutating tools. (#384)
+- Updated Python dependencies, including cryptography 51.0.1 and urllib3 2.8.1. The lockfile retains mypy 2.4.1. (#377, #392)
+- Documented API coverage for Mobility, InnerSpace and standalone Access. Added Trunk Dynamic CI and required merge queue checks. (#383, #379, #391)
 
 ### Fixed
 
@@ -20,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.14.0] - 2026-12-10
 
 ### Added
+
 - Added read-only gateway mDNS settings. Read-only probes confirmed `rest/setting/mdns` is a derived view and `rest/networkconf.mdns_enabled` is the stored per-network flag; custom scope appears as `enabled_for=some` with internal network `_id` values. Writes tried against the setting record, setting collection, and networkconf were accepted but ignored; the v2 settings endpoint returned 404. The UI write request is unknown, so no mDNS write tool is exposed.
 - Write verification polls through controller read-after-write lag for WLAN/AP-group, client-lock, and switch-port changes (up to about 15 seconds), then reports the final observed state on mismatch. AP-group lists may retain deleted groups for about a minute; rollback treats an accepted DELETE as success without requiring immediate list removal. WLAN updates can also be rejected when an AP radio reaches UniFi's per-radio WLAN limit (`api.err.TooManyWirelessNetwork`).
 - Added client AP lock read/set/clear tools. They resolve existing clients and access points, including gateway radios listed in the default All APs group, and verify the requested lock fields plus preservation of an explicit allowlist of configured user fields (`name`, `note`, `noted`, `usergroup_id`, `use_fixedip`, `fixed_ip`, `network_id`, `local_dns_record`, `local_dns_record_enabled`, `blocked`, `virtual_network_override_enabled`, `virtual_network_override_id`). Runtime fields such as `disconnect_timestamp` may change. Set verifies both lock fields; clear verifies only the disabled flag because the controller may blank the saved AP MAC. Setting reports AP name, MAC, and the distinct aiounifi `DeviceState` label; applied locks wait up to about 60 seconds at 2.5-second intervals for a provisioning AP to connect, while dry runs do not wait. MCP clients should use a suitable tool timeout. The fixed-AP fields and write shape were confirmed on Network 11.1.61; labels for states other than connected and provisioning remain unconfirmed.
@@ -1249,6 +1258,8 @@ See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the complete roadmap.
 - WiFi network configuration
 - Comprehensive test suite
 
+[Unreleased]: https://github.com/enuno/unifi-mcp-server/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.11.0...v0.12.0

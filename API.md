@@ -115,6 +115,7 @@ Configure the MCP server using environment variables:
 | `UNIFI_MAX_RETRIES` | Maximum retry attempts | No | `3` |
 | `UNIFI_RETRY_BACKOFF_FACTOR` | Exponential backoff factor between retries | No | `2.0` |
 | `UNIFI_RETRY_TOTAL_TIMEOUT` | Wall-clock budget in seconds for one request, including all retries and backoff waits | No | `60` |
+| `UNIFI_TOOL_MODE` | `direct` lists registered tools; `discovery` lists only search, describe, tiered calls and health ([workflow](README.md#tool-profiles-and-safety-controls)) | No | `direct` |
 | `UNIFI_PROFILE` | Tool exposure profile: `network`, `devices`, `security`, `system`, `minimal`, `protect`. An unrecognised value logs a warning and falls back to all modules | No | unset |
 | `UNIFI_READ_ONLY` | Register only non-mutating tools. State-changing tools are not exposed to the client at all | No | `false` |
 | `UNIFI_DRY_RUN` | Change-safe mode: every tool with a `dry_run` parameter runs as a preview, and mutating tools without one are not registered | No | `false` |

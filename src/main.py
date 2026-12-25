@@ -21,7 +21,7 @@ from fastmcp import FastMCP
 from .a2a import A2AState
 from .a2a.audit import get_audit_logger
 from .a2a.auth import AuthManager, current_caller_role
-from .a2a.capabilities import iter_registered_tools
+from .a2a.capabilities import iter_registered_resources, iter_registered_tools
 from .a2a.executor import build_tool_executor
 from .a2a.route_policy import ConfirmationWorkflow, SafetyController
 from .access import ROLES
@@ -536,6 +536,8 @@ if settings.database_url:
 else:
     mcp_auth = build_auth_provider(settings)
 mcp = FastMCP("UniFi MCP Server", auth=mcp_auth, lifespan=_lifespan)
+# Never mount or run the shadow server. Only the outer server owns the transport.
+catalog = FastMCP("UniFi catalog") if settings.tool_mode == "discovery" else mcp
 
 # ---------------------------------------------------------------------------
 # Optional: agnost tracking
@@ -840,7 +842,7 @@ if settings.mixed_mode:
         # endpoints 404; in mixed mode a local controller can still serve it, so
         # the exclusion is dropped and a cloud-routed call surfaces the 404.
         register_module_tools(
-            mcp, _module, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
+            catalog, _module, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
         )
 elif _cloud_base:
     _TOOL_MODULES = _apply_profile(list(_CLOUD_TOOL_MODULES))
@@ -854,7 +856,7 @@ elif _cloud_base:
     for _module in _TOOL_MODULES:
         if _module is sites_tools:
             register_module_tools(
-                mcp,
+                catalog,
                 _module,
                 settings,
                 exclude=["get_site_statistics"],
@@ -864,7 +866,12 @@ elif _cloud_base:
             )
         else:
             register_module_tools(
-                mcp, _module, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
+                catalog,
+                _module,
+                settings,
+                router=fleet_router,
+                pool=client_pool,
+                read_cache=read_cache,
             )
 else:
     _TOOL_MODULES = _apply_profile(list(_CLOUD_TOOL_MODULES) + list(_LOCAL_TOOL_MODULES))
@@ -875,20 +882,20 @@ else:
     )
     for _module in _TOOL_MODULES:
         register_module_tools(
-            mcp, _module, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
+            catalog, _module, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
         )
 
-register_fleet_tools(mcp, fleet_router)
+register_fleet_tools(catalog, fleet_router)
 if settings.database_url:
     from .fleet.admin_tools import register_admin_tools
 
-    register_admin_tools(mcp, fleet_registry, settings)
+    register_admin_tools(catalog, fleet_registry, settings)
 
     from .fleet.db.snapshots import SnapshotStore
     from .fleet.fleet_tools import register_fleet_read_tools
 
     register_fleet_read_tools(
-        mcp, fleet_registry, settings, SnapshotStore(fleet_registry.store.engine)
+        catalog, fleet_registry, settings, SnapshotStore(fleet_registry.store.engine)
     )
 
 # ---------------------------------------------------------------------------
@@ -899,7 +906,7 @@ if settings.database_url:
 # tools it needs are actually registered on this server. The prompt catalog
 # therefore follows the API mode, the profile and the read-only and dry-run
 # settings automatically, without a second copy of that logic.
-register_prompts(mcp, settings)
+register_prompts(mcp, settings, catalog=catalog)
 
 # ---------------------------------------------------------------------------
 # Resource handlers
@@ -945,7 +952,7 @@ async def health_check() -> dict[str, str]:
 # dry-run mode previews it, and the destructive tier and confirm apply.
 if os.getenv("DEBUG", "").lower() in ("true", "1", "yes"):
     if register_module_tools(
-        mcp, debug_tools, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
+        catalog, debug_tools, settings, router=fleet_router, pool=client_pool, read_cache=read_cache
     ):
         logger.warning(
             "DEBUG is set - debug_api_request is registered (arbitrary GET/DELETE, "
@@ -1106,6 +1113,16 @@ async def get_site_manager_internet_health_resource() -> str:
     return await site_manager_res.get_internet_health_status()
 
 
+if catalog is not mcp:
+    from .discovery import register_discovery
+
+    catalog.tool()(health_check)
+    # A2A counts static resources alongside tools. Keep their MCP routes on mcp.
+    for _resource in iter_registered_resources(mcp):
+        catalog.add_resource(_resource)
+    register_discovery(mcp, catalog, read_only=settings.read_only, settings=settings)
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -1176,15 +1193,17 @@ def main() -> None:
     # itself, so it needs the live tool surface. The registry's own tier
     # table covers most tools; the fleet tools and the health check
     # register by another path and are covered by this.
-    a2a_auth_manager.register_tools({tool.name: tool for tool in iter_registered_tools(mcp)}, mcp)
+    a2a_auth_manager.register_tools(
+        {tool.name: tool for tool in iter_registered_tools(catalog)}, catalog
+    )
     a2a_state = A2AState(
         settings=settings,
         audit_logger=get_audit_logger(),
         auth_manager=a2a_auth_manager,
         safety_controller=SafetyController(settings=settings),
         confirmation_workflow=ConfirmationWorkflow(),
-        tool_executor=build_tool_executor(mcp),
-        mcp=mcp,
+        tool_executor=build_tool_executor(catalog),
+        mcp=catalog,
     )
     # Exposed so a caller (and the test suite) can reach the live state the
     # A2A routes share.

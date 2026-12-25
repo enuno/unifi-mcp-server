@@ -25,7 +25,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from fastmcp import FastMCP
-from fastmcp.prompts.base import Prompt, PromptArgument
+from fastmcp.prompts import Prompt, PromptArgument
 
 from .catalog import WORKFLOWS
 from .templates import RenderContext, WorkflowSpec, render_workflow, validate_arguments
@@ -227,6 +227,7 @@ def register_prompts(
     settings: Any = None,
     *,
     workflows: Sequence[WorkflowSpec] = WORKFLOWS,
+    catalog: FastMCP | None = None,
 ) -> list[str]:
     """Register the workflow prompts this server can run.
 
@@ -238,11 +239,12 @@ def register_prompts(
         settings: The server settings, used for the Site Manager, read-only and
             dry-run gates.
         workflows: The catalog to register from.
+        catalog: Optional tool source when prompts and tools live on different servers.
 
     Returns:
         The names of the prompts that were registered.
     """
-    registered_tools = _registered_tool_names(mcp)
+    registered_tools = _registered_tool_names(catalog if catalog is not None else mcp)
     already_registered = _registered_prompt_names(mcp)
     registered: list[str] = []
 

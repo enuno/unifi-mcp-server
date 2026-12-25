@@ -43,7 +43,30 @@ def _endpoint(path: str) -> str:
     return f"connector/consoles/{_CONSOLE}/proxy/innerspace/integration/{path}"
 
 
-# ── reads ────────────────────────────────────────────────────────────
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["access_points", "floor_plans", "inventory"])
+async def test_site_filter(settings, path):
+    client, cm = _make_client([])
+    with _patch_client(cm):
+        tool = getattr(innerspace, f"list_innerspace_{path}")
+        await tool(_CONSOLE, settings, site_id="site-1")
+    client.get.assert_awaited_once_with(_endpoint(f"v1/{path}"), params={"siteId": "site-1"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["3D", "2D"])
+async def test_project_mode(settings, mode):
+    client, cm = _make_client({"id": "project-1"})
+    with _patch_client(cm):
+        await innerspace.get_innerspace_project(_CONSOLE, settings, mode=mode)
+    client.get.assert_awaited_once_with(_endpoint("v1/project"), params={"mode": mode})
+
+
+@pytest.mark.asyncio
+async def test_invalid_project_mode(settings):
+    with _patch_client(None) as factory, pytest.raises(innerspace.ValidationError, match="mode"):
+        await innerspace.get_innerspace_project(_CONSOLE, settings, mode="4D")
+    factory.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -55,7 +78,7 @@ async def test_list_innerspace_access_points(settings):
 
     assert result["count"] == 1
     assert result["data"][0]["name"] == "AP 1"
-    client.get.assert_called_once_with(_endpoint("v1/access_points"))
+    client.get.assert_awaited_once_with(_endpoint("v1/access_points"), params=None)
 
 
 @pytest.mark.asyncio
@@ -80,7 +103,7 @@ async def test_list_innerspace_floor_plans(settings):
 
     assert result["count"] == 1
     assert result["data"][0]["name"] == "Level 1"
-    client.get.assert_called_once_with(_endpoint("v1/floor_plans"))
+    client.get.assert_awaited_once_with(_endpoint("v1/floor_plans"), params=None)
 
 
 @pytest.mark.asyncio
@@ -98,7 +121,7 @@ async def test_list_innerspace_inventory(settings):
 
     assert result["count"] == 1
     assert result["data"][0]["name"] == "Unplaced AP"
-    client.get.assert_called_once_with(_endpoint("v1/inventory"))
+    client.get.assert_awaited_once_with(_endpoint("v1/inventory"), params=None)
 
 
 @pytest.mark.asyncio
@@ -109,7 +132,7 @@ async def test_get_innerspace_project(settings):
 
     assert result["id"] == "proj-1"
     assert result["name"] == "HQ Project"
-    client.get.assert_called_once_with(_endpoint("v1/project"))
+    client.get.assert_awaited_once_with(_endpoint("v1/project"), params=None)
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,9 @@
+version: 0.1
+cli:
+  version: 1.16.0
+merge:
+  # Stable job names on Trunk's draft pull requests targeting main.
+  required_statuses:
+    - Test
+    - Build Summary
+    - Security Scan Summary

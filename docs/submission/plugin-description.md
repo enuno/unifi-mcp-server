@@ -39,7 +39,7 @@ and collects no telemetry unless the user explicitly enables it.
 |---|---|---|
 | Name | `unifi-mcp-server` | `plugin.json` `name` |
 | Display name | UniFi MCP Server | Derived |
-| Version | 0.14.0 | `plugin.json` `version` |
+| Version | 0.15.0 | `plugin.json` `version` |
 | Author | enuno | `plugin.json` `author` |
 | License | Apache-2.0 | `plugin.json` `license` and the `LICENSE` file |
 | Homepage | https://github.com/enuno/unifi-mcp-server | `plugin.json` `homepage` |
@@ -61,13 +61,13 @@ The Anthropic directory reads `privacyPolicyUrl` and `termsOfServiceUrl` from `p
 
 ## Tools
 
-The server registers 366 tools in local mode, from 65 modules.
+The server registers 375 tools in local mode, from 66 modules.
 
 | Tier | Count | What it covers |
 |---|---|---|
-| Read | 215 | Observe controller state |
-| Write | 93 | Change controller state, with `confirm=True` |
+| Read | 219 | Observe controller state |
+| Write | 99 | Change controller state, with `confirm=True` |
 | Destructive | 53 | Change controller state in a way that can interrupt service or lock an operator out |
 
-A read-only session registers 219 tools and no mutating tool at all. That is
-the 215 read-tier tools plus the four fleet tools, which carry no tier.
+A local read-only session registers 223 tools and no mutating tool at all. That is
+the 219 read-tier tools plus the four fleet tools, which carry no tier.

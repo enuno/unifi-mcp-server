@@ -8,13 +8,32 @@ Releases are published through GitHub Actions with optional manual steps for pac
 
 ## Release workflow
 
+### Prepare the release PR
+
+Update the package version, runtime version, lockfile, npm wrapper, MCP and
+plugin manifests, and Helm `appVersion`. Increment the chart version separately.
+Move unreleased notes into a dated section and update the comparison links,
+README, documentation homepage and pinned install examples. From the repo root:
+
+```bash
+uv lock
+uv sync --locked --python 3.12 --extra dev --extra fleet
+.venv/bin/python scripts/generate_agent_card.py
+.venv/bin/python scripts/generate_skills_manifest.py
+.venv/bin/python scripts/validate_plugins.py
+uv build
+```
+
+Review the lockfile for unrelated upgrades. Verify the package versions, run the
+checklist below, and merge the reviewed PR before tagging the approved commit.
+
 ### 1. Tag the release
 
 Create and push a semantic version tag for the version you are shipping:
 
 ```bash
-git tag -a v0.2.5 -m "Release v0.2.5"
-git push origin v0.2.5
+git tag -a v0.15.0 "${APPROVED_SHA:?Set the reviewed merge commit}" -m "Release v0.15.0"
+git push origin refs/tags/v0.15.0
 ```
 
 Tagging rules:
@@ -31,13 +50,13 @@ After the tag is pushed, the release workflow should:
 3. Build multi-arch Docker images
 4. Publish container images to GitHub Container Registry
 5. Create the GitHub release entry
-6. Publish the wheel and sdist to PyPI using the repository's trusted publisher
+6. Publish the wheel and sdist to PyPI using the configured release token
 7. Generate or attach release notes
 
 ### 3. Manual publishing steps
 
-The release workflow publishes the Python package and container images after
-the blocking test and security gates pass. Do not upload a second copy from a
+PyPI and image publication are separate jobs after build and test. The GitHub
+release requires both to succeed. Check each registry before retrying a partial release. Do not upload a second copy from a
 workstation.
 
 #### PyPI
@@ -53,8 +72,8 @@ the secret after verifying the new publisher claims.
 
 ```bash
 docker pull ghcr.io/enuno/unifi-mcp-server:latest
-docker pull ghcr.io/enuno/unifi-mcp-server:0.14.0        # semver tags have no leading v
-docker pull ghcr.io/enuno/unifi-mcp-server:0.14.0-fleet  # with the fleet extras (amd64, arm64)
+docker pull ghcr.io/enuno/unifi-mcp-server:0.15.0        # semver tags have no leading v
+docker pull ghcr.io/enuno/unifi-mcp-server:0.15.0-fleet  # with the fleet extras (amd64, arm64)
 ```
 
 #### npm (metadata wrapper)

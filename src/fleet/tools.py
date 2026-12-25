@@ -3,9 +3,12 @@
 from typing import Any
 
 from fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from ..access import ROLES, PermissionDeniedError, Principal, request_principal
 from ..config import APIType
+from ..tool_registry import TOOL_TIERS, tool_tier
+from ..utils.tool_kind import read_tool
 from .registry import ControllerProfile
 from .router import FleetRouter
 
@@ -28,17 +31,21 @@ def _caller(router: FleetRouter) -> Principal:
     return request_principal(role if role in ROLES else "fleet-admin")
 
 
-def register_fleet_tools(mcp: FastMCP, router: FleetRouter) -> list[str]:
+def register_fleet_tools(
+    mcp: FastMCP, router: FleetRouter, *, discovery: bool = False
+) -> list[str]:
     """Register ``list_controllers``, ``select_controller`` and ``get_active_controller``.
 
     Args:
         mcp: The FastMCP server instance
         router: The router the server's tools resolve controllers through
+        discovery: Attach read hints in the shadow catalog for gateway aggregation.
 
     Returns:
         The registered tool names
     """
 
+    @read_tool
     async def list_controllers() -> dict[str, Any]:
         """List the UniFi controllers this server can reach.
 
@@ -81,6 +88,7 @@ def register_fleet_tools(mcp: FastMCP, router: FleetRouter) -> list[str]:
         profile = await router.select(name)
         return {"selected": profile.name}
 
+    @read_tool
     async def get_active_controller() -> dict[str, Any]:
         """Show which controller a tool call without ``controller`` would target.
 
@@ -96,5 +104,11 @@ def register_fleet_tools(mcp: FastMCP, router: FleetRouter) -> list[str]:
 
     tools = (list_controllers, select_controller, get_active_controller)
     for tool in tools:
-        mcp.tool()(tool)
+        annotations = (
+            ToolAnnotations(readOnlyHint=True)
+            if discovery and tool in (list_controllers, get_active_controller)
+            else None
+        )
+        mcp.tool(annotations=annotations)(tool)
+        TOOL_TIERS[tool.__name__] = tool_tier(tool)
     return [tool.__name__ for tool in tools]

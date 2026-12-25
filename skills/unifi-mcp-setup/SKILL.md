@@ -83,6 +83,10 @@ UNIFI_PROFILE=protect unifi-mcp-server    # cameras, NVRs, sensors, alarms
 
 ---
 
+### On-demand schemas
+
+For a large profile, set `UNIFI_TOOL_MODE=discovery` and restart. Use `search_tools` to find a registered name, then `describe_tool` to inspect its schema and gates. Supply the name and arguments to `call_read_tool` or, only with approval, `call_write_tool`. The latter is absent in read-only mode. Keep `UNIFI_TOOL_MODE=direct` (the default) for clients that call tool names directly. Plugin defaults and profile limits are unchanged.
+
 ## Capability Domains
 
 ### Network Operations (`skills/unifi-network/`)

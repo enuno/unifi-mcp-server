@@ -164,6 +164,7 @@ Keep `-i` and do not add `-d`: the client talks to the server over the container
 | `UNIFI_LOCAL_TLS_SERVER_NAME` | Name the console's certificate is checked against, when it is not `UNIFI_LOCAL_HOST`: `unifi.local` for UniFi OS's own certificate | — |
 | `UNIFI_DEFAULT_SITE` | Site used when a tool call names none | `default` |
 | `UNIFI_SITE_MANAGER_ENABLED` | Enable the cloud tools (Site Manager, Mobility, InnerSpace, Carrier) | `false` |
+| `UNIFI_TOOL_MODE` | Advertise individual tools (`direct`) or search and call (`discovery`) | direct |
 | `UNIFI_PROFILE` | Register only one group of tools ([profiles](#tool-profiles-and-safety-controls)) | all |
 | `UNIFI_READ_ONLY` / `UNIFI_DRY_RUN` | Read-only or preview-only server | `false` |
 | `DEBUG` | Registers `debug_api_request` (raw GET/DELETE, destructive tier, removed by read-only). Leave unset in production | unset |
@@ -277,6 +278,16 @@ If the agent doesn't pick a skill up, name it ("use the unifi-security skill"). 
 | `minimal` | 19 | Sites, clients, devices |
 
 Counts include the four fleet tools every profile gets. An unknown profile logs a warning and loads everything.
+
+**Discovery (opt-in).** Set `UNIFI_TOOL_MODE=discovery` and restart the server to load schemas on demand. The default, `direct`, still advertises each registered tool. The profile, API mode, read-only and dry-run settings filter the catalog before search. Discovery does not widen access or change A2A delegation.
+
+1. Run `search_tools(query="active clients", tier="read")`. Optional `domain` and `tier` filters narrow the ranked results; `limit` defaults to 10.
+2. Run `describe_tool(name="list_active_clients")` for the input schema, annotations and confirmation or preview requirements.
+3. Pass `name` and an `arguments` object to `call_read_tool` for reads or `call_write_tool` for write and destructive operations. Read-only servers omit `call_write_tool`. Fleet administration requires direct mode for MCP calls. `health_check` remains available directly.
+
+Search and describe mark fleet-admin tools with `direct_only: true`. Neither MCP gateway can invoke them. In `describe_tool`, `requires_dry_run` means the schema requires the argument. `dry_run_forced` means `UNIFI_DRY_RUN` enforces a preview even if the argument is optional, omitted or false.
+
+Discovery and A2A check the published argument schema before dispatch. Use JSON numbers and booleans; quoted values are valid only where the schema accepts strings. When auditing is enabled, a wrong gateway or invalid arguments for a known tool produce one denial with the underlying tool, tier, principal and `via=discovery`, without the supplied arguments. To return to individual schemas, set `UNIFI_TOOL_MODE=direct`; A2A validation still applies.
 
 **Safety controls.**
 

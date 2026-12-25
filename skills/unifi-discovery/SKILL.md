@@ -133,6 +133,8 @@ needed.
 
 ## Common failures
 
+For InnerSpace, distinguish an empty `data` list from a schema error. Look for `site_id` on floor-plan rows and `project.title` in project results. Decode image `content.base64` using `content.mime_type`; images over 8 MiB are rejected.
+
 | Symptom | Cause | What to do |
 |---|---|---|
 | Tool not found | Wrong mode, or the profile does not include it | Read the card's `metadata.domains` and `apiType` |

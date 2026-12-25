@@ -4689,6 +4689,23 @@ else:
     print(f"❌ Validation errors: {validation['errors']}")
 ```
 
+### InnerSpace response contracts
+
+With Site Manager enabled, pass `console_id` from `list_hosts`. Example list arguments: `{"console_id":"11111111-1111-4111-8111-111111111111"}`. The following reads return `console_id`, `count` and `data` (array), without pagination:
+
+| Tool | Source array | Row details |
+| --- | --- | --- |
+| `list_innerspace_access_points` | `access_points` | Placement, height, azimuth, mount and status |
+| `list_innerspace_switches` | `switches` | Placement, type and status; wrapper also echoes `site_id` |
+| `list_innerspace_floor_plans` | `floor_plans` | Optional `site_id` (not `siteId`), dimensions, scale and origin |
+| `list_innerspace_inventory` | `devices` | Unplaced device identity, model and nullable MAC/serial |
+
+For compatibility, legacy bare lists and `data` arrays retain their model aliases and null defaults. If supporting both formats, read `site_id` first and fall back to `siteId` when the key is absent.
+
+`get_innerspace_project` accepts the same console example and returns the contents of `data`: `project`, `shapes`, `plans`, `products`, `wallTypes` and `attenuationObjectTypes`. Read `project.title`, not a synthetic top-level `name`. Invalid named records and malformed sections raise API errors rather than returning empty results.
+
+`download_innerspace_asset` example: `{"console_id":"11111111-1111-4111-8111-111111111111","plan_id":"22222222-2222-4222-8222-222222222222","filename":"floor.png"}`. The result includes `plan_id`, `filename` and `content`. Decode `content.base64` using `content.mime_type` (`image/png` or `image/jpeg`), not `content.raw`. The local limit is 8 MiB before encoding. See the [response audit](docs/api-specs/innerspace-responses.md) for legacy formats and validation limits.
+
 ### Complete Example: Network Setup
 
 ```python

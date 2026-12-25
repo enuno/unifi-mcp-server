@@ -25,6 +25,7 @@ def _make_client(response):
     """Build a mocked SiteManagerClient context manager; returns the client mock."""
     client = MagicMock()
     client.get = AsyncMock(return_value=response)
+    client.get_innerspace_asset = AsyncMock(return_value=response)
     client.post = AsyncMock(return_value=response)
     client.put = AsyncMock(return_value=response)
     client.patch = AsyncMock(return_value=response)
@@ -156,17 +157,17 @@ async def test_download_innerspace_asset_dict_response(settings):
     assert result["plan_id"] == _PLAN
     assert result["filename"] == _FILE
     assert result["content"] == {"bytes": "..."}
-    client.get.assert_called_once_with(_endpoint(f"v1/assets/{_PLAN}/{_FILE}"))
+    client.get_innerspace_asset.assert_awaited_once_with(_endpoint(f"v1/assets/{_PLAN}/{_FILE}"))
 
 
 @pytest.mark.asyncio
-async def test_download_innerspace_asset_raw_response(settings):
-    client, cm = _make_client(b"\x89PNG\r\n\x1a\n")
+async def test_download_innerspace_asset_image_response(settings):
+    client, cm = _make_client({"mime_type": "image/png", "base64": "iVBORw0KGgo="})
     with _patch_client(cm):
         result = await innerspace.download_innerspace_asset(_CONSOLE, _PLAN, _FILE, settings)
 
-    assert result["content"] == {"raw": b"\x89PNG\r\n\x1a\n"}
-    client.get.assert_called_once_with(_endpoint(f"v1/assets/{_PLAN}/{_FILE}"))
+    assert result["content"] == {"mime_type": "image/png", "base64": "iVBORw0KGgo="}
+    client.get_innerspace_asset.assert_awaited_once_with(_endpoint(f"v1/assets/{_PLAN}/{_FILE}"))
 
 
 @pytest.mark.asyncio

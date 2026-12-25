@@ -104,6 +104,7 @@ Routing happens in the registry wrapper (`_make_tool_wrapper()` in `src/tool_reg
 - Models: `src/models/site_manager.py`, `src/models/mobility.py`, `src/models/innerspace.py`, `src/models/carrier.py`, `src/models/integration_api.py`. They use `populate_by_name=True`, `extra="allow"` and camelCase aliases.
 - List tools return `{"count", "data"}`. Integration API lists also return `offset`, `limit` and `totalCount`.
 - Many `site_manager` tools return raw dicts or lists.
+- InnerSpace v1.3.23 is an exception to alias normalization. Validate named arrays (`devices`, `floor_plans`, `access_points`, `switches`) and project sections, then preserve original keys and nulls. Keep legacy aliases separate. Test JPEG/PNG through the bounded asset stream (`content.mime_type`, `content.base64`, 8 MiB before encoding), not the JSON GET path.
 
 ## Tests
 

@@ -13,16 +13,21 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+from pydantic import BaseModel
+from pydantic import ValidationError as SchemaError
+
 from ..api.site_manager_client import SiteManagerClient
 from ..config import Settings
 from ..models.innerspace import (
+    COLLECTION_SCHEMAS,
+    PROJECT_SCHEMA,
     InnerSpaceAccessPoint,
     InnerSpaceFloorPlan,
     InnerSpaceInventoryItem,
     InnerSpaceProject,
     InnerSpaceSwitch,
 )
-from ..utils import ValidationError, get_logger, sanitize_log_message
+from ..utils import APIError, ValidationError, get_logger, sanitize_log_message
 from ..utils.tool_kind import read_tool
 
 
@@ -41,14 +46,20 @@ def _validate_uuid(value: str, label: str) -> str:
     return value
 
 
-def _extract_collection(response: Any) -> list[dict[str, Any]]:
-    if isinstance(response, list):
-        return [item for item in response if isinstance(item, dict)]
-    if isinstance(response, dict):
-        data = response.get("data", [])
-        if isinstance(data, list):
-            return [item for item in data if isinstance(item, dict)]
-    return []
+def _extract_collection(response: Any, key: str, model: type[BaseModel]) -> list[dict[str, Any]]:
+    named = isinstance(response, dict) and key in response
+    rows = response.get(key, response.get("data")) if isinstance(response, dict) else response
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise APIError(f"Invalid InnerSpace {key} collection")
+    # Keep wire names (notably floor_plans.site_id) and absent vs null intact.
+    if named:
+        try:
+            COLLECTION_SCHEMAS[key].validate_python(rows, strict=True)
+        except SchemaError:
+            raise APIError(f"Invalid InnerSpace {key} record") from None
+        return rows
+    # Older list/data replies retain the existing aliases and optional defaults.
+    return [model.model_validate(row).model_dump(by_alias=True) for row in rows]
 
 
 def _extract_item(response: Any) -> dict[str, Any]:
@@ -88,10 +99,7 @@ async def list_innerspace_access_points(
             params={"siteId": site_id} if site_id is not None else None,
         )
 
-    data = _extract_collection(response)
-    access_points = [
-        InnerSpaceAccessPoint.model_validate(item).model_dump(by_alias=True) for item in data
-    ]
+    access_points = _extract_collection(response, "access_points", InnerSpaceAccessPoint)
     logger.info(
         sanitize_log_message(
             f"Listed {len(access_points)} InnerSpace access points on console {console_id}"
@@ -124,10 +132,7 @@ async def list_innerspace_floor_plans(
             params={"siteId": site_id} if site_id is not None else None,
         )
 
-    data = _extract_collection(response)
-    floor_plans = [
-        InnerSpaceFloorPlan.model_validate(item).model_dump(by_alias=True) for item in data
-    ]
+    floor_plans = _extract_collection(response, "floor_plans", InnerSpaceFloorPlan)
     logger.info(
         sanitize_log_message(
             f"Listed {len(floor_plans)} InnerSpace floor plans on console {console_id}"
@@ -160,10 +165,7 @@ async def list_innerspace_inventory(
             params={"siteId": site_id} if site_id is not None else None,
         )
 
-    data = _extract_collection(response)
-    inventory = [
-        InnerSpaceInventoryItem.model_validate(item).model_dump(by_alias=True) for item in data
-    ]
+    inventory = _extract_collection(response, "devices", InnerSpaceInventoryItem)
     logger.info(
         sanitize_log_message(
             f"Listed {len(inventory)} InnerSpace inventory items on console {console_id}"
@@ -198,9 +200,18 @@ async def get_innerspace_project(
             params={"mode": mode} if mode is not None else None,
         )
 
-    project = InnerSpaceProject.model_validate(_extract_item(response))
+    data = response.get("data", response) if isinstance(response, dict) else None
+    if not isinstance(data, dict):
+        raise APIError("Invalid InnerSpace project response")
+    if "project" in data or not ("id" in data or "name" in data):
+        try:
+            PROJECT_SCHEMA.validate_python(data, strict=True)
+        except SchemaError:
+            raise APIError("Invalid InnerSpace project sections") from None
+    else:
+        data = InnerSpaceProject.model_validate(data).model_dump(by_alias=True)
     logger.info(sanitize_log_message(f"Retrieved InnerSpace project on console {console_id}"))
-    return project.model_dump(by_alias=True)
+    return data
 
 
 @read_tool
@@ -231,8 +242,7 @@ async def list_innerspace_switches(
             params=params or None,
         )
 
-    data = _extract_collection(response)
-    switches = [InnerSpaceSwitch.model_validate(item).model_dump(by_alias=True) for item in data]
+    switches = _extract_collection(response, "switches", InnerSpaceSwitch)
     logger.info(
         sanitize_log_message(f"Listed {len(switches)} InnerSpace switches on console {console_id}")
     )
@@ -266,12 +276,11 @@ async def download_innerspace_asset(
     filename = _validate_uuid(filename, "filename")
 
     async with SiteManagerClient(settings) as client:
-        response = await client.get(_proxy_endpoint(console_id, f"v1/assets/{plan_id}/{filename}"))
+        response = await client.get_innerspace_asset(
+            _proxy_endpoint(console_id, f"v1/assets/{plan_id}/{filename}")
+        )
 
-    if isinstance(response, dict):
-        content: Any = _extract_item(response)
-    else:
-        content = {"raw": response}
+    content = _extract_item(response)
     logger.info(
         sanitize_log_message(
             f"Downloaded InnerSpace asset {filename} for plan {plan_id} " f"on console {console_id}"

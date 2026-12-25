@@ -776,7 +776,7 @@ Quarterly and before each release or vendor update, diff both cloud snapshots ag
 
 Mocked tests in `tests/unit/tools/test_innerspace.py` cover query serialization, omitted parameters and rejection of invalid modes before I/O. This does not verify live responses.
 
-Separate contract tests are needed: `_extract_collection` accepts lists or `data`, but the spec uses `access_points`, `floor_plans`, `devices` and `switches`. A valid result may look empty. [Models](src/models/innerspace.py) permit extras and do not type the project’s nested shapes, plans, products, wall types, attenuation types and project data. [SiteManagerClient.get](src/api/site_manager_client.py) parses JSON while assets specify JPEG/PNG. Test named envelopes, empty vs malformed responses, nested data and bounded binary handling before calling this schema-complete.
+[Mocked response tests](tests/unit/tools/test_innerspace_responses.py) cover the four named collections, nested project data and bounded JPEG/PNG downloads. [Wire models](src/models/innerspace.py) validate common shape fields, not every variant-specific constraint. See the [response audit](docs/api-specs/innerspace-responses.md) for compatibility changes and limits. No live verification.
 
 ### Standalone Access — actionable, 0/109 implemented
 

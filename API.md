@@ -4471,6 +4471,19 @@ UNIFI_RATE_LIMIT_REQUESTS=100  # EA: 100, v1 Stable: 10000
 
 ## Examples
 
+### InnerSpace query inputs
+
+Enable Site Manager and use the `console_id` string from `list_hosts`. All these tools are reads. Unset optional arguments are omitted from the query.
+
+| Tool | Example MCP arguments | Result |
+| --- | --- | --- |
+| `list_innerspace_access_points` | `{"console_id":"example-console","site_id":"example-site"}` | `console_id`, `count`, `data` array of APs |
+| `list_innerspace_floor_plans` | `{"console_id":"example-console","site_id":"example-site"}` | `console_id`, `count`, `data` array of plans |
+| `list_innerspace_inventory` | `{"console_id":"example-console","site_id":"example-site"}` | `console_id`, `count`, `data` array of unplaced devices |
+| `get_innerspace_project` | `{"console_id":"example-console","mode":"2D"}` | Project data object |
+
+Like `list_innerspace_switches`, the three lists accept an optional string `site_id` sent as `siteId`. Project accepts only `3D` or `2D` for `mode`; omit it for the server default (`3D`).
+
 ### Backup and Restore Operations
 
 #### `trigger_backup`

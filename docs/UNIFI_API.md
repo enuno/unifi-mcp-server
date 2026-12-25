@@ -4644,6 +4644,8 @@ Site Manager (tools reuse `SiteManagerClient`; require `UNIFI_SITE_MANAGER_ENABL
 (`/v1/connector/consoles/{consoleId}/proxy/innerspace/integration/...`), `console_id`
 parameter per tool (from `list_hosts`), no writes:
 
+All four list tools accept optional `site_id` (query `siteId`). Project accepts optional `mode` (`3D` or `2D`). Unset parameters are omitted; the API defaults to `3D`.
+
 - `GET v1/access_points` → `list_innerspace_access_points`
 - `GET v1/floor_plans` → `list_innerspace_floor_plans`
 - `GET v1/inventory` → `list_innerspace_inventory`

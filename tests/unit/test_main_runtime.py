@@ -608,6 +608,12 @@ class TestReadOnlyHints:
             if tool.annotations and tool.annotations.readOnlyHint
         }
         assert "list_sites" in hinted
+        assert {
+            "list_innerspace_access_points",
+            "list_innerspace_floor_plans",
+            "list_innerspace_inventory",
+            "get_innerspace_project",
+        } <= hinted
         unhinted = {
             "list_controllers",
             "get_active_controller",

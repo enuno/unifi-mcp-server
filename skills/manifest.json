@@ -67,6 +67,7 @@
         ],
         "read": [
           "connector_network_get",
+          "get_innerspace_project",
           "get_isp_metrics",
           "get_site_details",
           "get_site_statistics",
@@ -143,7 +144,10 @@
       "audience": "operator",
       "requiredTools": {
         "destructive": [],
-        "read": [],
+        "read": [
+          "get_innerspace_project",
+          "list_hosts"
+        ],
         "write": []
       }
     },

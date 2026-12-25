@@ -43,8 +43,10 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH"
 
-# Install only runtime dependencies (no build tools)
-RUN apk add --no-cache \
+# Refresh inherited runtime packages even when the Python image lags Alpine.
+# Keep BusyBox and its split packages at matching revisions.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client sqlite-libs && \
+    apk add --no-cache \
     libffi \
     openssl \
     ca-certificates && \

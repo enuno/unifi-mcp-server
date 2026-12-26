@@ -1,0 +1,6 @@
+---
+# CI has already validated the local collections. Neither ansible-compat's
+# prerun nor the scenario dependency step should reinstall them from Galaxy.
+prerun: false
+dependency:
+  enabled: false

@@ -424,16 +424,38 @@ async def get_ap_radio_config(
             raise ResourceNotFoundError("device", device_id)
 
         radio_table = device.get("radio_table", [])
-        radio_table_stats = device.get("radio_table_stats", [])
+        radio_table_stats = device.get("radio_table_stats") or []
 
-        # Build a stats lookup by radio name
-        stats_by_radio = {r.get("name"): r for r in radio_table_stats}
+        # Legacy names like "na" identify a band, not a unique interface like "wifi0".
+        bands = {"ng": "2.4GHz", "na": "5GHz", "6e": "6GHz"}
+        interfaces = [r["name"] for r in radio_table if r.get("name") and r["name"] not in bands]
+        # Reserve exact matches first so a second radio on the same band can
+        # use the remaining stats row regardless of configuration order.
+        by_interface = {
+            name: [row for row in radio_table_stats if row.get("name") == name]
+            for name in interfaces
+            if interfaces.count(name) == 1
+        }
+        unmatched_bands = [
+            r.get("radio") or r.get("name")
+            for r in radio_table
+            if len(by_interface.get(r.get("name"), [])) != 1
+        ]
 
         radios = []
         for radio in radio_table:
-            radio_name = radio.get("radio", radio.get("name", "unknown"))
-            band = {"ng": "2.4GHz", "na": "5GHz", "6e": "6GHz"}.get(radio_name, radio_name)
-            stats = stats_by_radio.get(radio_name, {})
+            name = radio.get("name")
+            radio_name = radio.get("radio") or name or "unknown"
+            band = bands.get(radio_name, radio_name)
+            matches = by_interface.get(name, [])
+            if not matches and unmatched_bands.count(radio_name) == 1:
+                matches = [
+                    row
+                    for row in radio_table_stats
+                    if (row.get("radio") or row.get("name")) == radio_name
+                    and row.get("name") not in interfaces
+                ]
+            stats = matches[0] if len(matches) == 1 else {}
             radios.append(
                 {
                     "radio": radio_name,

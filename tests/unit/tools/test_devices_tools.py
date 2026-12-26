@@ -212,6 +212,34 @@ class TestGetDeviceDetails:
 
 
 class TestGetDeviceStatistics:
+    @pytest.mark.parametrize(
+        ("extra", "expected"),
+        [
+            ({"system-stats": {"cpu": "12.5", "mem": "61"}}, (12.5, 61)),
+            ({"cpu": 0, "mem": None, "system-stats": {"cpu": 33, "mem": 0}}, (0, 0)),
+            ({"system-stats": {"cpu": "n/a"}}, (None, None)),
+            ({"system-stats": {"cpu": True, "mem": False}}, (None, None)),
+            ({"system-stats": {"cpu": -1, "mem": "101"}}, (None, None)),
+            ({"system-stats": {"cpu": "NaN", "mem": "inf"}}, (None, None)),
+            ({"system-stats": None}, (None, None)),
+            ({"cpu": "12.5", "mem": "100"}, (12.5, 100.0)),
+            ({"cpu": True, "mem": False, "system-stats": {"cpu": 30}}, (None, None)),
+            ({"cpu": -1, "mem": 101}, (None, None)),
+            ({"cpu": "NaN", "mem": "inf"}, (None, None)),
+            ({"cpu": [], "mem": 10**400}, (None, None)),
+        ],
+    )
+    async def test_legacy_system_stats(self, mock_settings, extra, expected):
+        mock_settings.api_type.value = "local"
+        client = create_mock_client([{"_id": DEVICE_ID_1, **extra}])
+        with patch("src.tools.devices.UniFiClient", return_value=client):
+            result = await get_device_statistics("site-1", DEVICE_ID_1, mock_settings)
+
+        client.get.assert_awaited_once_with("/ea/sites/site-1/devices")
+        assert (result["cpu"], result["mem"]) == expected
+        for key in ("cpu", "mem"):
+            assert result[key] is None or isinstance(result[key], float)
+
     @pytest.mark.asyncio
     async def test_get_device_statistics_success(self, mock_settings):
         device = make_device(DEVICE_ID_1)

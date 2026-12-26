@@ -25,6 +25,65 @@ def mock_settings():
     return settings
 
 
+@pytest.mark.parametrize(
+    ("config", "stats", "channels"),
+    [
+        ([{"name": "ng"}], [{"radio": "ng", "channel": 6}], [6]),
+        ([{"name": "na"}, {"radio": "na"}], [{"name": "na", "channel": 44}], [None, None]),
+        ([{"radio": "ng"}], [{"name": "ng", "channel": 1}, {"radio": "ng", "channel": 6}], [None]),
+        (
+            [{"name": "wifi0"}],
+            [{"name": "wifi0", "channel": 1}, {"name": "wifi0", "channel": 6}],
+            [None],
+        ),
+        ([{"name": "ng"}], None, [None]),
+    ],
+)
+async def test_radio_stats_require_unique_match(mock_settings, config, stats, channels):
+    device = {"_id": "device1", "radio_table": config, "radio_table_stats": stats}
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.get.return_value = {"data": [device]}
+    with patch.object(dc_module, "UniFiClient", return_value=client):
+        result = await dc_module.get_ap_radio_config("site-1", "device1", mock_settings)
+
+    assert [radio["current_channel"] for radio in result["radios"]] == channels
+
+
+async def test_radio_stats_follow_interface_then_unique_band(mock_settings):
+    device = {
+        "_id": "device1",
+        "radio_table": [
+            {"name": "wifi0", "radio": "na", "channel": 48},
+            {"name": "wifi1", "radio": "na"},
+            {"radio": "ng"},
+            {"radio": "6e"},
+        ],
+        "radio_table_stats": [
+            {"name": "wifi1", "radio": "na", "channel": 149, "num_sta": 0, "satisfaction": 0},
+            {"name": "wifi0", "radio": "na", "channel": 44, "num_sta": 3, "satisfaction": 98},
+            {"radio": "ng", "channel": 6, "num_sta": 1, "satisfaction": 92},
+        ],
+    }
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.__aexit__.return_value = False
+    client.get.return_value = {"data": [device]}
+    with patch.object(dc_module, "UniFiClient", return_value=client):
+        result = await dc_module.get_ap_radio_config("site-1", "device1", mock_settings)
+
+    mock_settings.get_site_api_path.assert_called_once_with("site-1", "stat/device")
+    client.get.assert_awaited_once_with(mock_settings.get_site_api_path.return_value)
+    radios = result["radios"]
+    assert radios[0]["channel"] == 48
+    assert [(r["current_channel"], r["num_sta"], r["satisfaction"]) for r in radios] == [
+        (44, 3, 98),
+        (149, 0, 0),
+        (6, 1, 92),
+        (None, None, None),
+    ]
+
+
 # =============================================================================
 # restart_device Tests
 # =============================================================================

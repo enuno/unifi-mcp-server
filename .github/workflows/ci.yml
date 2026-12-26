@@ -318,7 +318,7 @@ jobs:
         working-directory: deploy/ansible
         run: |
           pip install "ansible-core==2.17.5" "ansible-lint==24.9.2"
-          ansible-galaxy collection install -r requirements.yml -p ./collections
+          bash ./install-collections.sh
 
       - name: Syntax-check the playbook
         working-directory: deploy/ansible
@@ -351,7 +351,7 @@ jobs:
         working-directory: deploy/ansible
         run: |
           pip install "ansible-core==2.17.5" "molecule==24.9.0" "molecule-plugins[docker]" docker
-          ansible-galaxy collection install -r requirements.yml -p ./collections
+          bash ./install-collections.sh
 
       # Converge, idempotence and verify (molecule.yml's test_sequence) for
       # the single-host layout: installs Docker, builds the image from this

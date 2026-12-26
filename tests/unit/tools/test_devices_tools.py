@@ -222,6 +222,11 @@ class TestGetDeviceStatistics:
             ({"system-stats": {"cpu": -1, "mem": "101"}}, (None, None)),
             ({"system-stats": {"cpu": "NaN", "mem": "inf"}}, (None, None)),
             ({"system-stats": None}, (None, None)),
+            ({"cpu": "12.5", "mem": "100"}, (12.5, 100.0)),
+            ({"cpu": True, "mem": False, "system-stats": {"cpu": 30}}, (None, None)),
+            ({"cpu": -1, "mem": 101}, (None, None)),
+            ({"cpu": "NaN", "mem": "inf"}, (None, None)),
+            ({"cpu": [], "mem": 10**400}, (None, None)),
         ],
     )
     async def test_legacy_system_stats(self, mock_settings, extra, expected):
@@ -232,6 +237,8 @@ class TestGetDeviceStatistics:
 
         client.get.assert_awaited_once_with("/ea/sites/site-1/devices")
         assert (result["cpu"], result["mem"]) == expected
+        for key in ("cpu", "mem"):
+            assert result[key] is None or isinstance(result[key], float)
 
     @pytest.mark.asyncio
     async def test_get_device_statistics_success(self, mock_settings):

@@ -29,6 +29,16 @@ def mock_settings():
     ("config", "stats", "channels"),
     [
         ([{"name": "ng"}], [{"radio": "ng", "channel": 6}], [6]),
+        (
+            [{"name": "wifi0"}, {"radio": "ng"}],
+            [{"name": "wifi0", "radio": "ng", "channel": 6}],
+            [6, None],
+        ),
+        (
+            [{"name": "wifi0", "radio": "na"}, {"radio": "na"}],
+            [{"name": "wifi0", "radio": "na", "channel": 44}, {"radio": "na", "channel": 149}],
+            [44, 149],
+        ),
         ([{"name": "na"}, {"radio": "na"}], [{"name": "na", "channel": 44}], [None, None]),
         ([{"radio": "ng"}], [{"name": "ng", "channel": 1}, {"radio": "ng", "channel": 6}], [None]),
         (
@@ -43,6 +53,7 @@ async def test_radio_stats_require_unique_match(mock_settings, config, stats, ch
     device = {"_id": "device1", "radio_table": config, "radio_table_stats": stats}
     client = AsyncMock()
     client.__aenter__.return_value = client
+    client.__aexit__.return_value = False
     client.get.return_value = {"data": [device]}
     with patch.object(dc_module, "UniFiClient", return_value=client):
         result = await dc_module.get_ap_radio_config("site-1", "device1", mock_settings)

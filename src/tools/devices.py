@@ -148,14 +148,13 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
         raise ResourceNotFoundError("device", device_id)
 
 
-def _utilization(device: dict[str, Any], key: str) -> Any:
-    """Legacy stat/device embeds percentages as strings under system-stats."""
-    if device.get(key) is not None:
-        return device[key]
-    system = device.get("system-stats")
-    if not isinstance(system, dict):
-        return None
-    raw = system.get(key)
+def _utilization(device: dict[str, Any], key: str) -> float | None:
+    """Normalize a top-level or legacy system-stats percentage."""
+    raw = device.get(key)
+    if raw is None:
+        system = device.get("system-stats")
+        if isinstance(system, dict):
+            raw = system.get(key)
     if raw is None or isinstance(raw, bool):
         return None
     try:

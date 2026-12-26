@@ -428,18 +428,27 @@ async def get_ap_radio_config(
 
         # Legacy names like "na" identify a band, not a unique interface like "wifi0".
         bands = {"ng": "2.4GHz", "na": "5GHz", "6e": "6GHz"}
-        configured_bands = [r.get("radio") or r.get("name") for r in radio_table]
         interfaces = [r["name"] for r in radio_table if r.get("name") and r["name"] not in bands]
+        # Reserve exact matches first so a second radio on the same band can
+        # use the remaining stats row regardless of configuration order.
+        by_interface = {
+            name: [row for row in radio_table_stats if row.get("name") == name]
+            for name in interfaces
+            if interfaces.count(name) == 1
+        }
+        unmatched_bands = [
+            r.get("radio") or r.get("name")
+            for r in radio_table
+            if len(by_interface.get(r.get("name"), [])) != 1
+        ]
 
         radios = []
         for radio in radio_table:
             name = radio.get("name")
             radio_name = radio.get("radio") or name or "unknown"
             band = bands.get(radio_name, radio_name)
-            matches = []
-            if interfaces.count(name) == 1:
-                matches = [row for row in radio_table_stats if row.get("name") == name]
-            if not matches and configured_bands.count(radio_name) == 1:
+            matches = by_interface.get(name, [])
+            if not matches and unmatched_bands.count(radio_name) == 1:
                 matches = [
                     row
                     for row in radio_table_stats

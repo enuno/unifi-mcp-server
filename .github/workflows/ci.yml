@@ -17,6 +17,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  ANSIBLE_BUNDLE_VERSION: "10.7.0"
+  ANSIBLE_CORE_VERSION: "2.17.7"
+
 jobs:
   dynamic-ci:
     name: Dynamic CI
@@ -314,11 +318,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cache Ansible collections
+        uses: actions/cache@v6
+        with:
+          path: deploy/ansible/collections/ansible_collections
+          key: ${{ runner.os }}-collections-${{ env.ANSIBLE_BUNDLE_VERSION }}-${{ env.ANSIBLE_CORE_VERSION }}-${{ hashFiles('deploy/ansible/requirements.yml') }}
+
       - name: Install ansible-core and the playbook's collections
         working-directory: deploy/ansible
         run: |
-          pip install "ansible-core==2.17.5" "ansible-lint==24.9.2"
-          ansible-galaxy collection install -r requirements.yml -p ./collections
+          pip install "ansible-core==$ANSIBLE_CORE_VERSION" "ansible-lint==24.9.2"
+          bash ./install-collections.sh
 
       - name: Syntax-check the playbook
         working-directory: deploy/ansible
@@ -347,11 +357,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cache Ansible collections
+        uses: actions/cache@v6
+        with:
+          path: deploy/ansible/collections/ansible_collections
+          key: ${{ runner.os }}-collections-${{ env.ANSIBLE_BUNDLE_VERSION }}-${{ env.ANSIBLE_CORE_VERSION }}-${{ hashFiles('deploy/ansible/requirements.yml') }}
+
       - name: Install ansible-core, molecule and the playbook's collections
         working-directory: deploy/ansible
         run: |
-          pip install "ansible-core==2.17.5" "molecule==24.9.0" "molecule-plugins[docker]" docker
-          ansible-galaxy collection install -r requirements.yml -p ./collections
+          pip install "ansible-core==$ANSIBLE_CORE_VERSION" "molecule==24.9.0" "molecule-plugins[docker]" docker
+          bash ./install-collections.sh
 
       # Converge, idempotence and verify (molecule.yml's test_sequence) for
       # the single-host layout: installs Docker, builds the image from this
@@ -367,8 +383,8 @@ jobs:
       - name: Converge, prove idempotence, and verify
         working-directory: deploy/ansible
         env:
-          ANSIBLE_COLLECTIONS_PATH: ./collections
-        run: molecule test
+          ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}/deploy/ansible/collections
+        run: molecule --base-config molecule/ci.yml test
 
   helm:
     name: Helm Chart Check

@@ -1,10 +1,10 @@
 """Server-issued API tokens on a real Postgres, including a bearer-token HTTP round trip."""
 
-import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -129,14 +129,19 @@ class TestVerifier:
         assert await verifier.verify_token("not-a-token") is None
         assert await verifier.verify_token("umcp_unknown") is None
 
-    async def test_revocation_takes_effect_after_the_cache_window(self, store):
+    async def test_revocation_takes_effect_after_the_cache_window(self, store, monkeypatch):
+        # Control only the verifier clock, not the asyncio loop or the database.
+        now = 100.0
+        clock = SimpleNamespace(monotonic=lambda: now, time=lambda: 1_700_000_000.0)
+        monkeypatch.setattr("src.fleet.tokens.time", clock)
         token, _ = await store.create(name="ops", role="operator", created_by="t")
         verifier = FleetTokenVerifier([], store, cache_seconds=0.2)
         assert await verifier.verify_token(token) is not None
 
         await store.revoke("ops")
+        now += 0.19
         still_cached = await verifier.verify_token(token)
-        await asyncio.sleep(0.25)
+        now += 0.02
         after_window = await verifier.verify_token(token)
 
         assert still_cached is not None

@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Iterator
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -164,13 +165,17 @@ class TestSharedBudget:
             )
             return _make(settings)
 
+        redis_time = AsyncMock(return_value=(100, 0))
+        monkeypatch.setattr(aioredis.Redis, "time", redis_time)
         a, b = controller("10.0.0.1"), controller("10.0.0.2")
         for _ in range(LIMIT):
             assert await a._try_claim() is None
             assert await b._try_claim() is None
+        # Advance Redis TIME by 15 seconds into the 60-second window.
+        redis_time.return_value = (115, 0)
         for limiter in (a, b):
             wait = await limiter._try_claim()
-            assert wait is not None and wait > 0
+            assert wait == 45.0
 
 
 class TestRedisUnavailable:

@@ -1,7 +1,6 @@
 """Server-issued API tokens on a real Postgres, including a bearer-token HTTP round trip."""
 
 import json
-import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -133,7 +132,7 @@ class TestVerifier:
     async def test_revocation_takes_effect_after_the_cache_window(self, store, monkeypatch):
         # Control only the verifier clock, not the asyncio loop or the database.
         now = 100.0
-        clock = SimpleNamespace(monotonic=lambda: now, time=time.time)
+        clock = SimpleNamespace(monotonic=lambda: now, time=lambda: 1_700_000_000.0)
         monkeypatch.setattr("src.fleet.tokens.time", clock)
         token, _ = await store.create(name="ops", role="operator", created_by="t")
         verifier = FleetTokenVerifier([], store, cache_seconds=0.2)

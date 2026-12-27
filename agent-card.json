@@ -13629,7 +13629,7 @@
       }
     },
     {
-      "description": "Get comprehensive inventory for a site or all sites.\n\nProvides detailed breakdown of resources including devices, clients,\nnetworks, SSIDs, VPN tunnels, and firewall rules.",
+      "description": "Get comprehensive inventory for a site or all sites.\n\nProvides a breakdown of resources including devices, clients, networks,\nSSIDs and WAN uplinks.",
       "examples": [
         {
           "arguments": {

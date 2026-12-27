@@ -7,9 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-27
+
 ### Added
 
-- Opt-in `UNIFI_TOOL_MODE=discovery` for searching, describing and calling profile-filtered tools without advertising every schema. Discovery and A2A validate arguments before dispatch ([#400](https://github.com/enuno/unifi-mcp-server/issues/400)).
+- Opt-in `UNIFI_TOOL_MODE=discovery` for searching, describing and calling profile-filtered tools without advertising every schema ([#400](https://github.com/enuno/unifi-mcp-server/issues/400)).
+
+### Changed
+
+- Direct tool listing remains the default. Discovery and A2A reject arguments that do not match the published schema. Send numbers and booleans as JSON values unless the schema explicitly accepts strings. (#401)
+- CI retries transient Ansible Galaxy collection download failures. Fleet tests now check rate limits and cache expiry without relying on runner speed. (#410)
+
+### Fixed
+
+- `get_device_statistics` falls back to `system-stats` for missing CPU and memory readings and preserves zero values. `get_ap_radio_config` matches live statistics by interface name, then by unique band. Ambiguous readings remain null. (#405, #406, #408)
+
+### Security
+
+- The shared container runtime refreshes BusyBox and SQLite packages to address CVE-2026-124747 and CVE-2026-119586. (#397)
 
 ## [0.15.0] - 2026-12-25
 
@@ -1262,7 +1277,8 @@ See [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) for the complete roadmap.
 - WiFi network configuration
 - Comprehensive test suite
 
-[Unreleased]: https://github.com/enuno/unifi-mcp-server/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/enuno/unifi-mcp-server/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/enuno/unifi-mcp-server/compare/v0.12.0...v0.13.0

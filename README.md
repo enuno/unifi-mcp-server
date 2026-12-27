@@ -23,12 +23,12 @@
 
 An MCP server that exposes UniFi Network, UniFi Protect and the UniFi cloud APIs (Site Manager, Mobility, InnerSpace, Carrier Fabric) as MCP tools, so AI agents can read and change UniFi infrastructure through one standard interface. It runs against one controller or, in fleet mode, many.
 
-**Current release: 0.15.0.** See the [release notes](CHANGELOG.md#0150---2026-12-25).
+**Current release: 0.16.0.** See the [release notes](CHANGELOG.md#0160---2026-12-27).
 
-Protect cameras now support preset moves and patrol controls. InnerSpace adds
-site filters and 2D/3D project views. If your client reads floor-plan images,
-[update its asset handling](docs/api-specs/innerspace-responses.md) to decode
-`content.base64` using the accompanying `content.mime_type`.
+Clients can now [search for tools on demand](#tool-profiles-and-safety-controls)
+with `UNIFI_TOOL_MODE=discovery`. Direct listing remains the default.
+Discovery and A2A validate arguments against each tool’s schema. This release
+also restores missing CPU, memory and live access point radio readings.
 
   [![UniFi MCP Server MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/enuno/unifi-mcp-server/badges/card.svg)](https://glama.ai/mcp/servers/enuno/unifi-mcp-server)
 

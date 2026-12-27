@@ -71,6 +71,7 @@ class IntegrationDevice(BaseModel):
     offered_firmware_version: str | None = Field(
         None,
         validation_alias=AliasChoices("firmwareUpdateVersion", "upgrade_to_firmware"),
+        serialization_alias="firmwareUpdateVersion",
         description="Firmware offered by this controller, not necessarily newer",
     )
     firmware_updatable: bool | None = Field(

@@ -18,6 +18,7 @@ def local():
     )
     client = AsyncMock()
     client.settings = settings
+    client.device_stats_cache = {}
     client.__aenter__.return_value = client
     client.__aexit__.return_value = False
     client.resolve_site_id.return_value = "uuid"
@@ -64,7 +65,7 @@ async def test_device_preview_and_apply(local):
     from src.tools import update_settings as tools
 
     settings, c = local
-    c.get.side_effect = sections() + sections() + sections(3) + sections(3, "release")
+    c.get.side_effect = sections() + sections(3) + sections(3, "release")
     change = {"hour": 3, "release_channel": "release"}
     preview = await tools.update_device_update_settings(
         "default", settings, **change, dry_run="true"
@@ -72,7 +73,7 @@ async def test_device_preview_and_apply(local):
     assert "downgrade" in str(preview["warnings"]) and "private" not in str(preview)
     c.put.assert_not_awaited()
     result = await tools.update_device_update_settings("default", settings, **change, confirm=True)
-    assert result["settings"]["hour"] == 3 and c.get.await_count == 8
+    assert result["settings"]["hour"] == 3 and c.get.await_count == 6
     assert [x.args[1] for x in c.put.await_args_list] == [
         {"key": "mgmt", "auto_upgrade_hour": 3},
         {"key": "super_fwupdate", "firmware_channel": "release"},
@@ -126,7 +127,7 @@ async def test_console(local):
     from src.tools import update_settings as tools
 
     settings, c = local
-    c.get.side_effect = [system(), system(), system(), system(4), system(4, "beta")]
+    c.get.side_effect = [system(), system(), system(4), system(4, "beta")]
     data = await tools.get_console_update_settings(settings)
     assert data["firmware"]["auto_update"] is False and data["firmware"]["version"] == "6.1.12"
     assert data["network"]["weekday"] == 0 and "private" not in str(data)
@@ -384,3 +385,308 @@ async def test_invalid_dry_run_does_not_apply(local):
             "default", settings, hour=1, confirm=True, dry_run="treu"
         )
     c.put.assert_not_called()
+
+
+@pytest.mark.parametrize("console", [False, True])
+@pytest.mark.parametrize("forced", [False, True])
+async def test_preview_never_opens_client(local, console, forced):
+    from src.tool_registry import _make_tool_wrapper
+    from src.tools import update_settings as tools
+
+    settings, _ = local
+    settings = settings.model_copy(update={"audit_log_enabled": False, "dry_run": forced})
+    fn = tools.update_console_update_settings if console else tools.update_device_update_settings
+    target = {"item": "network"} if console else {"site_id": "default"}
+    with patch("src.api.UniFiClient", side_effect=AssertionError("controller contacted")) as client:
+        result = await _make_tool_wrapper(fn, settings)(
+            **target, release_channel="beta", dry_run=not forced, confirm=True
+        )
+        client.assert_not_called()
+    assert result["changes"] == {"release_channel": "beta"}
+    assert result["dry_run"] and result["warnings"] and "current" not in result
+    assert target.items() <= result.items()
+
+
+@pytest.mark.parametrize("console", [False, True])
+async def test_disabled_audit_stays_off(local, console):
+    from src.tool_registry import _make_tool_wrapper
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    settings = settings.model_copy(update={"audit_log_enabled": False})
+    fn = tools.update_console_update_settings if console else tools.update_device_update_settings
+    target = {"item": "network"} if console else {"site_id": "default"}
+    wrapped = _make_tool_wrapper(fn, settings)
+    with (
+        patch("src.utils.audit.get_audit_logger") as direct,
+        patch("src.tool_registry.get_audit_logger") as registry,
+    ):
+        c.get.side_effect = [system()] if console else sections()
+        await wrapped(**target, hour=4, dry_run=True)
+        c.get.side_effect = [system(), system(4)] if console else sections() + sections(4)
+        await wrapped(**target, hour=4, confirm=True)
+        c.get.side_effect = [system(), system()] if console else sections() * 2
+        with pytest.raises(APIError):
+            await wrapped(**target, hour=4, confirm=True)
+        direct.assert_not_called()
+        registry.assert_not_called()
+
+
+async def test_string_schedule_readback(local):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    before, after = system("04"), system("00")
+    for state in (before, after):
+        state["apps"]["controllers"][0]["updateSchedule"]["day"] = "6"
+    c.get.side_effect = [before, after]
+    result = await tools.update_console_update_settings("network", settings, hour=0, confirm=True)
+    assert result["settings"]["hour"] == 0 and result["settings"]["weekday"] == 6
+    assert (
+        c._request.await_args.kwargs["json_data"]["autoUpdates"]["schedules"]["network"]["day"] == 6
+    )
+
+
+async def test_invalid_reference_preserves_inventory(local):
+    settings, c = local
+    c._site_uuid_to_name["uuid"] = "bad.site"
+    c.get.return_value = [_ap()]
+    result = await devices.list_devices_by_type("uuid", "U7", settings)
+    assert result[0]["id"] == "a" * 24 and c.get.await_count == 1
+
+
+def _ap():
+    return {
+        "macAddress": "00:11:22:33:44:55",
+        "model": "U7",
+        "id": "a" * 24,
+        "firmwareUpdatable": True,
+    }
+
+
+@pytest.mark.parametrize("detail", [True, False])
+async def test_single_offer_is_mac_scoped(local, detail):
+    settings, c = local
+    ap = _ap()
+    mac = ap["macAddress"]
+    c.get.side_effect = [ap if detail else [ap], [{"mac": mac, "upgrade_to_firmware": "2"}]]
+    row = await devices.get_device_details("uuid", ap["id"] if detail else mac, settings)
+    assert row["offered_firmware_version"] == "2"
+    assert c.get.await_args.args[0] == f"/proxy/network/api/s/default/stat/device/{mac}"
+
+
+async def test_no_offer_fetch_outside_page_or_cloud(local):
+    settings, c = local
+    c.get.return_value = [_ap()]
+    assert await devices.list_devices_by_type("uuid", "switch", settings) == []
+    assert await devices.search_devices("uuid", "U7", settings)
+    for mode in (APIType.CLOUD_EA, APIType.CLOUD_V1):
+        cloud = settings.model_copy(update={"api_type": mode})
+        assert await devices.list_devices_by_type("uuid", "U7", cloud)
+    assert c.get.await_count == 4
+
+
+async def test_reuse_site_stats_within_client(local):
+    settings, c = local
+    ap = _ap()
+    another = dict(ap, macAddress="00:11:22:33:44:66", id="b" * 24)
+    c.get.side_effect = [
+        [ap, another],
+        [{"mac": ap["macAddress"], "upgrade_to_firmware": "2"}],
+        [ap, another],
+    ]
+    for _ in range(2):
+        rows = await devices.list_devices_by_type("uuid", "U7", settings)
+        assert rows[0]["offered_firmware_version"] == "2"
+    assert c.get.await_count == 3
+
+
+def test_offer_serialization_alias():
+    from src.models import IntegrationDevice
+
+    model = IntegrationDevice.model_validate({**_ap(), "upgrade_to_firmware": "2"})
+    assert model.model_dump(by_alias=True)["firmwareUpdateVersion"] == "2"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [APIError("private")],
+        [{"data": []}],
+        [{"key": "other"}],
+        [{"auto_upgrade_hour": "24"}, {"firmware_channel": "unknown"}],
+    ],
+)
+async def test_device_errors_do_not_expose_payload(local, payload):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    c.get.side_effect = payload
+    with pytest.raises(APIError) as error:
+        await tools.get_device_update_settings("uuid", settings)
+    assert "private" not in str(error.value)
+
+
+async def test_device_enable_channel_before_autoupdate(local):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    c.get.side_effect = (
+        sections("03", "beta", False)
+        + sections("03", "release", False)
+        + sections("03", "release", True)
+    )
+    result = await tools.update_device_update_settings(
+        "uuid", settings, confirm=True, auto_update=True, release_channel="release"
+    )
+    assert result["settings"]["hour"] == 3
+    assert [call.args[1]["key"] for call in c.put.await_args_list] == ["super_fwupdate", "mgmt"]
+    preview = await tools.update_device_update_settings(
+        "uuid", settings, dry_run=True, auto_update=False, release_channel="beta"
+    )
+    assert not preview["warnings"]
+
+
+async def test_local_validation(local):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    with pytest.raises(ValidationError, match="local mode"):
+        await tools.get_device_update_settings(
+            "uuid", settings.model_copy(update={"api_type": APIType.CLOUD_V1})
+        )
+    with pytest.raises(ValidationError, match="boolean"):
+        await tools.update_device_update_settings("uuid", settings, dry_run=True, auto_update=1)
+    for args in [
+        {"item": "invalid"},
+        {"dry_run": "typo"},
+        {"frequency": "monthly"},
+        {"weekday": 3, "frequency": "daily"},
+        {"weekday": True},
+    ]:
+        with pytest.raises(ValidationError):
+            await tools.update_console_update_settings(
+                settings=settings, **({"item": "network", "dry_run": True, "hour": 3} | args)
+            )
+    c.get.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"firmware": {}},
+        {"firmware": {"unexpected": 1}},
+        {"apps": {"controllers": [{"name": "unlisted"}]}},
+        {"apps": {"controllers": [{"name": "network"}] * 2}},
+    ],
+)
+async def test_unrecognized_or_ambiguous_console(local, payload):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    c.get.return_value = payload
+    with pytest.raises(APIError):
+        await tools.get_console_update_settings(settings)
+
+
+@pytest.mark.parametrize(
+    "hour,day", [(True, 0), (0, False), ("24", "6"), ("23", "7"), ("-1", "0"), ("4.0", 2)]
+)
+async def test_malformed_schedule_not_treated_as_disabled(local, hour, day):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    state = system(hour)
+    state["apps"]["controllers"][0]["updateSchedule"]["day"] = day
+    c.get.return_value = state
+    assert "auto_update" not in (await tools.get_console_update_settings(settings))["network"]
+    with pytest.raises(ValidationError, match="Unknown schedule"):
+        await tools.update_console_update_settings("network", settings, hour=3, confirm=True)
+    c._request.assert_not_called()
+
+
+async def test_firmware_channel_and_daily_schedule(local):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    after = system()
+    after["firmware"]["releaseChannel"] = "release"
+    after["firmware"]["autoUpdate"]["schedule"] = {"hour": "00", "frequency": "daily"}
+    c.get.side_effect = [system(), after, after, after]
+    await tools.update_console_update_settings(
+        "firmware", settings, release_channel="release", confirm=True
+    )
+    c._request.assert_awaited_once_with(
+        "PATCH", "/api/system/updates/channels", json_data={"firmware": "release"}
+    )
+    await tools.update_console_update_settings("firmware", settings, hour=0, confirm=True)
+    assert c._request.await_count == 1
+    with pytest.raises(ValidationError, match="weekly"):
+        await tools.update_console_update_settings("firmware", settings, weekday=1, confirm=True)
+
+
+async def test_absent_app_or_channel(local):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    state = system()
+    del state["firmware"]["releaseChannel"]
+    c.get.return_value = state
+    for item in ("talk", "firmware"):
+        with pytest.raises(ValidationError):
+            await tools.update_console_update_settings(
+                item, settings, release_channel="beta", confirm=True
+            )
+    c._request.assert_not_called()
+
+
+async def test_console_session_read_without_csrf(local):
+    from pydantic import SecretStr
+
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    settings = settings.model_copy(update={"console_session": SecretStr("fixture")})
+    c.client.headers = {}
+    c.get.return_value = system()
+    await tools.get_console_update_settings(settings)
+    assert "X-CSRF-Token" not in c.client.headers
+    with pytest.raises(ValidationError, match="format"):
+        await tools.get_console_update_settings(
+            settings.model_copy(update={"console_session": SecretStr("invalid; value")})
+        )
+
+
+async def test_legacy_mac_lookup_safety(local):
+    settings, c = local
+    row = _ap()
+    mac = row["macAddress"]
+    legacy = {"mac": mac, "upgrade_to_firmware": "2"}
+    c.get.side_effect = [[row], [legacy, legacy, {"mac": ""}, None]]
+    result = await devices.list_devices_by_type("uuid", "U7", settings)
+    assert "offered_firmware_version" not in result[0]
+    assert await devices._device_stats(c, settings, "uuid", [{"id": "only"}]) == {}
+
+
+async def test_missing_id_and_offer_only_attempts_stats_once(local):
+    settings, c = local
+    row = _ap()
+    del row["id"]
+    c.get.side_effect = [[row], APIError("unavailable")]
+    result = await devices.list_devices_by_type("uuid", "U7", settings)
+    assert result[0]["model"] == "U7" and c.get.await_count == 2
+
+
+async def test_channel_readback_must_report_channel(local):
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    after = system()
+    del after["firmware"]["releaseChannel"]
+    c.get.side_effect = [system(), after]
+    with pytest.raises(APIError, match="verify"):
+        await tools.update_console_update_settings(
+            "firmware", settings, release_channel="release", confirm=True
+        )
+    c._request.assert_awaited_once()

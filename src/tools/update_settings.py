@@ -10,7 +10,7 @@ from pydantic import StrictBool, StrictInt
 from .. import api
 from ..api.pool import active_pool
 from ..config import APIType, Settings
-from ..utils import ValidationError, log_audit, validate_confirmation, validate_site_id
+from ..utils import ValidationError, validate_confirmation, validate_site_id
 from ..utils.exceptions import APIError, UniFiMCPException
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.validators import coerce_bool
@@ -37,6 +37,13 @@ async def _site(client: api.UniFiClient, site_id: str) -> str:
     return client.settings.get_site_api_path(name, "").rstrip("/")
 
 
+def _schedule_number(value: Any) -> Any:
+    # Controllers may zero-pad the local hour or return a numeric weekday as text.
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,2}", value):
+        return int(value)
+    return value
+
+
 async def _device(client: api.UniFiClient, base: str) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for section, fields in _FIELDS.items():
@@ -51,8 +58,8 @@ async def _device(client: api.UniFiClient, base: str) -> dict[str, Any]:
             raise APIError(f"Unexpected {section} update settings")
         for field, key in fields.items():
             value = rows.get(key)
-            if field == "hour" and isinstance(value, str) and value in map(str, range(24)):
-                value = int(value)
+            if field == "hour":
+                value = _schedule_number(value)
             if (
                 (field == "hour" and type(value) is int and 0 <= value <= 23)
                 or (field == "auto_update" and isinstance(value, bool))
@@ -96,17 +103,13 @@ def _changes(
     return changes
 
 
-def _preview(current: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+def _preview(changes: dict[str, Any]) -> dict[str, Any]:
     warnings = []
-    if (
-        "release_channel" in changes
-        and changes["release_channel"] != current.get("release_channel")
-        and (current | changes).get("auto_update") is not False
-    ):
+    if "release_channel" in changes and changes.get("auto_update") is not False:
         warnings.append(
             "Changing channels with automatic updates may cause an unattended downgrade. Check the offered version first."
         )
-    return {"dry_run": True, "current": current, "changes": changes, "warnings": warnings}
+    return {"dry_run": True, "changes": changes, "warnings": warnings}
 
 
 _VERIFY = "Could not verify update settings. Changes may be partially applied; read settings before retrying."
@@ -144,12 +147,11 @@ async def update_device_update_settings(
     validate_confirmation(confirm, op, dry_run)
     validate_site_id(site_id)
     changes = _changes(auto_update, hour, release_channel)
+    if coerce_bool(dry_run):
+        return {"site_id": site_id, **_preview(changes)}
     async with _local(settings) as client:
         base = await _site(client, site_id)
         current = await _device(client, base)
-        if coerce_bool(dry_run):
-            log_audit(op, changes, "dry_run", site_id=site_id, dry_run=True)
-            return _preview(current, changes)
         # Disable first, or set the new channel before enabling automatic updates.
         order = list(_FIELDS)
         if auto_update is True:
@@ -166,9 +168,7 @@ async def update_device_update_settings(
                 _verify(current, delta)
             _verify(current, changes)
         except UniFiMCPException:
-            log_audit(op, changes, "failure", site_id=site_id)
             raise APIError(_VERIFY) from None
-        log_audit(op, changes, "success", site_id=site_id)
         return {"success": True, "settings": current}
 
 
@@ -194,8 +194,8 @@ def _item(data: dict[str, Any], schedule: Any) -> dict[str, Any]:
         result["auto_update"] = False
     elif isinstance(schedule, dict):
         frequency = schedule.get("frequency")
-        day = schedule.get("day")
-        hour = schedule.get("hour")
+        day = _schedule_number(schedule.get("day"))
+        hour = _schedule_number(schedule.get("hour"))
         if (
             frequency in ("daily", "weekly")
             and type(hour) is int
@@ -305,7 +305,7 @@ def _require_independent_schedule(items: dict[str, Any], item: str) -> None:
     shared = items.get("firmware", {}).get("include_applications")
     if shared is not False or items.get(item, {}).get("inherited"):
         raise ValidationError(
-            "Independent application schedules required; refusing to change shared settings"
+            "Independent application schedules required; schedule mode is shared, inherited or unknown"
         )
 
 
@@ -368,8 +368,15 @@ async def update_console_update_settings(
     if weekday is not None and (type(weekday) is not int or not 0 <= weekday <= 6):
         raise ValidationError("weekday must be 0-6")
     changes = _changes(auto_update, hour, release_channel, frequency=frequency, weekday=weekday)
-    params = {"item": item, **changes}
-    async with _console_client(settings, write=not coerce_bool(dry_run)) as client:
+    if frequency is not None and frequency not in ("daily", "weekly"):
+        raise ValidationError("frequency must be daily or weekly")
+    if auto_update is False and any(v is not None for v in (frequency, weekday, hour)):
+        raise ValidationError("Enable auto_update to set a schedule")
+    if frequency == "daily" and weekday is not None:
+        raise ValidationError("weekday requires weekly frequency")
+    if coerce_bool(dry_run):
+        return {"item": item, **_preview(changes)}
+    async with _console_client(settings, write=True) as client:
         items = await _console(client)
         if item not in items:
             raise ValidationError("Item not reported by this console")
@@ -377,16 +384,15 @@ async def update_console_update_settings(
         steps: list[str] = []
         timing = {k: v for k, v in changes.items() if k != "release_channel"}
         if timing:
-            # Preflight before preview or any channel write.
+            # Preflight before any channel write.
             _schedule(items, item, timing)
             steps.append("/api/system")
         if release_channel is not None:
+            if not current.get("release_channel"):
+                raise ValidationError("Console did not report a channel; cannot verify a change")
             steps.append("/api/system/updates/channels")
         if auto_update is True:
             steps.reverse()
-        if coerce_bool(dry_run):
-            log_audit(op, params, "dry_run", dry_run=True)
-            return {"item": item, **_preview(current, changes)}
         try:
             for endpoint in steps:
                 if endpoint == "/api/system":
@@ -417,7 +423,5 @@ async def update_console_update_settings(
                 _require_independent_schedule(items, item)
             _verify(current, changes)
         except UniFiMCPException:
-            log_audit(op, params, "failure")
             raise APIError(_VERIFY) from None
-        log_audit(op, params, "success")
         return {"success": True, "item": item, "settings": current}

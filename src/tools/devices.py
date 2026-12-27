@@ -89,13 +89,7 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
                         logger.info(
                             sanitize_log_message(f"Retrieved device details for {device_id}")
                         )
-                        if _needs_offer(device_data):
-                            [device_data] = await _enrich_devices(
-                                client, settings, site_id, [device_data]
-                            )
-                        return IntegrationDevice.model_validate(device_data).model_dump(
-                            exclude_none=True
-                        )
+                        return await _detail(client, settings, site_id, device_data)
             except (ResourceNotFoundError, APIError) as e:
                 # Best-effort fast path: a 404/missing-resource response just
                 # means we fall through to the list scan. Any other exception
@@ -134,9 +128,7 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
                 reported = device_data.get("macAddress") or device_data.get("mac") or ""
                 if reported and _norm_mac(reported) == mac_probe:
                     logger.info(sanitize_log_message(f"Retrieved device details for {device_id}"))
-                    return IntegrationDevice.model_validate(device_data).model_dump(
-                        exclude_none=True
-                    )
+                    return await _detail(client, settings, site_id, device_data)
             elif (
                 device_data.get("id") == device_id
                 or device_data.get("_id") == device_id
@@ -147,7 +139,7 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
                 )
             ):
                 logger.info(sanitize_log_message(f"Retrieved device details for {device_id}"))
-                return IntegrationDevice.model_validate(device_data).model_dump(exclude_none=True)
+                return await _detail(client, settings, site_id, device_data)
 
         raise ResourceNotFoundError("device", device_id)
 
@@ -236,56 +228,57 @@ def _needs_offer(device: dict[str, Any]) -> bool:
     )
 
 
+async def _detail(
+    client: UniFiClient, settings: Settings, site_id: str, device: dict[str, Any]
+) -> dict[str, Any]:
+    if _needs_offer(device):
+        [device] = await _enrich_devices(client, settings, site_id, [device])
+    return IntegrationDevice.model_validate(device).model_dump(exclude_none=True)
+
+
+async def _device_stats(
+    client: UniFiClient, settings: Settings, site_id: str, devices: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """Fetch at most one stats projection per site or MAC during this tool call."""
+    name = validate_site_id(client._site_uuid_to_name.get(site_id, site_id))
+    path = settings.get_site_api_path(name, "stat/device")
+    cache = client.device_stats_cache
+    if path not in cache and len(devices) == 1 and devices[0].get("id"):
+        mac = devices[0].get("macAddress") or devices[0].get("mac")
+        if not isinstance(mac, str):
+            return {}
+        path += "/" + validate_mac_address(mac)
+    if path not in cache:
+        # A refused ID lookup should not be retried for an offer in the same call.
+        cache[path] = {}
+        response = await client.get(path)
+        legacy = response.get("data", response) if isinstance(response, dict) else response
+        by_mac: dict[str, dict[str, Any]] = {}
+        for item in legacy if isinstance(legacy, list) else [legacy]:
+            if not isinstance(item, dict) or not isinstance(item.get("mac"), str):
+                continue
+            key = _norm_mac(item["mac"])
+            if key:
+                by_mac[key] = (
+                    {}
+                    if key in by_mac
+                    else {k: item.get(k) for k in ("_id", "upgrade_to_firmware")}
+                )
+        cache[path] = by_mac
+    return cache[path]
+
+
 async def _enrich_devices(
-    client: UniFiClient,
-    settings: Settings,
-    site_id: str,
-    devices: list[dict[str, Any]],
+    client: UniFiClient, settings: Settings, site_id: str, devices: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """Fill missing device IDs and offered firmware from one legacy stats read.
-
-    Ubiquiti's specification has the integration device overview carrying
-    an ``id``, but a console on Network 10.6.109 answers the list without
-    one, and the record then fails the model's validation. The legacy
-    stats list reports the same device under its legacy ObjectId and its
-    MAC, so the id is taken from there and matched on the MAC.
-
-    Args:
-        client: Authenticated UniFi client
-        settings: Application settings
-        site_id: Site identifier, as the caller named it (the legacy
-            stats route is addressed by the site's name, not its UUID)
-        devices: Device records from the integration API
-
-    Returns:
-        The records, each with an id where one could be found
-    """
-    logger = get_logger(__name__, settings.log_level)
-    try:
-        site_name = (
-            client._site_uuid_to_name.get(site_id, site_id)
-            if settings.api_type == APIType.LOCAL
-            else site_id
-        )
-        response = await client.get(
-            settings.get_site_api_path(validate_site_id(site_name), "stat/device")
-        )
-    except (APIError, AuthenticationError, NetworkError) as e:
-        # Best-effort by design, as in topology's _fetch_legacy_stats: the
-        # enrichment is optional, and AuthenticationError is not an APIError
-        # subclass, so a controller that refuses this route with 401/403
-        # must degrade to the records it did give rather than fail the call.
-        logger.debug(sanitize_log_message(f"No legacy device list: {e}"))
+    """Best-effort ID and offer lookup only for local controllers."""
+    if settings.api_type != APIType.LOCAL:
         return devices
-
-    legacy = response if isinstance(response, list) else response.get("data", [])
-    by_mac: dict[str, dict[str, Any]] = {}
-    for item in legacy or []:
-        if not isinstance(item, dict) or not isinstance(item.get("mac"), str):
-            continue
-        key = _norm_mac(item["mac"])
-        if key:
-            by_mac[key] = item if key not in by_mac else {}
+    try:
+        by_mac = await _device_stats(client, settings, site_id, devices)
+    except (APIError, AuthenticationError, NetworkError, ValidationError):
+        get_logger(__name__, settings.log_level).debug("Legacy device stats unavailable")
+        return devices
     filled = []
     for device in devices:
         mac = device.get("macAddress") or device.get("mac")
@@ -337,7 +330,7 @@ async def _list_integration_devices(
         if len(batch) < _INTEGRATION_PAGE_SIZE:
             break
         offset += len(batch)
-    if any(not d.get("id") or _needs_offer(d) for d in devices):
+    if any(not d.get("id") for d in devices):
         devices = await _enrich_devices(client, settings, site_id, devices)
     return devices
 
@@ -400,6 +393,9 @@ async def list_devices_by_type(
 
         # Apply pagination
         paginated = filtered[offset : offset + limit]
+
+        if any(_needs_offer(row) for row in paginated):
+            paginated = await _enrich_devices(client, settings, site_id, paginated)
 
         # Parse into IntegrationDevice models, the shape the integration API reports
         devices = [

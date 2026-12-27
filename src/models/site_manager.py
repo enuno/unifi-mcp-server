@@ -94,15 +94,18 @@ class SiteInventory(BaseModel):
 
     site_id: str = Field(..., description="Site identifier")
     site_name: str = Field(..., description="Site name")
+    console_name: str | None = Field(
+        None, description="Name of the UniFi console that runs this site (from /v1/hosts)"
+    )
     device_count: int = Field(0, description="Total devices")
-    device_types: dict[str, int] = Field(default_factory=dict, description="Count by device type")
+    device_types: dict[str, int] = Field(
+        default_factory=dict,
+        description="Device count by category: gateway, wired and wifi (categories absent from the response are omitted)",
+    )
     client_count: int = Field(0, description="Total active clients")
     network_count: int = Field(0, description="Total networks/VLANs")
     ssid_count: int = Field(0, description="Total SSIDs")
     uplink_count: int = Field(0, description="Total WAN uplinks")
-    vpn_tunnel_count: int = Field(0, description="Total VPN tunnels")
-    firewall_rule_count: int = Field(0, description="Total firewall rules")
-    last_updated: str = Field(..., description="Inventory timestamp (ISO)")
 
 
 class SitePerformanceMetrics(BaseModel):

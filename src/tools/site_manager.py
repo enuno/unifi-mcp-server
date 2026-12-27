@@ -22,7 +22,7 @@ from ..models.site_manager import (
     VersionControl,
 )
 from ..utils import get_logger, sanitize_log_message
-from ..utils.exceptions import APIError, ResourceNotFoundError
+from ..utils.exceptions import APIError, NetworkError, ResourceNotFoundError
 from ..utils.tool_kind import read_tool
 from ..utils.validators import validate_path_segment
 
@@ -226,6 +226,37 @@ async def list_vantage_points(settings: Settings) -> list[dict[str, Any]]:
             return []
 
 
+def _build_site_inventory(site: dict[str, Any], host_names: dict[str, Any]) -> "SiteInventory":
+    """Build a SiteInventory from one raw site record and a host-id -> name map."""
+    _counts = (site.get("statistics") or {}).get("counts") or {}
+    _meta = site.get("meta") or {}
+    return SiteInventory(
+        site_id=site.get("siteId", ""),
+        site_name=_meta.get("name", ""),
+        console_name=host_names.get(site.get("hostId") or ""),
+        device_count=_counts.get("totalDevice", 0),
+        device_types={
+            name: value
+            for name, value in (
+                ("gateway", _counts.get("gatewayDevice")),
+                ("wired", _counts.get("wiredDevice")),
+                ("wifi", _counts.get("wifiDevice")),
+            )
+            if type(value) is int and value >= 0
+        },
+        client_count=_counts.get("wifiClient", 0) + _counts.get("wiredClient", 0),
+        network_count=_counts.get("lanConfiguration", 0),
+        ssid_count=_counts.get("wifiConfiguration", 0),
+        uplink_count=_counts.get("wanConfiguration", 0),
+    )
+
+
+def _console_name(host: dict[str, Any]) -> str | None:
+    """Return the console's display name, falling back to its hostname."""
+    state = host.get("reportedState") or {}
+    return state.get("name") or state.get("hostname") or None
+
+
 @read_tool
 @require_site_manager
 async def get_site_inventory(
@@ -233,80 +264,53 @@ async def get_site_inventory(
 ) -> dict[str, Any] | list[dict[str, Any]]:
     """Get comprehensive inventory for a site or all sites.
 
-    Provides detailed breakdown of resources including devices, clients,
-    networks, SSIDs, VPN tunnels, and firewall rules.
+    Provides a breakdown of resources including devices, clients, networks,
+    SSIDs and WAN uplinks.
 
     Args:
         settings: Application settings
         site_id: Optional site identifier. If None, returns inventory for all sites.
 
     Returns:
-        Site inventory or list of site inventories
+        A single site inventory object when ``site_id`` is given, or a list of
+        inventory objects (one per site) when ``site_id`` is None.
+
+    Raises:
+        ResourceNotFoundError: if ``site_id`` is given but no such site exists.
     """
     async with SiteManagerClient(settings) as client:
-        logger.info(sanitize_log_message(f"Retrieving site inventory (site_id={site_id})"))
+        logger.info(sanitize_log_message("Retrieving site inventory"))
+
+        sites_response = await client.list_sites()
+        sites_data = (
+            sites_response
+            if isinstance(sites_response, list)
+            else sites_response.get("data", sites_response.get("sites", []))
+        ) or []
+        try:
+            hosts_response = await client.list_hosts()
+        except (APIError, NetworkError):
+            logger.warning("Console names unavailable; returning inventory without them")
+            hosts_response = []
+
+        hosts_data = (
+            hosts_response
+            if isinstance(hosts_response, list)
+            else hosts_response.get("data", hosts_response.get("hosts", []))
+        ) or []
+        host_names = {
+            h["id"]: _console_name(h) for h in hosts_data if isinstance(h, dict) and h.get("id")
+        }
 
         if site_id:
-            # Get inventory for specific site
-            try:
-                site_response = await client.get(f"sites/{site_id}")
-            except ResourceNotFoundError:
-                logger.warning(f"sites/{site_id} endpoint not available; using list_sites fallback")
-                site_response = {}
+            # Inventory for one site: filter the site list by siteId.
+            site = next((s for s in sites_data if s.get("siteId") == site_id), None)
+            if site is None:
+                raise ResourceNotFoundError("site", site_id)
+            return _build_site_inventory(site, host_names).model_dump()
 
-            if isinstance(site_response, list):
-                site_data = site_response[0] if site_response else {}
-            else:
-                _raw = (
-                    site_response.get("data", site_response)
-                    if isinstance(site_response, dict)
-                    else site_response
-                )
-                site_data = _raw[0] if isinstance(_raw, list) else _raw
-
-            # Fetch detailed counts (these would come from various endpoints)
-            # For now, using available data from site response
-            inventory = SiteInventory(
-                site_id=site_id,
-                site_name=site_data.get("name", site_id),
-                device_count=site_data.get("device_count", 0),
-                device_types=site_data.get("device_types", {}),
-                client_count=site_data.get("client_count", 0),
-                network_count=site_data.get("network_count", 0),
-                ssid_count=site_data.get("ssid_count", 0),
-                uplink_count=site_data.get("uplink_count", 0),
-                vpn_tunnel_count=site_data.get("vpn_tunnel_count", 0),
-                firewall_rule_count=site_data.get("firewall_rule_count", 0),
-                last_updated=site_data.get("last_updated", ""),
-            )
-            return inventory.model_dump()
-        else:
-            # Get inventory for all sites
-            sites_response = await client.list_sites()
-            sites_data = (
-                sites_response
-                if isinstance(sites_response, list)
-                else sites_response.get("data", sites_response.get("sites", []))
-            ) or []
-
-            inventories = []
-            for site in sites_data:
-                inventory = SiteInventory(
-                    site_id=site.get("site_id", ""),
-                    site_name=site.get("name", ""),
-                    device_count=site.get("device_count", 0),
-                    device_types=site.get("device_types", {}),
-                    client_count=site.get("client_count", 0),
-                    network_count=site.get("network_count", 0),
-                    ssid_count=site.get("ssid_count", 0),
-                    uplink_count=site.get("uplink_count", 0),
-                    vpn_tunnel_count=site.get("vpn_tunnel_count", 0),
-                    firewall_rule_count=site.get("firewall_rule_count", 0),
-                    last_updated=site.get("last_updated", ""),
-                )
-                inventories.append(inventory.model_dump())
-
-            return inventories
+        # Inventory for every site.
+        return [_build_site_inventory(site, host_names).model_dump() for site in sites_data]
 
 
 @read_tool

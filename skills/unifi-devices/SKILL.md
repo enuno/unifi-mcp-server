@@ -23,6 +23,10 @@ All tools require `local` API mode unless noted.
 | `adopt_device` | Adopt a pending device into the site. It identifies the device by `mac`, where the other device tools use `device_mac` |
 | `execute_port_action` | Execute an action on a specific device port |
 
+## Maintenance windows
+
+Read `get_device_update_settings` for the site and `get_console_update_settings` for OS and applications. Preview `update_device_update_settings` or `update_console_update_settings` with `dry_run=true`. Check offered firmware before changing channel: automatic updates can downgrade devices. Apply only with explicit confirmation and read back both scopes after a partial failure.
+
 ## Device Control
 
 | Tool | Description |

@@ -57,7 +57,7 @@
       "For destructive skills, supply confirm=true and optional dry_run=true for preview."
     ],
     "readOnly": false,
-    "readToolCount": 222,
+    "readToolCount": 224,
     "resourceCount": 6,
     "resources": [
       {
@@ -274,6 +274,20 @@
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
         "toolName": "trigger_backup"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
+        "toolName": "update_console_update_settings"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
+        "toolName": "update_device_update_settings"
       },
       {
         "confirmationLevel": "required",
@@ -1192,9 +1206,9 @@
         "toolName": "select_controller"
       }
     ],
-    "toolCount": 375,
+    "toolCount": 379,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 100
+    "writeToolCount": 102
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",
@@ -10231,6 +10245,40 @@
       }
     },
     {
+      "description": "Read firmware and installed application schedules, versions, status and channels from UniFi OS. Requires console API access.",
+      "examples": [
+        {
+          "arguments": {
+            "controller": null
+          },
+          "tool": "get_console_update_settings"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_console_update_settings",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
       "description": "Get aggregate statistics across multiple sites.",
       "examples": [
         {
@@ -10513,6 +10561,47 @@
         "type": "object"
       },
       "name": "get_device_statistics",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Read device auto-update, daily local hour and firmware channel for a site.",
+      "examples": [
+        {
+          "arguments": {
+            "site_id": "example-id"
+          },
+          "tool": "get_device_update_settings"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "description": "Site name or UUID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_device_update_settings",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"
@@ -24587,6 +24676,142 @@
       }
     },
     {
+      "description": "Change firmware (UniFi OS) or an installed application by name. Use local hour 0-23 and controller weekday 0-6. Preview with dry_run; confirm to apply. Requires console API access.",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": true,
+            "dry_run": true,
+            "item": "example-item"
+          },
+          "tool": "update_console_update_settings"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_update": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Enable or disable scheduled updates."
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Required to apply changes."
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview without writing."
+          },
+          "frequency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily",
+                  "weekly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "daily or weekly."
+          },
+          "hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Local hour from 0 to 23."
+          },
+          "item": {
+            "description": "firmware, network, protect, access, talk, connect or innerspace.",
+            "type": "string"
+          },
+          "release_channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "release",
+                  "release-candidate",
+                  "beta"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "release (Official), release-candidate or beta (Early Access)."
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller day number, 0-6 (weekly only)."
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
+      "name": "update_console_update_settings",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
       "description": "Update a content filtering profile.\n\nThe v2 endpoint requires the full object on PUT, so this tool does a\nGET (from the list endpoint) \u2192 merge overrides \u2192 PUT, same pattern as\n``update_firewall_policy``.",
       "examples": [
         {
@@ -24768,6 +24993,114 @@
         "type": "object"
       },
       "name": "update_content_filter",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Change only supplied site device settings. Hour is local (0-23); beta is Early Access. Preview with dry_run, apply with confirm. The firmware channel can affect other sites on the controller.",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": true,
+            "dry_run": true,
+            "site_id": "example-id"
+          },
+          "tool": "update_device_update_settings"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_update": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Enable or disable scheduled updates."
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Required to apply changes."
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview without writing."
+          },
+          "hour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Local hour from 0 to 23."
+          },
+          "release_channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "release",
+                  "release-candidate",
+                  "beta"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "release (Official), release-candidate or beta (Early Access)."
+          },
+          "site_id": {
+            "description": "Site name or UUID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "name": "update_device_update_settings",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"

@@ -102,6 +102,8 @@ Configure the MCP server using environment variables:
 | `UNIFI_API_KEY` | UniFi API Key (used for both Network and Site Manager APIs) | Yes | - |
 | `UNIFI_API_TYPE` | API type: `cloud-ea`, `cloud-v1`, or `local` | No | `cloud-ea` |
 | `UNIFI_MIXED_MODE` | Expose the cloud **and** local tool modules together, for a fleet whose registry holds both cloud controllers and local gateways. Without it the exposed modules follow the single `UNIFI_API_TYPE`, so local-only tools are missing on a cloud-typed server even when a local gateway is registered. Needs no `UNIFI_LOCAL_HOST`: the gateways come from the registry. See [Connecting to the cloud API and local gateways together](#connecting-to-the-cloud-api-and-local-gateways-together) | No | `false` |
+| `UNIFI_CONSOLE_SESSION` | Optional UniFi OS TOKEN cookie value for the base console update tools only. Requires verified TLS. | No | - |
+| `UNIFI_CONSOLE_CSRF` | Matching CSRF token for console session writes. | No | - |
 | `UNIFI_LOCAL_HOST` | Local gateway hostname or IP (required when `UNIFI_API_TYPE=local`) | No* | - |
 | `UNIFI_LOCAL_PORT` | Local gateway port. `443` for a UniFi OS appliance (Dream Machine, Cloud Key); `11443` for UniFi OS Server 5.1.15+; `8443` for a legacy self-hosted Network Application Server — see [Which console port to point at](#which-console-port-to-point-at) for the caveats | No | `443` |
 | `UNIFI_LOCAL_VERIFY_SSL` | Verify the local gateway's TLS certificate. Setting `false` logs a startup warning; prefer `UNIFI_LOCAL_CA_FILE` for self-signed certs | No | `true` |
@@ -1122,6 +1124,33 @@ External arm profile IDs are validated as a single path segment before interpola
 Snapshot capture, media stream helpers, and talkback remain roadmap work.
 
 ### Device Management Tools
+
+#### `get_device_update_settings`
+
+Pass `site_id` (name or UUID). Returns reported `auto_update`, daily `hour` and `release_channel`. No SSH fields are returned. The firmware channel may be controller-wide.
+
+#### `update_device_update_settings`
+
+Pass `site_id` and any of `auto_update` (boolean), `hour` (0–23 local time), `release_channel` (`release` for Official, `release-candidate`, `beta` for Early Access).
+
+#### `get_console_update_settings`
+
+No arguments. Returns a map keyed by `firmware` (UniFi OS) and reported app names, with schedule, channel, version and status where available. A missing schedule field is unknown, not disabled. If the Network key cannot access `/api/system`, the base local console can use an existing authorized UniFi OS session with verified TLS. Configure `UNIFI_CONSOLE_SESSION` and, for writes, `UNIFI_CONSOLE_CSRF` through a secret manager. Never pass credentials in tool arguments. Sessions expire and are not renewed or forwarded to fleet profiles.
+
+#### `update_console_update_settings`
+
+Pass `item` (`firmware`, `network`, `protect`, `access`, `talk`, `connect`, `innerspace`) instead of `site_id`. Accepts the same changes plus `frequency` (`daily` or `weekly`) and `weekday` (controller day number 0–6). Enabling requires an hour and frequency, plus a weekday for weekly schedules. Disable with `auto_update=false` alone or with a channel. Shared or unknown schedule modes cannot be edited.
+
+Both updates support `dry_run=true` for a read-only preview and require `confirm=true` to apply. A channel change with automatic updates can install an older build. `get_device_details` and `list_devices_by_type` include `offered_firmware_version` when reported; absence does not rule out a downgrade. Writes return verified `settings`. Schedule and channel are separate requests, not atomic: on failure read again and restore the previous values if needed. No immediate upgrade is requested.
+
+```python
+await mcp.call_tool("get_device_update_settings", {"site_id": "default"})
+await mcp.call_tool("update_device_update_settings", {"site_id": "default", "release_channel": "release", "dry_run": True})
+await mcp.call_tool("get_console_update_settings", {})
+await mcp.call_tool("update_console_update_settings", {"item": "network", "auto_update": True, "frequency": "weekly", "weekday": 0, "hour": 3, "dry_run": True})
+```
+
+These unofficial routes are not in the project spec snapshots. Request shapes follow [Network settings](https://github.com/ubiquiti-community/go-unifi/blob/01866ea65599763d21d08486586642cbed21bad4/unifi/setting.go) and [console settings](https://github.com/Ozark-Connect/NetworkOptimizer/blob/eff2bd4056c9912d162c3902be2ae5de5157a4f1/src/NetworkOptimizer.UniFi/Models/UniFiConsoleSystemInfo.cs). Schedule creation and app keys beyond Network need hardware validation.
 
 #### `get_device_port_overrides`
 

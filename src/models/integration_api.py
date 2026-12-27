@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 
 class PaginatedResponse(BaseModel):
@@ -33,6 +33,20 @@ class IntegrationSite(BaseModel):
 class IntegrationDevice(BaseModel):
     """Device as returned by the integration API /v1/sites/{siteId}/devices."""
 
+    @model_validator(mode="before")
+    @classmethod
+    def skip_empty_offers(cls, data: Any) -> Any:
+        """AliasChoices stops at the first present key, even when it is blank."""
+        if isinstance(data, dict):
+            for key in ("firmwareUpdateVersion", "upgrade_to_firmware"):
+                value = data.get(key)
+                if key in data and (
+                    value is None or (isinstance(value, str) and not value.strip())
+                ):
+                    data = data.copy()
+                    del data[key]
+        return data
+
     model_config = ConfigDict(populate_by_name=True, extra="allow")
 
     id: str | None = Field(
@@ -53,6 +67,11 @@ class IntegrationDevice(BaseModel):
     supported: bool | None = Field(None, description="Whether the device is supported")
     firmware_version: str | None = Field(
         None, alias="firmwareVersion", description="Current firmware version"
+    )
+    offered_firmware_version: str | None = Field(
+        None,
+        validation_alias=AliasChoices("firmwareUpdateVersion", "upgrade_to_firmware"),
+        description="Firmware offered by this controller, not necessarily newer",
     )
     firmware_updatable: bool | None = Field(
         None, alias="firmwareUpdatable", description="Whether firmware can be updated"

@@ -3,7 +3,7 @@
 from typing import Any
 
 from ..api import UniFiClient
-from ..config import Settings
+from ..config import APIType, Settings
 from ..models import Device, IntegrationDevice
 from ..utils import (
     APIError,
@@ -89,6 +89,10 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
                         logger.info(
                             sanitize_log_message(f"Retrieved device details for {device_id}")
                         )
+                        if _needs_offer(device_data):
+                            [device_data] = await _enrich_devices(
+                                client, settings, site_id, [device_data]
+                            )
                         return IntegrationDevice.model_validate(device_data).model_dump(
                             exclude_none=True
                         )
@@ -225,13 +229,20 @@ def _norm_mac(value: str) -> str:
     return value.strip().lower().replace(":", "").replace("-", "").replace(".", "")
 
 
-async def _fill_missing_device_ids(
+def _needs_offer(device: dict[str, Any]) -> bool:
+    return device.get("firmwareUpdatable") is True and not any(
+        isinstance(value, str) and value.strip()
+        for value in (device.get("upgrade_to_firmware"), device.get("firmwareUpdateVersion"))
+    )
+
+
+async def _enrich_devices(
     client: UniFiClient,
     settings: Settings,
     site_id: str,
     devices: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Fill in the device ids the controller left out of the list.
+    """Fill missing device IDs and offered firmware from one legacy stats read.
 
     Ubiquiti's specification has the integration device overview carrying
     an ``id``, but a console on Network 10.6.109 answers the list without
@@ -251,7 +262,14 @@ async def _fill_missing_device_ids(
     """
     logger = get_logger(__name__, settings.log_level)
     try:
-        response = await client.get(settings.get_site_api_path(site_id, "stat/device"))
+        site_name = (
+            client._site_uuid_to_name.get(site_id, site_id)
+            if settings.api_type == APIType.LOCAL
+            else site_id
+        )
+        response = await client.get(
+            settings.get_site_api_path(validate_site_id(site_name), "stat/device")
+        )
     except (APIError, AuthenticationError, NetworkError) as e:
         # Best-effort by design, as in topology's _fetch_legacy_stats: the
         # enrichment is optional, and AuthenticationError is not an APIError
@@ -261,26 +279,29 @@ async def _fill_missing_device_ids(
         return devices
 
     legacy = response if isinstance(response, list) else response.get("data", [])
-    by_mac: dict[str, str] = {}
-    for item in legacy:
-        if not isinstance(item, dict):
+    by_mac: dict[str, dict[str, Any]] = {}
+    for item in legacy or []:
+        if not isinstance(item, dict) or not isinstance(item.get("mac"), str):
             continue
-        mac = item.get("mac")
-        legacy_id = item.get("_id")
-        if isinstance(mac, str) and isinstance(legacy_id, str) and legacy_id:
-            by_mac[_norm_mac(mac)] = legacy_id
-
-    filled: list[dict[str, Any]] = []
+        key = _norm_mac(item["mac"])
+        if key:
+            by_mac[key] = item if key not in by_mac else {}
+    filled = []
     for device in devices:
-        if device.get("id"):
-            filled.append(device)
-            continue
         mac = device.get("macAddress") or device.get("mac")
-        legacy_id = by_mac.get(_norm_mac(mac)) if isinstance(mac, str) else None
-        if legacy_id:
-            filled.append({**device, "id": legacy_id})
-        else:
-            filled.append(device)
+        match = by_mac.get(_norm_mac(mac), {}) if isinstance(mac, str) else {}
+        legacy_id = match.get("_id")
+        if (
+            not device.get("id")
+            and not device.get("_id")
+            and isinstance(legacy_id, str)
+            and legacy_id
+        ):
+            device = {**device, "id": legacy_id}
+        offered = match.get("upgrade_to_firmware")
+        if isinstance(offered, str) and offered.strip() and _needs_offer(device):
+            device = {**device, "upgrade_to_firmware": offered}
+        filled.append(device)
     return filled
 
 
@@ -316,8 +337,8 @@ async def _list_integration_devices(
         if len(batch) < _INTEGRATION_PAGE_SIZE:
             break
         offset += len(batch)
-    if any(not d.get("id") for d in devices):
-        devices = await _fill_missing_device_ids(client, settings, site_id, devices)
+    if any(not d.get("id") or _needs_offer(d) for d in devices):
+        devices = await _enrich_devices(client, settings, site_id, devices)
     return devices
 
 

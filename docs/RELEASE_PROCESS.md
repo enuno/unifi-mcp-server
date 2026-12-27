@@ -32,8 +32,8 @@ checklist below, and merge the reviewed PR before tagging the approved commit.
 Create and push a semantic version tag for the version you are shipping:
 
 ```bash
-git tag -a v0.15.0 "${APPROVED_SHA:?Set the reviewed merge commit}" -m "Release v0.15.0"
-git push origin refs/tags/v0.15.0
+git tag -a v0.16.0 "${APPROVED_SHA:?Set the reviewed merge commit}" -m "Release v0.16.0"
+git push origin refs/tags/v0.16.0
 ```
 
 Tagging rules:
@@ -72,8 +72,8 @@ the secret after verifying the new publisher claims.
 
 ```bash
 docker pull ghcr.io/enuno/unifi-mcp-server:latest
-docker pull ghcr.io/enuno/unifi-mcp-server:0.15.0        # semver tags have no leading v
-docker pull ghcr.io/enuno/unifi-mcp-server:0.15.0-fleet  # with the fleet extras (amd64, arm64)
+docker pull ghcr.io/enuno/unifi-mcp-server:0.16.0        # semver tags have no leading v
+docker pull ghcr.io/enuno/unifi-mcp-server:0.16.0-fleet  # with the fleet extras (amd64, arm64)
 ```
 
 #### npm (metadata wrapper)

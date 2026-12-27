@@ -14,7 +14,7 @@ from src.tools.site_manager import (
     list_vantage_points,
     search_across_sites,
 )
-from src.utils.exceptions import ResourceNotFoundError
+from src.utils.exceptions import APIError, ResourceNotFoundError
 
 
 @pytest.fixture
@@ -632,10 +632,13 @@ async def test_list_vantage_points_list_format(mock_settings):
 # =============================================================================
 
 
-def _sm_site(site_id, name, *, total_device, wifi_client, wired_client, lan, wifi_cfg, wan):
+def _sm_site(
+    site_id, name, *, total_device, wifi_client, wired_client, lan, wifi_cfg, wan, host_id=None
+):
     """Build a Site Manager site record as the live /v1/sites endpoint returns it."""
     return {
         "siteId": site_id,
+        "hostId": host_id,
         "meta": {"name": name},
         "statistics": {
             "counts": {
@@ -647,6 +650,15 @@ def _sm_site(site_id, name, *, total_device, wifi_client, wired_client, lan, wif
                 "wanConfiguration": wan,
             }
         },
+    }
+
+
+def _sm_hosts_response(*hosts):
+    """Build a /v1/hosts response from (host_id, hostname) pairs."""
+    return {
+        "data": [
+            {"id": host_id, "reportedState": {"hostname": hostname}} for host_id, hostname in hosts
+        ]
     }
 
 
@@ -664,6 +676,7 @@ async def test_get_site_inventory_specific_site(mock_settings):
                 lan=5,
                 wifi_cfg=3,
                 wan=2,
+                host_id="host-1",
             ),
             _sm_site(
                 "site-2",
@@ -674,6 +687,7 @@ async def test_get_site_inventory_specific_site(mock_settings):
                 lan=1,
                 wifi_cfg=0,
                 wan=1,
+                host_id="host-2",
             ),
         ]
     }
@@ -681,6 +695,9 @@ async def test_get_site_inventory_specific_site(mock_settings):
     with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
         mock_client = AsyncMock()
         mock_client.list_sites = AsyncMock(return_value=mock_response)
+        mock_client.list_hosts = AsyncMock(
+            return_value=_sm_hosts_response(("host-1", "UDM-Pro-HQ"), ("host-2", "UDM-Branch"))
+        )
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)  # a truthy value would swallow errors
         mock_client_class.return_value = mock_client
@@ -690,6 +707,7 @@ async def test_get_site_inventory_specific_site(mock_settings):
         assert isinstance(result, dict)
         assert result["site_id"] == "site-1"
         assert result["site_name"] == "Main Office"
+        assert result["console_name"] == "UDM-Pro-HQ"
         assert result["device_count"] == 15
         assert result["client_count"] == 75  # wifiClient + wiredClient
         assert result["network_count"] == 5
@@ -719,6 +737,7 @@ async def test_get_site_inventory_specific_site_not_found(mock_settings):
     with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
         mock_client = AsyncMock()
         mock_client.list_sites = AsyncMock(return_value=mock_response)
+        mock_client.list_hosts = AsyncMock(return_value=_sm_hosts_response())
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)
         mock_client_class.return_value = mock_client
@@ -741,6 +760,7 @@ async def test_get_site_inventory_all_sites(mock_settings):
                 lan=3,
                 wifi_cfg=2,
                 wan=1,
+                host_id="host-1",
             ),
             _sm_site(
                 "site-2",
@@ -751,6 +771,7 @@ async def test_get_site_inventory_all_sites(mock_settings):
                 lan=2,
                 wifi_cfg=1,
                 wan=1,
+                host_id="host-2",
             ),
         ]
     }
@@ -758,6 +779,9 @@ async def test_get_site_inventory_all_sites(mock_settings):
     with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
         mock_client = AsyncMock()
         mock_client.list_sites = AsyncMock(return_value=mock_response)
+        mock_client.list_hosts = AsyncMock(
+            return_value=_sm_hosts_response(("host-1", "Console-1"), ("host-2", "Console-2"))
+        )
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)  # a truthy value would swallow errors
         mock_client_class.return_value = mock_client
@@ -768,8 +792,10 @@ async def test_get_site_inventory_all_sites(mock_settings):
         assert len(result) == 2
         assert result[0]["site_id"] == "site-1"
         assert result[0]["device_count"] == 10
+        assert result[0]["console_name"] == "Console-1"
         assert result[1]["site_id"] == "site-2"
         assert result[1]["client_count"] == 25  # 20 + 5
+        assert result[1]["console_name"] == "Console-2"
         mock_client.list_sites.assert_called_once()
 
 
@@ -803,6 +829,7 @@ async def test_get_site_inventory_empty_devices(mock_settings):
     with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
         mock_client = AsyncMock()
         mock_client.list_sites = AsyncMock(return_value=mock_response)
+        mock_client.list_hosts = AsyncMock(return_value=_sm_hosts_response())
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)  # a truthy value would swallow errors
         mock_client_class.return_value = mock_client
@@ -812,6 +839,171 @@ async def test_get_site_inventory_empty_devices(mock_settings):
         assert isinstance(result, dict)
         assert result["device_count"] == 0
         assert result["client_count"] == 0
+        assert result["console_name"] is None  # no matching host
+
+
+@pytest.mark.parametrize(
+    "host, expected",
+    [
+        ({"reportedState": {"name": "HQ", "hostname": "udm-pro"}}, "HQ"),  # name wins
+        ({"reportedState": {"hostname": "udm-pro"}}, "udm-pro"),  # falls back to hostname
+        ({"reportedState": {}}, None),  # neither field present
+        ({}, None),  # no reportedState at all
+        ({"reportedState": None}, None),  # reportedState explicitly null
+    ],
+)
+def test_console_name_resolution(host, expected):
+    """_console_name prefers reportedState.name, then hostname, else None."""
+    from src.tools.site_manager import _console_name
+
+    assert _console_name(host) == expected
+
+
+@pytest.mark.asyncio
+async def test_get_site_inventory_prefers_console_name_over_hostname(mock_settings):
+    """console_name uses reportedState.name when both name and hostname are present."""
+    sites = {
+        "data": [
+            _sm_site(
+                "site-1",
+                "Office 1",
+                total_device=1,
+                wifi_client=0,
+                wired_client=0,
+                lan=1,
+                wifi_cfg=0,
+                wan=1,
+                host_id="host-1",
+            )
+        ]
+    }
+    hosts = {
+        "data": [
+            {"id": "host-1", "reportedState": {"name": "Pretty Name", "hostname": "udm-pro"}},
+            "not-a-dict",  # malformed entry must be skipped, not crash
+            {"reportedState": {"name": "No Id"}},  # id-less entry must be skipped
+        ]
+    }
+
+    with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
+        mock_client = AsyncMock()
+        mock_client.list_sites = AsyncMock(return_value=sites)
+        mock_client.list_hosts = AsyncMock(return_value=hosts)
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client_class.return_value = mock_client
+
+        result = await get_site_inventory(mock_settings, site_id="site-1")
+
+        assert result["console_name"] == "Pretty Name"
+
+
+@pytest.mark.asyncio
+async def test_get_site_inventory_console_name_none_when_no_matching_host(mock_settings):
+    """console_name is None when the site's hostId matches no host."""
+    sites = {
+        "data": [
+            _sm_site(
+                "site-1",
+                "Office 1",
+                total_device=1,
+                wifi_client=0,
+                wired_client=0,
+                lan=1,
+                wifi_cfg=0,
+                wan=1,
+                host_id="host-99",  # no host with this id
+            )
+        ]
+    }
+    hosts = _sm_hosts_response(("host-1", "Console-1"))
+
+    with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
+        mock_client = AsyncMock()
+        mock_client.list_sites = AsyncMock(return_value=sites)
+        mock_client.list_hosts = AsyncMock(return_value=hosts)
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client_class.return_value = mock_client
+
+        result = await get_site_inventory(mock_settings, site_id="site-1")
+
+        assert result["console_name"] is None  # no matching host
+
+
+@pytest.mark.asyncio
+async def test_get_site_inventory_tolerates_list_hosts_failure(mock_settings):
+    """If /v1/hosts fails, inventory is still returned with console_name None."""
+    sites = {
+        "data": [
+            _sm_site(
+                "site-1",
+                "Office 1",
+                total_device=3,
+                wifi_client=5,
+                wired_client=2,
+                lan=1,
+                wifi_cfg=1,
+                wan=1,
+                host_id="host-1",
+            )
+        ]
+    }
+
+    with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
+        mock_client = AsyncMock()
+        mock_client.list_sites = AsyncMock(return_value=sites)
+        mock_client.list_hosts = AsyncMock(side_effect=APIError("hosts unavailable"))
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client_class.return_value = mock_client
+
+        result = await get_site_inventory(mock_settings, site_id="site-1")
+
+        assert result["site_id"] == "site-1"
+        assert result["device_count"] == 3
+        assert result["client_count"] == 7
+        assert result["console_name"] is None  # host lookup failed, not fatal
+
+
+@pytest.mark.asyncio
+async def test_get_site_inventory_tolerates_null_sections(mock_settings):
+    """A site whose statistics/counts/meta arrive as null must not crash the tool."""
+    sites = {
+        "data": [
+            {
+                "siteId": "site-1",
+                "hostId": None,
+                "meta": None,  # null, not just missing
+                "statistics": None,  # null
+            },
+            {
+                "siteId": "site-2",
+                "meta": {"name": "Has meta"},
+                "statistics": {"counts": None},  # section present but counts null
+            },
+        ]
+    }
+
+    with patch("src.tools.site_manager.SiteManagerClient") as mock_client_class:
+        mock_client = AsyncMock()
+        mock_client.list_sites = AsyncMock(return_value=sites)
+        mock_client.list_hosts = AsyncMock(return_value=_sm_hosts_response())
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client_class.return_value = mock_client
+
+        result = await get_site_inventory(mock_settings)
+
+        assert isinstance(result, list)
+        assert result[0]["site_id"] == "site-1"
+        assert result[0]["site_name"] == ""
+        assert result[0]["device_count"] == 0
+        assert result[0]["client_count"] == 0
+        assert result[0]["device_types"] == {}
+        assert result[0]["console_name"] is None
+        assert result[1]["site_name"] == "Has meta"
+        assert result[1]["device_count"] == 0
 
 
 # =============================================================================

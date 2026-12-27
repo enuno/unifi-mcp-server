@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `get_site_inventory` now reads the real Site Manager response keys. It lists sites once and filters by `siteId` for a single site (raising not-found when absent) instead of calling a non-existent per-site endpoint, maps counts from `statistics.counts.*` (`totalDevice`, `wifiClient` + `wiredClient`, `lanConfiguration`, `wifiConfiguration`, `wanConfiguration`) and the name from `meta.name`, and adds `console_name`, resolved by matching each site's `hostId` against `/v1/hosts` (`reportedState.name`, falling back to `hostname`). `/v1/hosts` failures are tolerated (`console_name: null`), as are missing or `null` `statistics`/`counts`/`meta` sections. `device_types` now reports `gateway`/`wired`/`wifi` counts. The removed `vpn_tunnel_count`, `firewall_rule_count` and `last_updated` fields had no live source and only ever returned defaults.
 - Dependency updates: `cryptography` 51.0.0, `filelock` 4.3.0, and the
   python-minor-and-patch group. CI `astral-sh/setup-uv` bump. Plugin
   validation allowlists the known `bin/` plugin-root warning.

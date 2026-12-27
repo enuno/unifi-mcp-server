@@ -3379,17 +3379,31 @@ List all Vantage Points for network monitoring and testing.
 Get comprehensive inventory for a site or all sites.
 
 - **Method:** `GET`
-- **Endpoint:** `/v1/sites/{siteId}/inventory` or `/v1/sites/inventory`
+- **Endpoints used:** `/v1/sites` (list) and `/v1/hosts` (console names)
 - **MCP Tool:** `get_site_inventory(site_id=None)`
-- **Implementation:** v0.2.0 Phase 5 (93% coverage)
+- **Implementation:** v0.2.0 Phase 5
 
-Provides detailed resource breakdown including device counts by type, networks, SSIDs, VPN tunnels, and firewall rules.
+Site Manager has no per-site inventory endpoint, so the tool lists all sites once and, when `site_id` is given, filters the list for the matching `siteId` (raising a not-found error if absent). Counts come from each site's `statistics.counts` object, the site name from `meta.name`, and the console name is resolved by matching the site's `hostId` against `/v1/hosts` (`reportedState.name`, falling back to `reportedState.hostname`). If `/v1/hosts` is unavailable the inventory is still returned with `console_name: null`. Missing or `null` `statistics`/`counts`/`meta` sections are tolerated and fall back to zero/empty values.
 
-**Request Body:**
+**Parameters:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `site_id` | string | No | Site identifier (None for all sites) |
+| `site_id` | string | No | Site identifier (`None` for all sites) |
+
+**Field mapping (raw response key → inventory field):**
+
+| Inventory field | Raw key |
+|-----------------|---------|
+| `site_id` | `siteId` |
+| `site_name` | `meta.name` |
+| `console_name` | `/v1/hosts` `reportedState.name` or `hostname`, matched by `hostId` |
+| `device_count` | `statistics.counts.totalDevice` |
+| `device_types` | `statistics.counts.gatewayDevice` / `wiredDevice` / `wifiDevice` (categories absent from the response are omitted) |
+| `client_count` | `statistics.counts.wifiClient` + `wiredClient` |
+| `network_count` | `statistics.counts.lanConfiguration` |
+| `ssid_count` | `statistics.counts.wifiConfiguration` |
+| `uplink_count` | `statistics.counts.wanConfiguration` |
 
 **Response (Specific Site):** `200 OK`
 
@@ -3397,25 +3411,23 @@ Provides detailed resource breakdown including device counts by type, networks, 
 {
   "site_id": "site-abc123",
   "site_name": "Main Office",
+  "console_name": "UDM-Pro-HQ",
   "device_count": 25,
   "device_types": {
-    "uap": 15,
-    "usw": 8,
-    "ugw": 2
+    "gateway": 2,
+    "wired": 8,
+    "wifi": 15
   },
   "client_count": 150,
   "network_count": 8,
   "ssid_count": 5,
-  "uplink_count": 2,
-  "vpn_tunnel_count": 4,
-  "firewall_rule_count": 45,
-  "last_updated": "2026-01-24T12:00:00Z"
+  "uplink_count": 2
 }
 ```
 
 **Response (All Sites):** `200 OK`
 
-Returns an array of inventory objects for each site.
+Returns an array of inventory objects, one per site.
 
 ---
 

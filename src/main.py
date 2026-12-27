@@ -98,6 +98,7 @@ from .tools import switching as switching_tools
 from .tools import topology as topology_tools
 from .tools import traffic_flows as traffic_flows_tools
 from .tools import traffic_matching_lists as tml_tools
+from .tools import update_settings as update_settings_tools
 from .tools import vouchers as vouchers_tools
 from .tools import vpn as vpn_tools
 from .tools import wans as wans_tools
@@ -601,6 +602,7 @@ _LOCAL_TOOL_MODULES = [
     acls_tools,
     application_tools,
     backups_tools,
+    update_settings_tools,
     channel_planning_tools,
     client_mgmt_tools,
     clients_tools,
@@ -693,6 +695,7 @@ _PROFILE_MODULES: dict[str, list[Any]] = {
         device_control_tools,
         device_migration_tools,
         devices_tools,
+        update_settings_tools,
         diagnostics_tools,
         mac_tags_tools,
         port_profile_tools,
@@ -715,6 +718,7 @@ _PROFILE_MODULES: dict[str, list[Any]] = {
         application_tools,
         events_tools,
         backups_tools,
+        update_settings_tools,
         connector_tools,
         dpi_tools,
         dpi_new_tools,

@@ -22,7 +22,7 @@ from fastmcp.server.dependencies import get_context
 from ..config import Settings, TransportMode
 from ..utils.exceptions import ValidationError
 from ..utils.logger import get_logger
-from .registry import ControllerProfile, ControllerRegistry
+from .registry import ControllerProfile, ControllerRegistry, EnvRegistry
 
 #: Session-state key holding the controller chosen with ``select_controller``.
 SESSION_KEY = "unifi.active_controller"
@@ -170,6 +170,9 @@ class FleetRouter:
         A profile that changes nothing yields the base settings object itself,
         so a single env-configured controller behaves exactly as before.
         """
+        # Keep the trusted binding out of the value-keyed fleet cache.
+        if isinstance(self.registry, EnvRegistry) and self.registry.owns_base(profile, self.base):
+            return self.base
         cached = self._derived.get(profile.name)
         if cached is not None and cached[0] == profile:
             return cached[1]

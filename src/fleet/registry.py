@@ -78,6 +78,8 @@ class ControllerProfile(BaseModel):
             for field in _CONNECTION_FIELDS
             if (value := getattr(self, field)) is not None
         }
+        # Never forward a base console session to a routed controller.
+        update.update(console_session=None, console_csrf=None)
         return base.model_copy(update=update)
 
 
@@ -111,9 +113,18 @@ class EnvRegistry:
         Args:
             settings: The process-wide settings
         """
+        self._base = settings
         self._profile = ControllerProfile(
             name=DEFAULT_CONTROLLER_NAME,
             **{field: getattr(settings, field) for field in _CONNECTION_FIELDS},
+        )
+
+    def owns_base(self, profile: ControllerProfile, base: Settings) -> bool:
+        """Only the original environment binding can reuse console credentials."""
+        return (
+            profile is self._profile
+            and base is self._base
+            and all(getattr(profile, key) == getattr(base, key) for key in _CONNECTION_FIELDS)
         )
 
     async def list_controllers(self) -> list[ControllerProfile]:

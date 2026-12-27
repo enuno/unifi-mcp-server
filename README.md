@@ -61,6 +61,8 @@ The live tool registry exposes the local tools from the modules selected in `src
 - **A2A discovery and delegation:** an agent card built from the live tool registry, served at `/a2a/agent-card` and `/.well-known/agent-card.json`, plus a capability manifest and a delegation endpoint that runs a registered tool under the server's own role, confirmation and audit controls. See [A2A.md](A2A.md).
 - **Observability:** Prometheus `/metrics`, `/healthz`, SIEM export of audit records, optional Redis caching, webhooks with HMAC verification.
 
+[Update settings](API.md#get_device_update_settings) let you inspect and preview changes to device, UniFi OS and application maintenance windows and release channels. Console access may require an authorized UniFi OS session in addition to the Network API key.
+
 ## API modes
 
 Set `UNIFI_API_TYPE` to choose how the server reaches UniFi.

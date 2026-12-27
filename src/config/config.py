@@ -7,7 +7,7 @@ import ssl
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -144,6 +144,14 @@ class Settings(BaseSettings):
         default="https://api.ui.com",
         description="UniFi Cloud API base URL",
         validation_alias="UNIFI_CLOUD_API_URL",
+    )
+
+    # Only for the base console's update tools. Never inherit into fleet profiles.
+    console_session: SecretStr | None = Field(
+        None, validation_alias="UNIFI_CONSOLE_SESSION", repr=False, exclude=True
+    )
+    console_csrf: SecretStr | None = Field(
+        None, validation_alias="UNIFI_CONSOLE_CSRF", repr=False, exclude=True
     )
 
     # Local API Configuration
@@ -686,6 +694,8 @@ class Settings(BaseSettings):
 
     @field_validator(
         "redis_url",
+        "console_session",
+        "console_csrf",
         "redis_password",
         "database_url",
         "webhook_secret",

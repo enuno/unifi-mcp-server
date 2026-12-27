@@ -103,11 +103,13 @@
         "read": [
           "export_topology",
           "get_ap_radio_config",
+          "get_console_update_settings",
           "get_device_by_mac",
           "get_device_connections",
           "get_device_details",
           "get_device_port_overrides",
           "get_device_statistics",
+          "get_device_update_settings",
           "get_lag_details",
           "get_mclag_domain",
           "get_network_references",
@@ -136,6 +138,8 @@
           "set_ap_radio_channel",
           "set_device_port_native_network",
           "set_device_port_overrides",
+          "update_console_update_settings",
+          "update_device_update_settings",
           "update_port_profile"
         ]
       }

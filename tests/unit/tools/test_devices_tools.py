@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from src.config import APIType
 from src.tools.devices import (
     adopt_device,
     execute_port_action,
@@ -34,6 +35,8 @@ def mock_settings():
 
 def create_mock_client(mock_response):
     mock_client = AsyncMock()
+    mock_client._site_uuid_to_name = {}
+    mock_client.device_stats_cache = {}
     mock_client.get = AsyncMock(return_value=mock_response)
     mock_client.post = AsyncMock(return_value=mock_response)
     mock_client.authenticate = AsyncMock()
@@ -323,6 +326,14 @@ class TestGetDeviceStatistics:
 
 
 class TestListDevicesByType:
+    @pytest.fixture(autouse=True)
+    def local_inventory(self, mock_settings):
+        # The optional legacy ID lookup is only available on local controllers.
+        mock_settings.api_type = APIType.LOCAL
+        mock_settings.get_site_api_path.side_effect = (
+            lambda site, path: f"/proxy/network/api/s/{site}/{path}"
+        )
+
     @pytest.mark.asyncio
     async def test_list_devices_by_type_success(self, mock_settings):
         mock_response = {

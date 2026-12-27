@@ -75,6 +75,8 @@ class UniFiClient:
 
         self._authenticated = False
         self._site_id_cache: dict[str, str] = {}
+        # Legacy ID/offer projections only. Never carried into shared pool state.
+        self.device_stats_cache: dict[str, dict[str, dict[str, Any]]] = {}
         # Cache for site UUID -> internalReference mapping (needed for local API)
         self._site_uuid_to_name: dict[str, str] = {}
         # Reverse mapping, for endpoints that key off the UUID instead

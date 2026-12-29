@@ -247,6 +247,14 @@ async def _console(client: api.UniFiClient) -> dict[str, Any]:
         ) from None
     root = _object(raw)
     system = _object(root.get("data", root))
+    # Some consoles accept a Network API key but return only metadata (HTTP 200).
+    if system and "firmware" not in system and "apps" not in system:
+        raise APIError(
+            "/api/system returned neither firmware nor application settings. "
+            "A Network API key may only expose console metadata. Check Updates in the "
+            "UniFi OS UI or use an authorized UniFi OS session (UNIFI_CONSOLE_SESSION) "
+            "on the base console with verified TLS."
+        )
     firmware = _object(system.get("firmware"))
     auto = _object(firmware.get("autoUpdate"))
     result: dict[str, Any] = {}

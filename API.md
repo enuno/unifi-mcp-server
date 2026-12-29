@@ -1135,7 +1135,7 @@ Pass `site_id` and any of `auto_update` (boolean), `hour` (0–23 local time), `
 
 #### `get_console_update_settings`
 
-No arguments. Returns a map keyed by `firmware` (UniFi OS) and reported app names, with schedule, channel, version and status where available. A missing schedule field is unknown, not disabled. If the Network key cannot access `/api/system`, the base local console can use an existing authorized UniFi OS session with verified TLS. Configure `UNIFI_CONSOLE_SESSION` and, for writes, `UNIFI_CONSOLE_CSRF` through a secret manager. Never pass credentials in tool arguments. Sessions expire and are not renewed or forwarded to fleet profiles.
+No arguments. Returns a map keyed by `firmware` (UniFi OS) and reported app names, with schedule, channel, version and status where available. A missing schedule field is unknown, not disabled. A Network API key can receive HTTP 200 from `/api/system` but only see console metadata, without `firmware` or `apps` ([reported on UniFi OS 6.1.12](https://github.com/enuno/unifi-mcp-server/issues/415#issuecomment-8148363020)). In that case, check Settings → Updates in UniFi OS or use an existing authorized UniFi OS session on the base local console with verified TLS. Configure `UNIFI_CONSOLE_SESSION` and, for writes, `UNIFI_CONSOLE_CSRF` through a secret manager. Never pass credentials in tool arguments. Sessions expire and are not renewed or forwarded to fleet profiles.
 
 #### `update_console_update_settings`
 

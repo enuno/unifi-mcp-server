@@ -6646,7 +6646,7 @@
             "destination": "198.51.100.0/24",
             "dry_run": true,
             "name": "VPN",
-            "next_hop": "192.0.2.1",
+            "next_hop": "203.0.113.1",
             "site_id": "default"
           },
           "tool": "create_static_route"

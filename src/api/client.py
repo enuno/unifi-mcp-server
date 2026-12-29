@@ -75,6 +75,8 @@ class UniFiClient:
 
         self._authenticated = False
         self._site_id_cache: dict[str, str] = {}
+        # Opt in per tool call when controller metadata is needed (e.g. routing).
+        self.preserve_envelope = False
         # Legacy ID/offer projections only. Never carried into shared pool state.
         self.device_stats_cache: dict[str, dict[str, dict[str, Any]]] = {}
         # Cache for site UUID -> internalReference mapping (needed for local API)
@@ -449,6 +451,8 @@ class UniFiClient:
                 # Normalize response format based on API type. Cloud V1 and
                 # local responses wrap records in ``data``; EA may return any
                 # JSON shape directly.
+                if self.preserve_envelope:
+                    return json_response
                 if isinstance(json_response, dict) and "data" in json_response:
                     data = json_response["data"]
                     api_type = (

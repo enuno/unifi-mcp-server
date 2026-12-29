@@ -107,10 +107,10 @@ A skill keeps tool guidance out of context until needed. `UNIFI_PROFILE` goes fu
 
 | Profile | Modules | Tools |
 |---|---|---|
-| `network` | channel_planning, client_management, clients, dhcp_reservations, dns_management, network_config, networks, vouchers, wans, wifi | runtime discovery |
+| `network` | channel_planning, client_management, clients, dhcp_reservations, dns_management, network_config, networks, routing, vouchers, wans, wifi | runtime discovery |
 | `devices` | device_control, device_migration, devices, diagnostics, inventory_evidence (single local controller only), mac_tags, port_profiles, switching, topology, update_settings | runtime discovery |
 | `security` | acls, content_filtering, firewall, firewall_groups, firewall_policies, firewall_zones, port_forwarding, site_vpn, vpn | runtime discovery |
-| `system` | application, backups, connector, dpi, dpi_tools, events, integration_api, the Protect modules, qos, radius, reference_data, site_manager, sites, traffic_flows, traffic_matching_lists, update_settings | runtime discovery |
+| `system` | application, backups, connector, dpi, dpi_tools, events, integration_api, the Protect modules, qos, radius, reference_data, routing, site_manager, sites, traffic_flows, traffic_matching_lists, update_settings | runtime discovery |
 | `protect` | the `protect_*` modules | runtime discovery |
 | `mobility` / `innerspace` / `carrier` | cloud API modules | runtime discovery |
 | `minimal` | clients, devices, sites | runtime discovery |

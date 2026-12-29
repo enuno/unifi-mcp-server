@@ -254,7 +254,7 @@ asyncio.run(go())
 PY
 ```
 
-With the default profile, expect **379 in local mode** and **71 in cloud mode**. The per-profile counts in
+With the default profile, expect **384 in local mode** and **71 in cloud mode**. The per-profile counts in
 `docs/SKILLS.md` include the four fleet tools each profile also gets
 (`fleet_health`, `fleet_sites`, `fleet_inventory`, `fleet_fanout`), which is
 why they run ahead of the module-only numbers. A profile's count is its module

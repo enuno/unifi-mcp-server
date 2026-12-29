@@ -18,6 +18,7 @@ These tools read and change network configuration on the local gateway. Most of 
 | `src/tools/wans.py` | 6 | `list_wan_connections`, `create_dynamic_dns` |
 | `src/tools/dhcp_reservations.py` | 5 | `create_dhcp_reservation`, `remove_dhcp_reservation` |
 | `src/tools/dns_management.py` | 4 | `list_wan_dns`, `update_dns_filter` |
+| `src/tools/routing.py` | 5 | `list_static_routes`, `get_routing_table`, `create_static_route`, `update_static_route`, `delete_static_route` |
 | `src/tools/qos.py` | 3 | `list_traffic_routes`, `configure_smart_queue` |
 | `src/tools/port_profiles.py` | 9 | `update_port_profile`, `set_device_port_overrides`, `set_device_port_native_network` |
 | `src/tools/switching.py` | 6 | `list_switch_stacks`, `get_lag_details` (reads only) |
@@ -33,10 +34,10 @@ These tools read and change network configuration on the local gateway. Most of 
 
   | Profile | Modules |
   |---------|---------|
-  | `network` | dhcp, dns, network_config, networks, wans, wifi |
+  | `network` | dhcp, dns, network_config, networks, routing, wans, wifi |
   | `devices` | port_profiles, switching |
   | `security` | site_vpn, vpn |
-  | `system` | qos |
+  | `system` | qos, routing |
 
   Add a new module to the right set.
 - No module checks the Network version in code. When a feature needs Network 9.0+, say so in the tool docstring.

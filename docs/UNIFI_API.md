@@ -2608,6 +2608,11 @@ Above that, gateway CPU overhead may limit throughput.
 
 ---
 
+### Static and active routes (local, unofficial)
+
+- `GET /proxy/network/api/s/{site}/rest/routing` lists configuration. Static records have `type=static-route`. Use POST on the collection and GET, PUT or DELETE on `/{id}`. See [issue #171](https://github.com/enuno/unifi-mcp-server/issues/171) and [go-unifi routing fields and methods](https://github.com/ubiquiti-community/go-unifi/blob/01866ea65599763d21d08486586642cbed21bad4/unifi/routing.generated.go).
+- `GET /proxy/network/api/s/{site}/stat/routing` reports `pfx` and `nh` ([legacy example](https://github.com/mika1337/unifi-tools/blob/591a2a630cdc593c3688246a240ba0f5b54dcc4e/unifi/__init__.py#L103-L110)). Authentication failures stop the lookup. If the endpoint is missing or empty, try `GET /proxy/network/v2/api/site/{site}/routes` ([v2 response examples](https://github.com/sirkirby/unifi-mcp/blob/f32dc3b1d8dca7103af52ebf84bbe51f3d1bf278/apps/network/tests/unit/test_routing_manager.py#L102-L193)). A successful empty legacy result is retained if v2 is missing or denied. Interface values can be network IDs. These contracts have mock coverage, not live gateway validation. Neither endpoint is a substitute for a reachability test.
+
 ### List Traffic Routes ✅
 
 List UniFi **Traffic Routes** (policy-based routing rules, e.g. sending selected clients or domains through a VPN client network).

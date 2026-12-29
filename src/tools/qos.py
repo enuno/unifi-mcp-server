@@ -55,6 +55,9 @@ async def list_traffic_routes(
 ) -> list[dict[str, Any]]:
     """List UniFi Traffic Routes (policy-based routing rules) for a site.
 
+    This does not include static routes. Use list_static_routes for configured
+    routes or get_routing_table for the active gateway table.
+
     Reads ``/proxy/network/v2/api/site/{site}/trafficroutes``. Each route
     says what it matches (``matching_target``: INTERNET, DOMAIN, IP or
     REGION, with the matching ``domains`` / ``ip_addresses`` /

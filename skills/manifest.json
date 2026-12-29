@@ -229,6 +229,7 @@
           "bulk_client_action",
           "bulk_delete_vouchers",
           "delete_network",
+          "delete_static_route",
           "delete_voucher",
           "delete_wlan",
           "remove_dhcp_reservation"
@@ -241,6 +242,7 @@
           "get_dns_filter_settings",
           "get_network_details",
           "get_network_statistics",
+          "get_routing_table",
           "get_subnet_info",
           "get_voucher",
           "get_wlan_statistics",
@@ -248,6 +250,7 @@
           "list_ap_groups",
           "list_client_connection_events",
           "list_dhcp_reservations",
+          "list_static_routes",
           "list_vlans",
           "list_vouchers",
           "list_wan_connections",
@@ -260,6 +263,7 @@
           "clear_client_ap_lock",
           "create_dhcp_reservation",
           "create_network",
+          "create_static_route",
           "create_vouchers",
           "create_wlan",
           "limit_bandwidth",
@@ -269,6 +273,7 @@
           "update_dhcp_reservation",
           "update_dns_filter",
           "update_network",
+          "update_static_route",
           "update_wan_dns",
           "update_wlan"
         ]
@@ -282,6 +287,7 @@
       "requiredTools": {
         "destructive": [
           "delete_network",
+          "delete_static_route",
           "remove_dhcp_reservation"
         ],
         "read": [
@@ -289,10 +295,12 @@
           "get_lag_details",
           "get_mdns_proxy_settings",
           "get_network_details",
+          "get_routing_table",
           "get_site_to_site_vpn",
           "get_subnet_info",
           "get_wlan_statistics",
           "list_ap_groups",
+          "list_static_routes",
           "list_switch_stacks",
           "list_traffic_routes",
           "list_vlans",
@@ -307,6 +315,7 @@
           "create_dhcp_reservation",
           "create_dynamic_dns",
           "create_network",
+          "create_static_route",
           "create_wlan",
           "set_device_port_native_network",
           "set_device_port_overrides",
@@ -314,6 +323,7 @@
           "update_network",
           "update_port_profile",
           "update_site_to_site_vpn",
+          "update_static_route",
           "update_wan_dns",
           "update_wlan"
         ]
@@ -591,6 +601,7 @@
           "delete_hotspot_package",
           "delete_radius_account",
           "delete_radius_profile",
+          "delete_static_route",
           "delete_traffic_matching_list",
           "restore_backup"
         ],
@@ -621,6 +632,7 @@
           "get_radius_profile",
           "get_recent_statistics_series",
           "get_restore_status",
+          "get_routing_table",
           "get_sdwan_config",
           "get_sdwan_config_status",
           "get_site_details",
@@ -645,6 +657,7 @@
           "list_radius_profiles",
           "list_sdwan_configs",
           "list_sites",
+          "list_static_routes",
           "list_top_applications",
           "list_traffic_matching_lists",
           "list_traffic_routes",
@@ -660,12 +673,14 @@
           "create_hotspot_package",
           "create_radius_account",
           "create_radius_profile",
+          "create_static_route",
           "create_traffic_matching_list",
           "schedule_backups",
           "trigger_backup",
           "update_hotspot_package",
           "update_radius_account",
           "update_radius_profile",
+          "update_static_route",
           "update_traffic_matching_list"
         ]
       }

@@ -36,7 +36,7 @@
     ],
     "confirmUrl": "/a2a/confirm",
     "delegateUrl": "/a2a/delegate",
-    "destructiveToolCount": 53,
+    "destructiveToolCount": 54,
     "domains": [
       "network",
       "wireless",
@@ -57,7 +57,7 @@
       "For destructive skills, supply confirm=true and optional dry_run=true for preview."
     ],
     "readOnly": false,
-    "readToolCount": 224,
+    "readToolCount": 226,
     "resourceCount": 6,
     "resources": [
       {
@@ -658,6 +658,27 @@
         "destructive": false,
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
+        "toolName": "create_static_route"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": true,
+        "reason": "Destructive action: removing or resetting controller state.",
+        "sensitiveFields": [],
+        "toolName": "delete_static_route"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
+        "toolName": "update_static_route"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": false,
+        "reason": "Mutating controller state requires explicit confirmation.",
+        "sensitiveFields": [],
         "toolName": "download_gateway_packet_capture"
       },
       {
@@ -1206,9 +1227,9 @@
         "toolName": "select_controller"
       }
     ],
-    "toolCount": 379,
+    "toolCount": 384,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 102
+    "writeToolCount": 104
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",
@@ -6617,6 +6638,130 @@
       }
     },
     {
+      "description": "Create a configured static route. A blackhole discards matching traffic.",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": false,
+            "destination": "198.51.100.0/24",
+            "dry_run": true,
+            "name": "VPN",
+            "next_hop": "192.0.2.1",
+            "site_id": "default"
+          },
+          "tool": "create_static_route"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Explicit approval to apply."
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "destination": {
+            "description": "Non-default IPv4 or IPv6 network in CIDR notation.",
+            "type": "string"
+          },
+          "distance": {
+            "default": 1,
+            "description": "Administrative distance from 1 to 255.",
+            "type": "integer"
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview without controller access."
+          },
+          "enabled": {
+            "default": true,
+            "description": "Enable the new route.",
+            "type": "boolean"
+          },
+          "interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Interface identifier for interface-route only."
+          },
+          "name": {
+            "description": "Route label.",
+            "type": "string"
+          },
+          "next_hop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Router IP for nexthop-route only."
+          },
+          "route_type": {
+            "default": "nexthop-route",
+            "description": "nexthop-route, interface-route or blackhole.",
+            "enum": [
+              "nexthop-route",
+              "interface-route",
+              "blackhole"
+            ],
+            "type": "string"
+          },
+          "site_id": {
+            "description": "Local site name or UUID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "destination"
+        ],
+        "type": "object"
+      },
+      "name": "create_static_route",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
       "description": "Create a new traffic matching list.\n\nItems may be plain values (``\"80\"``, ``\"192.168.3.0/24\"``) or the\nAPI's own object shape (``{\"type\": \"PORT_NUMBER\", \"value\": 80}``).\nPlain values are mapped onto the object shape the list type calls\nfor: a port for ``PORTS``, and an address or CIDR for the IP lists.",
       "examples": [
         {
@@ -8335,6 +8480,79 @@
         "type": "object"
       },
       "name": "delete_radius_profile",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Remove a static route after checking its ID, type and deletion protection.",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": false,
+            "dry_run": true,
+            "route_id": "0123456789abcdef01234567",
+            "site_id": "default"
+          },
+          "tool": "delete_static_route"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Explicit approval to delete."
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview without controller access."
+          },
+          "route_id": {
+            "description": "ID from list_static_routes.",
+            "type": "string"
+          },
+          "site_id": {
+            "description": "Local site name or UUID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "route_id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_static_route",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"
@@ -13526,6 +13744,59 @@
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"
+      }
+    },
+    {
+      "description": "Read the active gateway routing table, one row per next hop. A policy table is not the main table. Unreported fields are null.",
+      "examples": [
+        {
+          "arguments": {
+            "site_id": "example-id"
+          },
+          "tool": "get_routing_table"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "description": "Local site name or UUID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_routing_table",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "x-fastmcp-wrap-result": true
       }
     },
     {
@@ -20429,6 +20700,59 @@
       }
     },
     {
+      "description": "List configured static routes including disabled entries, not active or policy routes.",
+      "examples": [
+        {
+          "arguments": {
+            "site_id": "example-id"
+          },
+          "tool": "list_static_routes"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "site_id": {
+            "description": "Local site name or UUID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "name": "list_static_routes",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "x-fastmcp-wrap-result": true
+      }
+    },
+    {
       "description": "List all switch stacks in a site.",
       "examples": [
         {
@@ -20670,7 +20994,7 @@
       }
     },
     {
-      "description": "List UniFi Traffic Routes (policy-based routing rules) for a site.\n\nReads ``/proxy/network/v2/api/site/{site}/trafficroutes``. Each route\nsays what it matches (``matching_target``: INTERNET, DOMAIN, IP or\nREGION, with the matching ``domains`` / ``ip_addresses`` /\n``ip_ranges`` / ``regions``), which clients or networks it applies to\n(``target_devices``), and the interface traffic egresses through\n(``network_id``, e.g. a VPN client network).",
+      "description": "List UniFi Traffic Routes (policy-based routing rules) for a site.\n\nThis does not include static routes. Use list_static_routes for configured\nroutes or get_routing_table for the active gateway table.\n\nReads ``/proxy/network/v2/api/site/{site}/trafficroutes``. Each route\nsays what it matches (``matching_target``: INTERNET, DOMAIN, IP or\nREGION, with the matching ``domains`` / ``ip_addresses`` /\n``ip_ranges`` / ``regions``), which clients or networks it applies to\n(``target_devices``), and the interface traffic egresses through\n(``network_id``, e.g. a VPN client network).",
       "examples": [
         {
           "arguments": {
@@ -29931,6 +30255,169 @@
         "type": "object"
       },
       "name": "update_site_to_site_vpn",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Change only supplied static route fields. Changing type requires its new target.",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": false,
+            "distance": 10,
+            "dry_run": true,
+            "route_id": "0123456789abcdef01234567",
+            "site_id": "default"
+          },
+          "tool": "update_static_route"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Explicit approval to apply."
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Non-default network CIDR."
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Administrative distance from 1 to 255."
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Preview without controller access or current-state checks."
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Enable or disable this route."
+          },
+          "interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Interface identifier."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "New label."
+          },
+          "next_hop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Next-hop IP."
+          },
+          "route_id": {
+            "description": "ID from list_static_routes.",
+            "type": "string"
+          },
+          "route_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "nexthop-route",
+                  "interface-route",
+                  "blackhole"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "nexthop-route, interface-route or blackhole."
+          },
+          "site_id": {
+            "description": "Local site name or UUID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "route_id"
+        ],
+        "type": "object"
+      },
+      "name": "update_static_route",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"

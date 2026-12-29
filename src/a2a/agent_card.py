@@ -141,6 +141,14 @@ def _example_call_payload(tool: FunctionTool) -> dict[str, Any]:
         sample.setdefault("confirm", True)
     if "dry_run" in properties:
         sample.setdefault("dry_run", True)
+    if tool.name in ("create_static_route", "update_static_route", "delete_static_route"):
+        sample.update(site_id="default", confirm=False, dry_run=True)
+        if tool.name == "create_static_route":
+            sample.update(name="VPN", destination="198.51.100.0/24", next_hop="192.0.2.1")
+        else:
+            sample["route_id"] = "0123456789abcdef01234567"
+        if tool.name == "update_static_route":
+            sample["distance"] = 10
     return {"tool": tool.name, "arguments": sample}
 
 

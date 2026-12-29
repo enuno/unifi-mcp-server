@@ -6642,11 +6642,12 @@
       "examples": [
         {
           "arguments": {
-            "confirm": true,
-            "destination": "example-destination",
+            "confirm": false,
+            "destination": "198.51.100.0/24",
             "dry_run": true,
-            "name": "example-name",
-            "site_id": "example-id"
+            "name": "VPN",
+            "next_hop": "192.0.2.1",
+            "site_id": "default"
           },
           "tool": "create_static_route"
         }
@@ -8489,10 +8490,10 @@
       "examples": [
         {
           "arguments": {
-            "confirm": true,
+            "confirm": false,
             "dry_run": true,
-            "route_id": "example-id",
-            "site_id": "example-id"
+            "route_id": "0123456789abcdef01234567",
+            "site_id": "default"
           },
           "tool": "delete_static_route"
         }
@@ -30264,10 +30265,11 @@
       "examples": [
         {
           "arguments": {
-            "confirm": true,
+            "confirm": false,
+            "distance": 10,
             "dry_run": true,
-            "route_id": "example-id",
-            "site_id": "example-id"
+            "route_id": "0123456789abcdef01234567",
+            "site_id": "default"
           },
           "tool": "update_static_route"
         }

@@ -1,9 +1,9 @@
 """Local Network static route configuration and gateway forwarding state (#421)."""
 
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
-from ipaddress import ip_address, ip_network
+from ipaddress import IPv6Address, ip_address, ip_network
 from typing import Any, Literal
 
 from pydantic import StrictBool, StrictInt
@@ -17,7 +17,7 @@ from ..utils import (
     validate_confirmation,
     validate_site_id,
 )
-from ..utils.exceptions import ResourceNotFoundError, UniFiMCPException
+from ..utils.exceptions import NetworkError, ResourceNotFoundError, UniFiMCPException
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.validators import coerce_bool, validate_object_id
 
@@ -47,11 +47,31 @@ async def _site(site_id: str, settings: Settings) -> AsyncIterator[tuple[UniFiCl
         yield client, validate_site_id(client._site_uuid_to_name.get(site_id, site_id))
 
 
+class _Unsupported(APIError):
+    """Legacy controller reports a missing endpoint in a successful HTTP response."""
+
+
 def _check(raw: Any) -> None:
     if isinstance(raw, dict):
         meta = raw.get("meta", {})
         if not isinstance(meta, dict) or meta.get("rc", "ok") != "ok":
-            raise APIError("Controller rejected routing request")
+            msg = meta.get("msg") if isinstance(meta, dict) else None
+            if msg in ("api.err.LoginRequired", "api.err.NoPermission", "api.err.Unauthorized"):
+                raise AuthenticationError("Routing access denied")
+            if msg in (
+                "api.err.NotFound",
+                "api.err.Invalid",
+                "api.err.Unsupported",
+                "api.err.InvalidPath",
+            ):
+                raise _Unsupported(f"Controller rejected routing request: {msg}")
+            # Only expose structured API codes, never free text or the raw envelope.
+            detail = (
+                f": {msg}"
+                if isinstance(msg, str) and re.fullmatch(r"api\.err\.[A-Za-z0-9_.-]{1,80}", msg)
+                else ""
+            )
+            raise APIError(f"Controller rejected routing request{detail}")
         if raw.get("truncated"):
             raise APIError("Controller truncated the routing table; cannot report all routes")
 
@@ -101,8 +121,12 @@ def _active(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     result = []
     for row in rows:
         prefix = row.get("pfx") or row.get("destination") or row.get("target_subnet")
-        hops = row.get("nh", row.get("nexthops", []))
-        if not isinstance(prefix, str) or not prefix or not isinstance(hops, list):
+        hops = row.get("nh")
+        if not isinstance(hops, list):
+            hops = row.get("nexthops")
+        if not isinstance(hops, list):
+            hops = []
+        if not isinstance(prefix, str) or not prefix:
             raise APIError("Unexpected gateway routing table record")
         for hop in hops or [row]:
             if not isinstance(hop, dict):
@@ -136,17 +160,19 @@ async def get_routing_table(site_id: str, settings: Settings) -> list[dict[str, 
     async with _site(site_id, settings) as (client, name):
         try:
             rows = _rows(await client.get(settings.get_site_api_path(name, "stat/routing")))
-        except (ResourceNotFoundError, AuthenticationError):
-            rows = []
-        if not rows:
-            try:
-                raw = await client.get(settings.get_v2_api_path(name) + "/routes")
-            except (ResourceNotFoundError, AuthenticationError):
-                raise APIError(
-                    "Active routing table unavailable on this controller or API key; configured static routes do not prove reachability"
-                ) from None
-            rows = _rows(raw)
-        return _active(rows)
+        except (ResourceNotFoundError, _Unsupported):
+            rows = None
+        if rows:
+            return _active(rows)
+        # Some versions leave stat/routing empty and report routes only through v2.
+        try:
+            return _active(_rows(await client.get(settings.get_v2_api_path(name) + "/routes")))
+        except (ResourceNotFoundError, _Unsupported, AuthenticationError) as exc:
+            if rows is not None:
+                return []
+            if isinstance(exc, AuthenticationError):
+                raise AuthenticationError("Active routing table access denied") from None
+            raise APIError("Active routing table unavailable on this controller") from None
 
 
 def _preview(settings: Settings, op: str, confirm: bool | str, dry_run: bool | str) -> bool:
@@ -176,7 +202,10 @@ def _validate(fields: dict[str, Any], *, partial: bool = False) -> None:
     dest = fields.get("destination")
     via = fields.get("next_hop")
     try:
-        if dest is not None and ("/" not in dest or ip_network(dest).prefixlen == 0):
+        network = ip_network(dest) if dest is not None else None
+        if network is not None and (
+            str(network) != dest or network.prefixlen == 0 or "%" in str(network)
+        ):
             raise ValueError
         if via is not None:
             addr = ip_address(via)
@@ -186,7 +215,8 @@ def _validate(fields: dict[str, Any], *, partial: bool = False) -> None:
                 or addr.is_loopback
                 or via == "255.255.255.255"
                 or "%" in via
-                or (dest and addr.version != ip_network(dest).version)
+                or (isinstance(addr, IPv6Address) and addr.ipv4_mapped is not None)
+                or (network is not None and addr.version != network.version)
             ):
                 raise ValueError
     except ValueError:
@@ -228,6 +258,28 @@ def _verified(raw: Any, fields: dict[str, Any], route_id: str) -> dict[str, Any]
             raise APIError(f"Route readback mismatch: {key}")
     _validate(_configured(row))
     return row
+
+
+async def _submit(request: Awaitable[Any], operation: str) -> Any:
+    """Separate explicit write rejection from transport loss or failed readback."""
+    try:
+        response = await request
+    except (APIError, NetworkError) as exc:
+        if (
+            isinstance(exc, APIError)
+            and exc.status_code is not None
+            and 400 <= exc.status_code < 500
+            and exc.status_code != 408
+        ):
+            raise APIError(
+                f"Controller rejected route {operation} (HTTP {exc.status_code})",
+                status_code=exc.status_code,
+            ) from None
+        raise APIError(
+            f"Route {operation} unconfirmed. List static routes before retrying."
+        ) from exc
+    _check(response)
+    return response
 
 
 @write_tool
@@ -279,8 +331,9 @@ async def create_static_route(
     # A lost POST response does not mean the controller failed to create the route.
     async with _site(site_id, settings.model_copy(update={"max_retries": 0})) as (client, site):
         path = settings.get_site_api_path(site, "rest/routing")
+        response = await _submit(client.post(path, body), "creation")
         try:
-            rows = _rows(await client.post(path, body))
+            rows = _rows(response)
             if len(rows) != 1:
                 raise APIError("Expected one created route ID")
             route_id = validate_object_id(rows[0].get("_id", ""), "route_id")
@@ -346,13 +399,19 @@ async def update_static_route(
             raise ValidationError("Protected route")
         current = _static(raw)
         merged = _configured(current)
+        # PUT may replace the record. Preserve controller-specific fields and
+        # explicitly clear the previous target even on merge-style controllers.
+        body = raw | body
         if route_type is not None and route_type != current["route_type"]:
+            for target in ("next_hop", "interface"):
+                if target in merged and target not in changes:
+                    body[_FIELDS[target]] = ""
             merged.pop("next_hop", None)
             merged.pop("interface", None)
         expected = merged | changes
         _validate(expected)
+        await _submit(client.put(path, body), "update")
         try:
-            _check(await client.put(path, body))
             return _verified(await client.get(path), expected, route_id)
         except UniFiMCPException as exc:
             raise APIError("Route update unconfirmed. List static routes before retrying.") from exc
@@ -380,13 +439,20 @@ async def delete_static_route(
     route_id = validate_object_id(route_id, "route_id")
     if preview:
         return {"dry_run": True, "site_id": site_id, "route_id": route_id, "delete": True}
-    async with _site(site_id, settings) as (client, site):
+    async with _site(site_id, settings.model_copy(update={"max_retries": 0})) as (client, site):
         path = settings.get_site_api_path(site, "rest/routing")
         raw = _one(await client.get(path + "/" + route_id), route_id)
         if raw.get("attr_no_delete"):
             raise ValidationError("Protected route")
-        _check(await client.delete(path + "/" + route_id))
-        rows = _rows(await client.get(path))
-        if any(not row.get("_id") or row["_id"] == route_id for row in rows):
+        try:
+            _check(await client.delete(path + "/" + route_id))
+        except (NetworkError, ResourceNotFoundError):
+            # Reconcile a lost response or concurrent deletion without replay.
+            pass
+        try:
+            rows = _rows(await client.get(path))
+        except UniFiMCPException as exc:
+            raise APIError("Could not verify deletion; list routes before retrying") from exc
+        if any(row.get("_id") == route_id for row in rows):
             raise APIError("Could not verify deletion; list routes before retrying")
         return {"deleted": route_id}

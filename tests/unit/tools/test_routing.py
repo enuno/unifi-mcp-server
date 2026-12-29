@@ -9,6 +9,7 @@ from src.tools import routing as r
 from src.utils.exceptions import (
     APIError,
     AuthenticationError,
+    NetworkError,
     ResourceNotFoundError,
     ValidationError,
 )
@@ -77,7 +78,12 @@ async def test_active(local):
 
 
 @pytest.mark.parametrize(
-    "legacy", [[], ResourceNotFoundError("resource", "stat/routing"), AuthenticationError("denied")]
+    "legacy",
+    [
+        [],
+        ResourceNotFoundError("resource", "stat/routing"),
+        {"meta": {"rc": "error", "msg": "api.err.NotFound"}},
+    ],
 )
 async def test_v2(local, legacy):
     s, c, _ = local
@@ -119,8 +125,8 @@ async def test_v2(local, legacy):
 )
 async def test_no_false_empty(local, bad):
     s, c, _ = local
-    c.get.side_effect = [[], bad]
-    with pytest.raises(APIError) as err:
+    c.get.side_effect = [ResourceNotFoundError("resource", "stat/routing"), bad]
+    with pytest.raises((APIError, AuthenticationError)) as err:
         await r.get_routing_table("uuid", s)
     assert "secret" not in str(err.value)
 
@@ -173,6 +179,9 @@ async def test_create(local):
         {"destination": "2001:db8::/48", "next_hop": "fe80::1%eth0"},
         {"destination": "2001:db8::/48", "next_hop": "ff02::1"},
         {"destination": "2001:db8::/48", "next_hop": "::"},
+        {"destination": "10.0.0.0/255.255.255.0"},
+        {"destination": "2001:db8::/48", "next_hop": "::ffff:127.0.0.1"},
+        {"destination": "0.0.0.0/0"},
         {"destination": "bad"},
         {"destination": "10.0.0.1/16"},
         {"destination": "10.0.0.1"},
@@ -250,7 +259,7 @@ async def test_update_rejects_retained_next_hop(local):
     c.get.side_effect = [[ROW], [stale]]
     with pytest.raises(APIError, match="List static routes before retrying"):
         await r.update_static_route("uuid", RID, s, route_type="blackhole", confirm=True)
-    c.put.assert_awaited_once_with(REST + "/" + RID, {"static-route_type": "blackhole"})
+    c.put.assert_awaited_once_with(REST + "/" + RID, {**stale, "static-route_nexthop": ""})
 
 
 async def test_update_and_delete(local):
@@ -260,7 +269,7 @@ async def test_update_and_delete(local):
     assert (await r.update_static_route("uuid", RID, s, enabled=False, confirm=True))[
         "enabled"
     ] is False
-    c.put.assert_awaited_once_with(REST + "/" + RID, {"enabled": False})
+    c.put.assert_awaited_once_with(REST + "/" + RID, dict(ROW, enabled=False))
     c.delete.return_value = {"data": []}
     c.get.side_effect = [[ROW], []]
     assert (await r.delete_static_route("uuid", RID, s, confirm=True))["deleted"] == RID
@@ -317,7 +326,13 @@ async def test_route_modes(local):
     )
     assert "static-route_nexthop" not in ctl["create"]
     ctor.assert_not_called()
-    before = {**ROW, "gateway_type": "default", "static-route_distance": 10}
+    before = {
+        **ROW,
+        "gateway_type": "default",
+        "site_id": "site",
+        "future_field": 42,
+        "static-route_distance": 10,
+    }
     after = {
         **before,
         "static-route_type": "interface-route",
@@ -330,9 +345,7 @@ async def test_route_modes(local):
         "uuid", RID, s, route_type="interface-route", interface="WAN2", confirm=True
     )
     assert result["gateway_type"] == "default" and result["interface"] == "WAN2"
-    c.put.assert_awaited_once_with(
-        REST + "/" + RID, {"static-route_type": "interface-route", "static-route_interface": "WAN2"}
-    )
+    c.put.assert_awaited_once_with(REST + "/" + RID, after)
 
 
 async def test_verify_failures(local):
@@ -407,3 +420,124 @@ async def test_real_client_preserves_routing_error():
     ):
         with pytest.raises(APIError):
             await r.list_static_routes("default", s)
+
+
+async def test_missing_hops(local):
+    s, c, _ = local
+    c.get.return_value = [
+        {"pfx": "::/0", "nh": None},
+        {"pfx": "10.0.0.0/8", "nh": {}, "nexthops": [{"via": "192.0.2.1"}]},
+        {"pfx": "192.0.2.0/24", "nh": None, "intf": "lan"},
+    ]
+    rows = await r.get_routing_table("uuid", s)
+    assert [(row["next_hop"], row["interface"]) for row in rows] == [
+        (None, None),
+        ("192.0.2.1", None),
+        (None, "lan"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "denial",
+    [AuthenticationError("denied"), {"meta": {"rc": "error", "msg": "api.err.LoginRequired"}}],
+)
+async def test_legacy_auth_stops_lookup(local, denial):
+    s, c, _ = local
+    c.get.side_effect = [denial]
+    with pytest.raises(AuthenticationError):
+        await r.get_routing_table("uuid", s)
+    c.get.assert_awaited_once_with(BASE + "stat/routing")
+
+
+@pytest.mark.parametrize(
+    "blocked",
+    [
+        AuthenticationError("denied"),
+        ResourceNotFoundError("resource", "routes"),
+        {"meta": {"rc": "error", "msg": "api.err.NotFound"}},
+    ],
+)
+async def test_empty_legacy_survives_blocked_v2(local, blocked):
+    s, c, _ = local
+    c.get.side_effect = [[], blocked]
+    assert await r.get_routing_table("uuid", s) == []
+
+
+@pytest.mark.parametrize(
+    "op,params,method",
+    [
+        ("create", CREATE, "post"),
+        ("update", {"route_id": RID, "distance": 1}, "put"),
+        ("delete", {"route_id": RID}, "delete"),
+    ],
+)
+async def test_definite_rejection(local, op, params, method):
+    s, c, _ = local
+    c.get.return_value = [ROW]
+    getattr(c, method).return_value = {
+        "meta": {"rc": "error", "msg": "api.err.InvalidRoute"},
+        "data": [],
+    }
+    with pytest.raises(APIError, match="api.err.InvalidRoute"):
+        await getattr(r, op + "_static_route")(site_id="uuid", settings=s, confirm=True, **params)
+
+
+@pytest.mark.parametrize("failure", [NetworkError("lost"), ResourceNotFoundError("route", RID)])
+async def test_delete_reconciles_once(local, failure):
+    s, c, ctor = local
+    c.get.side_effect = [[ROW], [{"type": "other"}]]
+    c.delete.side_effect = failure
+    assert await r.delete_static_route("uuid", RID, s, confirm=True) == {"deleted": RID}
+    assert ctor.call_args.args[0].max_retries == 0
+    c.delete.assert_awaited_once_with(REST + "/" + RID)
+
+
+async def test_route_card_previews(local):
+    import json
+    from pathlib import Path
+
+    s, _, ctor = local
+    card = json.loads((Path(__file__).resolve().parents[3] / "agent-card.json").read_text())
+    examples = {
+        skill["examples"][0]["tool"]: skill["examples"][0]["arguments"]
+        for skill in card["skills"]
+        if skill.get("examples")
+    }
+    for op in ("create_static_route", "update_static_route", "delete_static_route"):
+        args = examples[op]
+        assert args["dry_run"] and not args["confirm"]
+        result = await getattr(r, op)(settings=s, **args)
+        if op == "update_static_route":
+            assert result["changes"] == {"static-route_distance": 10}
+    ctor.assert_not_called()
+
+
+async def test_missing_endpoints_do_not_mean_empty(local):
+    s, c, _ = local
+    c.get.side_effect = ResourceNotFoundError("resource", "routes")
+    with pytest.raises(APIError, match="unavailable"):
+        await r.get_routing_table("uuid", s)
+
+
+async def test_unconfirmed_delete(local):
+    s, c, _ = local
+    c.get.side_effect = [[ROW], NetworkError("lost")]
+    with pytest.raises(APIError, match="Could not verify deletion"):
+        await r.delete_static_route("uuid", RID, s, confirm=True)
+
+
+async def test_readback_rejection_is_not_write_rejection(local):
+    s, c, _ = local
+    c.post.return_value = [ROW]
+    c.get.return_value = {"meta": {"rc": "error", "msg": "api.err.Invalid"}}
+    with pytest.raises(APIError, match="creation unconfirmed"):
+        await r.create_static_route(site_id="uuid", settings=s, confirm=True, **CREATE)
+
+
+@pytest.mark.parametrize("status,expected", [(400, "rejected"), (503, "unconfirmed")])
+async def test_http_errors(local, status, expected):
+    s, c, _ = local
+    c.post.side_effect = APIError("secret", status_code=status)
+    with pytest.raises(APIError, match=expected) as error:
+        await r.create_static_route(site_id="uuid", settings=s, confirm=True, **CREATE)
+    assert "secret" not in str(error.value)

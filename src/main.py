@@ -91,6 +91,7 @@ from .tools import protect_views as protect_views_tools
 from .tools import qos as qos_tools
 from .tools import radius as radius_tools
 from .tools import reference_data as ref_tools
+from .tools import routing as routing_tools
 from .tools import site_manager as site_manager_tools
 from .tools import site_vpn as site_vpn_tools
 from .tools import sites as sites_tools
@@ -627,6 +628,7 @@ _LOCAL_TOOL_MODULES = [
     network_config_tools,
     netflow_tools,
     networks_tools,
+    routing_tools,
     packet_capture_tools,
     port_fwd_tools,
     port_profile_tools,
@@ -686,6 +688,7 @@ _PROFILE_MODULES: dict[str, list[Any]] = {
         network_config_tools,
         netflow_tools,
         networks_tools,
+        routing_tools,
         packet_capture_tools,
         vouchers_tools,
         wans_tools,
@@ -724,6 +727,7 @@ _PROFILE_MODULES: dict[str, list[Any]] = {
         dpi_new_tools,
         integration_api_tools,
         qos_tools,
+        routing_tools,
         radius_tools,
         ref_tools,
         site_manager_tools,

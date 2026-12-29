@@ -75,6 +75,8 @@ There is **no** tool for creating, updating or deleting a traffic route.
 The server can read the routes the controller already has and can configure
 Smart Queue, but a new route must be created in the console UI.
 
+`list_traffic_routes` does not include static routes. Compare `list_static_routes` with `get_routing_table` to distinguish configured and installed routes. Use `create_static_route`, `update_static_route` and `delete_static_route` only after an offline preview and explicit confirmation.
+
 ## Traffic Flow Analytics (local API only)
 
 | Tool | Description |

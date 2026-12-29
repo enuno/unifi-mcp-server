@@ -94,6 +94,10 @@ group change if the WLAN write or verification fails.
 | `get_dns_filter_settings` | Get DNS filtering/ad-block settings |
 | `update_dns_filter` | Enable/disable DNS filter categories |
 
+## Static routes and active routing
+
+Read `list_static_routes` for configured entries, including disabled routes. Compare `get_routing_table` for active prefixes, next hops, interfaces and policy table IDs. A configured route alone does not establish a return path. Preview `create_static_route`, `update_static_route` or `delete_static_route` with `dry_run=true`; only apply after explicit confirmation and then recheck both views.
+
 ## WAN & Internet
 
 | Tool | Description |

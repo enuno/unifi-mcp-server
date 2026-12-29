@@ -63,6 +63,8 @@ The live tool registry exposes the local tools from the modules selected in `src
 
 [Update settings](API.md#get_device_update_settings) let you inspect and preview changes to device, UniFi OS and application maintenance windows and release channels. Console access may require an authorized UniFi OS session in addition to the Network API key.
 
+[Local routing tools](API.md#static-routes-and-the-gateway-routing-table) distinguish configured static routes from active gateway routes and policy rules. Preview static route changes offline before applying them.
+
 ## API modes
 
 Set `UNIFI_API_TYPE` to choose how the server reaches UniFi.

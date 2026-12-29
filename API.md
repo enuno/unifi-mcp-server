@@ -1584,6 +1584,28 @@ result = await mcp.call_tool("list_matter_thread_clients", {
 })
 ```
 
+### Static routes and the gateway routing table
+
+Local mode, `network` and `system` profiles. Pass `site_id` (name or UUID). `list_traffic_routes` shows policy rules only, not static routes or the active gateway table.
+
+| Tool | Arguments and result |
+|---|---|
+| `list_static_routes` | Configured routes, including disabled entries: `id`, `name`, `enabled`, `destination`, `route_type`, `next_hop`, `interface`, `distance` and gateway details where present. |
+| `get_routing_table` | Active rows by `prefix`, `next_hop`, `interface`, `origin`, `metric`, `distance`, `table`, `route_type`. Multiple next hops produce separate rows. Missing attributes are null; a policy table default is not a main-table default. An inaccessible or truncated table raises an error. |
+| `create_static_route` | Required `name`, `destination` (non-default IPv4 or IPv6 CIDR). `route_type`: `nexthop-route` (default; requires `next_hop`), `interface-route` (requires `interface`) or `blackhole` (neither; discards traffic). `enabled` defaults to true and `distance` to 1 (1–255). Returns the controller-confirmed static route. |
+| `update_static_route` | `route_id` from the configured list and one or more create fields. Only supplied fields are sent. Supply a new target when switching to interface or next-hop routing. Returns the confirmed route. |
+| `delete_static_route` | `route_id`; verifies the record is static before deletion and returns `deleted` with the ID after checking the list. |
+
+All three writes require `confirm=true` to apply. `dry_run=true` returns an offline plan without checking controller permissions or the existing route. Save the current configuration before changing routes. Creation and updates check the saved route by ID. A lost response does not mean the gateway rejected the change: creation is not automatically retried. List routes before retrying, and check the active table separately. Restore the previous fields or recreate a deleted entry to roll back.
+
+```python
+await mcp.call_tool("list_static_routes", {"site_id": "default"})
+await mcp.call_tool("get_routing_table", {"site_id": "default"})
+await mcp.call_tool("create_static_route", {"site_id": "default", "name": "VPN", "destination": "10.20.0.0/16", "next_hop": "192.0.2.1", "dry_run": True})
+await mcp.call_tool("update_static_route", {"site_id": "default", "route_id": route_id, "distance": 10, "dry_run": True})
+await mcp.call_tool("delete_static_route", {"site_id": "default", "route_id": route_id, "dry_run": True})
+```
+
 ### Network Information Tools
 
 #### `get_network_details`

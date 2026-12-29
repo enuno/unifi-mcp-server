@@ -519,6 +519,38 @@ async def test_missing_endpoints_do_not_mean_empty(local):
         await r.get_routing_table("uuid", s)
 
 
+@pytest.mark.parametrize("row", [{}, {"type": "static-route"}, dict(ROW, _id=None)])
+async def test_lost_delete_requires_identifiable_routes(local, row):
+    s, c, _ = local
+    c.get.side_effect = [[ROW], [row]]
+    c.delete.side_effect = NetworkError("response lost")
+    with pytest.raises(APIError, match="Could not verify deletion"):
+        await r.delete_static_route("uuid", RID, s, confirm=True)
+    c.delete.assert_awaited_once_with(REST + "/" + RID)
+
+
+async def test_delete_disconnect_reconciles_without_replay():
+    import httpx
+
+    s = Settings(UNIFI_API_TYPE="local", UNIFI_LOCAL_HOST="gateway.test", UNIFI_API_KEY=RID)
+    calls = []
+
+    async def send(client, request, **kwargs):
+        calls.append((request.method, request.url.path))
+        if request.method == "DELETE":
+            raise httpx.RemoteProtocolError("disconnected", request=request)
+        data = [] if request.url.path == REST else [ROW]
+        return httpx.Response(200, json={"data": data}, request=request)
+
+    with (
+        patch.object(r.UniFiClient, "authenticate", new_callable=AsyncMock),
+        patch.object(httpx.AsyncClient, "send", send),
+    ):
+        assert await r.delete_static_route("default", RID, s, confirm=True) == {"deleted": RID}
+    path = REST + "/" + RID
+    assert calls == [("GET", path), ("DELETE", path), ("GET", REST)]
+
+
 async def test_unconfirmed_delete(local):
     s, c, _ = local
     c.get.side_effect = [[ROW], NetworkError("lost")]

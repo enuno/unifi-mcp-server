@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from ipaddress import IPv6Address, ip_address, ip_network
 from typing import Any, Literal
 
+import httpx
 from pydantic import StrictBool, StrictInt
 
 from ..api import UniFiClient
@@ -449,10 +450,20 @@ async def delete_static_route(
         except (NetworkError, ResourceNotFoundError):
             # Reconcile a lost response or concurrent deletion without replay.
             pass
+        except APIError as exc:
+            # The client wraps a peer disconnect as APIError, not NetworkError.
+            if not isinstance(exc.__cause__, httpx.RemoteProtocolError):
+                raise
         try:
             rows = _rows(await client.get(path))
         except UniFiMCPException as exc:
             raise APIError("Could not verify deletion; list routes before retrying") from exc
-        if any(row.get("_id") == route_id for row in rows):
-            raise APIError("Could not verify deletion; list routes before retrying")
+        for row in rows:
+            identity = row.get("_id")
+            kind = row.get("type")
+            unrelated = isinstance(kind, str) and kind.strip() not in ("", "static-route")
+            if identity == route_id or (
+                not unrelated and (not isinstance(identity, str) or not identity.strip())
+            ):
+                raise APIError("Could not verify deletion; list routes before retrying")
         return {"deleted": route_id}

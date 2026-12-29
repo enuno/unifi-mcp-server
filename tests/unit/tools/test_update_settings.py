@@ -571,6 +571,26 @@ async def test_local_validation(local):
     c.get.assert_not_called()
 
 
+@pytest.mark.parametrize("wrapped", [False, True])
+async def test_console_metadata_only_explains_api_key_limit(local, wrapped):
+    """UniFi OS 6.1.12 can return HTTP 200 without either update section (#415)."""
+    from src.tools import update_settings as tools
+
+    settings, c = local
+    metadata = {"hardware": {}, "name": "private-console", "deviceState": "setup"}
+    c.get.return_value = {"data": metadata} if wrapped else metadata
+    with pytest.raises(APIError) as error:
+        await tools.get_console_update_settings(settings)
+    message = str(error.value)
+    assert "/api/system" in message and "Network API key" in message
+    assert "UniFi OS session" in message and "UNIFI_CONSOLE_SESSION" in message
+    assert "private-console" not in message
+    c.get.assert_awaited_once_with("/api/system")
+    with pytest.raises(APIError, match="UNIFI_CONSOLE_SESSION"):
+        await tools.update_console_update_settings("network", settings, hour=3, confirm=True)
+    c._request.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "payload",
     [

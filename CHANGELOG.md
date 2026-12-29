@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Console update tools now explain when `/api/system` returns only metadata with HTTP 200 and suggest checking UniFi OS Settings → Updates or using an authorized session ([#415](https://github.com/enuno/unifi-mcp-server/issues/415)).
+
 ### Added
 
 - Read and change local device, console and application update schedules and channels with previews and readback. Device details and filtered lists report the offered firmware when available ([#415](https://github.com/enuno/unifi-mcp-server/issues/415)).

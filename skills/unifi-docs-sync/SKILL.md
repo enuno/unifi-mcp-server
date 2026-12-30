@@ -37,8 +37,8 @@ print(len(tools))
 print('\n'.join(tools))"
 ```
 
-The count differs by mode and profile. Local mode registers 384 tools; the
-cloud modes register 71. Check the mode you are documenting.
+The count differs by mode and profile. Local mode registers 386 tools; the
+cloud modes register 73. Check the mode you are documenting.
 
 The risk tier of each tool is in `src/tool_registry.py:TOOL_TIERS`, filled
 at registration. It is what the server authorizes against, so a document

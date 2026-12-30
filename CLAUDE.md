@@ -9,7 +9,7 @@ The UniFi MCP Server is a Model Context Protocol (MCP) server that exposes the U
 - **Version**: v0.15.0 (`pyproject.toml`; see `DEVELOPMENT_PLAN.md` §5 for release-versioning notes)
 - **Python**: 3.11+
 - **Framework**: FastMCP, with httpx for HTTP and Pydantic v2 for models
-- **Size**: 384 tools in local mode (68 modules) and 71 in cloud mode (7 modules). The CI coverage gate is 80% (`pyproject.toml`).
+- **Size**: 386 tools in local mode (68 modules) and 73 in cloud mode (7 modules). The CI coverage gate is 80% (`pyproject.toml`).
 
 ## Before Starting Work
 
@@ -71,9 +71,9 @@ The UniFi MCP Server is a Model Context Protocol (MCP) server that exposes the U
 
 | `UNIFI_API_TYPE` | Tools | Notes |
 |------------------|-------|-------|
-| `local` (recommended) | 384 | Gateway at `UNIFI_LOCAL_HOST`. Network, Protect, and the Phase 6 cloud APIs |
-| `cloud-v1` | 71 | `https://api.ui.com`. Aggregate statistics, Site Manager, connector proxy, Mobility, InnerSpace, Carrier |
-| `cloud-ea` (the code default) | 71 | Early Access cloud API, same limits |
+| `local` (recommended) | 386 | Gateway at `UNIFI_LOCAL_HOST`. Network, Protect, and the Phase 6 cloud APIs |
+| `cloud-v1` | 73 | `https://api.ui.com`. Aggregate statistics, Site Manager, connector proxy, Mobility, InnerSpace, Carrier |
+| `cloud-ea` (the code default) | 73 | Early Access cloud API, same limits |
 
 `UNIFI_READ_ONLY` removes every write tool, and `UNIFI_DRY_RUN` forces `dry_run` on. Some features need UniFi Network 9.0+, and some documented endpoints do not exist on all firmware. Check `docs/UNIFI_API.md` before you rely on one.
 

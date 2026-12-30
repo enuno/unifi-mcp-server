@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - List and manage static routes and inspect the active gateway table separately from policy routing in local mode ([#421](https://github.com/enuno/unifi-mcp-server/issues/421)).
+- `get_integration_network` returns one network with its full IPv6 configuration. `update_integration_network_ipv6` changes or disables IPv6 on a gateway-managed network and keeps its other settings. Built from the Network 11.1.61 schema and not yet verified on hardware ([#381](https://github.com/enuno/unifi-mcp-server/issues/381)).
 - Read and change local device, console and application update schedules and channels with previews and readback. Device details and filtered lists report the offered firmware when available ([#415](https://github.com/enuno/unifi-mcp-server/issues/415)).
 
 ### Changed

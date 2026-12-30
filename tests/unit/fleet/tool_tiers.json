@@ -355,7 +355,7 @@
   "update_firewall_rule": "destructive",
   "update_firewall_zone": "write",
   "update_hotspot_package": "write",
-  "update_integration_network_ipv6": "write",
+  "update_integration_network_ipv6": "destructive",
   "update_mac_tag": "write",
   "update_mobility_device": "write",
   "update_mobility_device_network": "write",

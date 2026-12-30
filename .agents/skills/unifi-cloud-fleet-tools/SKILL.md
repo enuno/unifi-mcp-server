@@ -13,7 +13,7 @@ Cloud tools call `https://api.ui.com` (Site Manager and the connector proxy). Fl
 |--------|-------|----------|
 | `src/tools/site_manager.py` | 16 | `list_all_sites_aggregated`, `get_isp_metrics`, `list_hosts` |
 | `src/tools/connector.py` | 10 | `connector_network_get`, `connector_protect_post` |
-| `src/tools/integration_api.py` | 16 | `list_integration_sites`, `get_integration_network`, `update_integration_network_ipv6` |
+| `src/tools/integration_api.py` | 16 | `list_integration_sites`, `list_integration_wans`, `get_integration_network`, `update_integration_network_ipv6` |
 | `src/tools/sites.py` | 3 | `list_sites`, `get_site_details`, `get_site_statistics` |
 | `src/tools/mobility.py` | 8 | `list_mobility_workspaces`, `update_mobility_device` |
 | `src/tools/innerspace.py` | 6 | `list_innerspace_floor_plans` (reads only) |

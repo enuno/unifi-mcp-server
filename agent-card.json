@@ -36,7 +36,7 @@
     ],
     "confirmUrl": "/a2a/confirm",
     "delegateUrl": "/a2a/delegate",
-    "destructiveToolCount": 54,
+    "destructiveToolCount": 55,
     "domains": [
       "network",
       "wireless",
@@ -156,8 +156,8 @@
       },
       {
         "confirmationLevel": "required",
-        "destructive": false,
-        "reason": "Mutating controller state requires explicit confirmation.",
+        "destructive": true,
+        "reason": "Destructive action: removing or resetting controller state.",
         "sensitiveFields": [],
         "toolName": "update_integration_network_ipv6"
       },
@@ -1236,7 +1236,7 @@
     ],
     "toolCount": 386,
     "toolsManifestUrl": "/a2a/discover",
-    "writeToolCount": 105
+    "writeToolCount": 104
   },
   "name": "unifi-mcp-server",
   "preferredTransport": "HTTP+JSON",

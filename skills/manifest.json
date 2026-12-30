@@ -63,7 +63,8 @@
       "requiredTools": {
         "destructive": [
           "connector_protect_post",
-          "suspend_carrier_subscriber"
+          "suspend_carrier_subscriber",
+          "update_integration_network_ipv6"
         ],
         "read": [
           "connector_network_get",
@@ -78,13 +79,13 @@
           "list_hosts",
           "list_innerspace_floor_plans",
           "list_integration_sites",
+          "list_integration_wans",
           "list_mobility_workspaces",
           "list_sites"
         ],
         "write": [
           "create_carrier_subscriber",
           "select_controller",
-          "update_integration_network_ipv6",
           "update_mobility_device"
         ]
       }
@@ -233,7 +234,8 @@
           "delete_static_route",
           "delete_voucher",
           "delete_wlan",
-          "remove_dhcp_reservation"
+          "remove_dhcp_reservation",
+          "update_integration_network_ipv6"
         ],
         "read": [
           "get_client_ap_lock",
@@ -275,7 +277,6 @@
           "unblock_client",
           "update_dhcp_reservation",
           "update_dns_filter",
-          "update_integration_network_ipv6",
           "update_network",
           "update_static_route",
           "update_wan_dns",
@@ -292,7 +293,8 @@
         "destructive": [
           "delete_network",
           "delete_static_route",
-          "remove_dhcp_reservation"
+          "remove_dhcp_reservation",
+          "update_integration_network_ipv6"
         ],
         "read": [
           "get_device_port_overrides",
@@ -324,7 +326,6 @@
           "set_device_port_native_network",
           "set_device_port_overrides",
           "update_dns_filter",
-          "update_integration_network_ipv6",
           "update_network",
           "update_port_profile",
           "update_site_to_site_vpn",

@@ -58,10 +58,11 @@ but the controller may blank it; only the disabled flag is verified.
 | `delete_network` | Delete a network (requires `confirm=True`) |
 | `list_integration_networks` | List networks with the UUIDs the two IPv6 tools need |
 | `get_integration_network` | One network with its full IPv6 configuration |
-| `update_integration_network_ipv6` | Change or disable IPv6 on a gateway-managed network (local mode, requires `confirm=True`) |
+| `update_integration_network_ipv6` | Change or disable IPv6 on a gateway-managed network (local mode, admin role, requires `confirm=True`) |
 
-The three integration tools are in the `system` profile, not `network`. Read
-the IPv6 configuration before you change it: `disable_ipv6=True` removes the
+With `UNIFI_PROFILE=network`, the server does not register the three
+integration tools. Use the `system` profile or leave it unset. Read the IPv6
+configuration before you change it: `disable_ipv6=True` removes the
 settings and does not keep a copy. A dry run shows the requested change, not
 the merged result.
 

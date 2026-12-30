@@ -38,8 +38,19 @@ def _ipv6_subnet(value: str) -> str:
     return str(subnet)
 
 
+def _ipv6_suffix(value: str) -> str:
+    # The schema does not define the format, so accept "::1000" and "1000" and
+    # send the value as written. "::192.0.2.1" is valid IPv6, but here it means
+    # that an IPv4 address was given by mistake.
+    if "." in value:
+        raise ValueError("an IPv6 suffix is required, such as ::1000")
+    _ipv6_address(value if "::" in value else f"::{value}")
+    return value
+
+
 IPv6AddressStr = Annotated[str, AfterValidator(_ipv6_address)]
 IPv6SubnetStr = Annotated[str, AfterValidator(_ipv6_subnet)]
+IPv6SuffixStr = Annotated[str, AfterValidator(_ipv6_suffix)]
 
 
 class _Patch(BaseModel):
@@ -55,8 +66,8 @@ class _Patch(BaseModel):
 class IPv6AddressSuffixRangePatch(_Patch):
     """DHCPv6 pool bounds."""
 
-    start: str = Field(default=_OMITTED, min_length=1)
-    stop: str = Field(default=_OMITTED, min_length=1)
+    start: IPv6SuffixStr = Field(default=_OMITTED, min_length=1)
+    stop: IPv6SuffixStr = Field(default=_OMITTED, min_length=1)
 
 
 class IPv6DHCPConfigurationPatch(_Patch):

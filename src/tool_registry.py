@@ -106,6 +106,8 @@ DESTRUCTIVE_TOOLS = frozenset(
         "move_device_to_site",
         "restart_device",
         "suspend_carrier_subscriber",
+        # Can remove a network's whole IPv6 configuration (disable_ipv6).
+        "update_integration_network_ipv6",
         # Blocking clients or traffic.
         "block_application_by_zone",
         "block_client",

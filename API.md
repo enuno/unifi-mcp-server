@@ -2756,6 +2756,8 @@ If `ipv6Configuration` is absent, IPv6 is not configured. If `ipv4Configuration`
 
 Change or disable IPv6 on a gateway-managed network. Requires `confirm=True` and `UNIFI_API_TYPE=local`. Follows the Network 11.1.61 schema; not yet verified on hardware.
 
+Its risk tier is `destructive`, because it can remove a network's whole IPv6 configuration. The `admin` role is needed for every change, including small ones.
+
 **Parameters:** `site_id`, `network_id`, `ipv6_configuration`, `disable_ipv6`, **`confirm`**, **`dry_run`**
 
 `ipv6_configuration` is a partial update: omitted fields keep their value, a list replaces the stored list, and `null` clears an optional field.

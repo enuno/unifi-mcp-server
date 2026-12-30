@@ -312,6 +312,14 @@ async def test_ambiguous_input_never_disables_ipv6(
         ({"routerAdvertisement": {"priority": "URGENT"}}, "routerAdvertisement.priority"),
         ({"prefixLength": 63}, "prefixLength"),
         ({"hostIpAddress": "2001:db8::1/64"}, "hostIpAddress"),
+        (
+            {
+                "clientAddressAssignment": {
+                    "dhcpConfiguration": {"ipAddressSuffixRange": {"start": "192.0.2.10"}}
+                }
+            },
+            "ipAddressSuffixRange.start",
+        ),
         ({"interfaceType": None}, "interfaceType"),
         ({"interfaceType": "NONE"}, "interfaceType"),
         ({"prefixDelegationWanInterfaceId": "wan1"}, "prefixDelegationWanInterfaceId"),
@@ -394,6 +402,42 @@ async def test_update_refuses_networks_the_gateway_does_not_manage(
     client.get = AsyncMock(return_value={**_network(None), "management": management})
 
     with pytest.raises(ValidationError, match=management):
+        await _update(local_settings, disable_ipv6=True)
+
+    client.put.assert_not_awaited()
+
+
+@pytest.mark.parametrize("suffix", ["::1000", "1000", "0:0:0:1000"])
+async def test_dhcpv6_suffix_is_sent_as_written(
+    local_settings: Settings, client: AsyncMock, suffix: str
+) -> None:
+    """The schema does not define the suffix format, so only nonsense is refused."""
+    client.get = AsyncMock(return_value=_network(STATIC_IPV6))
+
+    await _update(
+        local_settings,
+        ipv6_configuration={
+            "clientAddressAssignment": {
+                "dhcpConfiguration": {"ipAddressSuffixRange": {"stop": suffix}}
+            }
+        },
+    )
+
+    assignment = _sent(client)["ipv6Configuration"]["clientAddressAssignment"]
+    assert assignment["dhcpConfiguration"]["ipAddressSuffixRange"] == {
+        "start": "::2",
+        "stop": suffix,
+    }
+
+
+async def test_update_refuses_a_record_without_management(
+    local_settings: Settings, client: AsyncMock
+) -> None:
+    record = _network(None)
+    del record["management"]
+    client.get = AsyncMock(return_value=record)
+
+    with pytest.raises(ValidationError, match="did not report"):
         await _update(local_settings, disable_ipv6=True)
 
     client.put.assert_not_awaited()

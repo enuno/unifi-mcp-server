@@ -487,6 +487,11 @@ async def update_integration_network_ipv6(
         current = response.get("data", response)
 
         management = current.get("management")
+        if management is None:
+            raise ValidationError(
+                f"The controller did not report what manages network {network_id}, "
+                "so nothing was changed"
+            )
         if management != "GATEWAY":
             raise ValidationError(
                 f"Network {network_id} is not gateway-managed (management: {management}), "

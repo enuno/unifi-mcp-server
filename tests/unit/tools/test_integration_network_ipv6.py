@@ -287,6 +287,7 @@ async def test_disable_removes_only_ipv6(
         pytest.param({"ipv6_configuration": {}}, id="empty"),
         pytest.param({"disable_ipv6": "false"}, id="disable-false"),
         pytest.param({"ipv6_configuration": DELEGATED_IPV6, "disable_ipv6": True}, id="both"),
+        pytest.param({"ipv6_configuration": {}, "disable_ipv6": True}, id="empty-and-disable"),
     ],
 )
 async def test_ambiguous_input_never_disables_ipv6(
@@ -469,6 +470,57 @@ async def test_disable_warns_when_ipv6_is_still_configured(
     result = await _update(local_settings, disable_ipv6=True)
 
     assert "still" in result["warnings"][0]
+
+
+async def test_update_warns_when_a_cleared_setting_is_still_stored(
+    local_settings: Settings, client: AsyncMock
+) -> None:
+    client.get = AsyncMock(return_value=_network(DELEGATED_IPV6))
+    client.put = AsyncMock(return_value=_network(DELEGATED_IPV6))
+
+    result = await _update(
+        local_settings, ipv6_configuration={"dnsServerIpAddressesOverride": None}
+    )
+
+    assert "dnsServerIpAddressesOverride" in result["warnings"][0]
+
+
+async def test_update_accepts_null_for_a_cleared_setting(
+    local_settings: Settings, client: AsyncMock
+) -> None:
+    client.get = AsyncMock(return_value=_network(DELEGATED_IPV6))
+    client.put = AsyncMock(
+        return_value=_network({**DELEGATED_IPV6, "dnsServerIpAddressesOverride": None})
+    )
+
+    result = await _update(
+        local_settings, ipv6_configuration={"dnsServerIpAddressesOverride": None}
+    )
+
+    assert "warnings" not in result
+
+
+async def test_update_succeeds_when_the_reply_is_a_partial_record(
+    local_settings: Settings, client: AsyncMock
+) -> None:
+    """The write was applied, so an incomplete reply must not look like a failure."""
+    client.get = AsyncMock(return_value=_network(DELEGATED_IPV6))
+    client.put = AsyncMock(return_value={"id": NETWORK_ID})
+
+    result = await _update(local_settings, disable_ipv6=True)
+
+    assert result["id"] == NETWORK_ID
+    assert "get_integration_network" in result["warnings"][0]
+
+
+async def test_disable_dry_run_says_the_settings_are_removed(
+    local_settings: Settings, client: AsyncMock
+) -> None:
+    result = await _update(local_settings, disable_ipv6=True, confirm=False, dry_run=True)
+
+    assert result["disable_ipv6"] is True
+    assert "removes the whole IPv6 configuration" in result["note"]
+    assert "merged" not in result["note"]
 
 
 async def test_update_reports_an_empty_reply_as_unverified(

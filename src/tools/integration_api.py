@@ -369,18 +369,25 @@ def _parse_ipv6_patch(ipv6_configuration: dict[str, Any]) -> NetworkIPv6Patch:
 
 
 def _ipv6_write_warnings(
-    requested: dict[str, Any] | None, network: dict[str, Any] | None
+    previous: dict[str, Any] | None,
+    requested: dict[str, Any] | None,
+    network: dict[str, Any],
 ) -> list[str]:
-    """Compare the controller's reply with the configuration that was sent."""
-    if network is None:
+    """Compare the controller's reply with the configuration that was sent.
+
+    Fields in ``previous`` but not in ``requested`` were removed, so the reply
+    must not have a value for them.
+    """
+    if not network.get("ipv4Configuration"):
         return [
-            "The controller accepted the update but returned no network record. "
+            "The controller accepted the update but did not return the complete network. "
             "Check the stored configuration with get_integration_network."
         ]
-    stored = network.get("ipv6Configuration")
+    stored = network.get("ipv6Configuration") or {}
     if requested is None:
         return ["The controller still reports an IPv6 configuration."] if stored else []
-    differing = [key for key, value in requested.items() if (stored or {}).get(key) != value]
+    fields = dict.fromkeys([*requested, *(previous or {})])
+    differing = [field for field in fields if stored.get(field) != requested.get(field)]
     if differing:
         return [f"The controller reports different values for: {', '.join(differing)}."]
     return []
@@ -450,22 +457,26 @@ async def update_integration_network_ipv6(
         )
 
     disable = coerce_bool(disable_ipv6)
-    if disable == bool(ipv6_configuration):
+    if (ipv6_configuration is not None) if disable else not ipv6_configuration:
         raise ValidationError(
             "Provide either ipv6_configuration with at least one field, or disable_ipv6=true"
         )
     patch = _parse_ipv6_patch(ipv6_configuration) if ipv6_configuration else None
 
     if coerce_bool(dry_run):
+        effect = (
+            "On apply, these changes are merged into the stored network and the result is "
+            "checked before it is sent."
+            if patch
+            else "On apply, this removes the whole IPv6 configuration and does not keep a copy."
+        )
         return {
             "dry_run": True,
             "operation": "update_integration_network_ipv6",
             "network_id": network_id,
+            "disable_ipv6": disable,
             "changes": {"ipv6Configuration": patch.to_payload() if patch else None},
-            "note": (
-                "The controller was not contacted. On apply, these changes are merged into "
-                "the stored network and the result is checked before it is sent."
-            ),
+            "note": f"The controller was not contacted. {effect}",
         }
 
     async with UniFiClient(settings) as client:
@@ -502,19 +513,14 @@ async def update_integration_network_ipv6(
 
         response = await client.put(path, json_data=body)
 
+    # The write has been applied, so an unexpected reply is a warning, not an error.
     updated = response.get("data", response) if isinstance(response, dict) else None
-    if not isinstance(updated, dict) or not updated.get("id"):
-        updated = None
+    result: dict[str, Any] = {"id": network_id, **(updated if isinstance(updated, dict) else {})}
     logger.info(
         sanitize_log_message(f"Updated IPv6 configuration of integration API network {network_id}")
     )
 
-    result: dict[str, Any] = (
-        IntegrationNetwork.model_validate(updated).model_dump(by_alias=True)
-        if updated
-        else {"id": network_id}
-    )
-    warnings = _ipv6_write_warnings(requested, updated)
+    warnings = _ipv6_write_warnings(stored_ipv6, requested, result)
     if warnings:
         result["warnings"] = warnings
     return result

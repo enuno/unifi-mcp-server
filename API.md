@@ -2744,6 +2744,47 @@ Create a new network/VLAN.
 
 Modify or remove networks. Requires `confirm=True`.
 
+#### `get_integration_network`
+
+Get one network from the Integration API, including `ipv6Configuration`. Read-only, so it is available under `UNIFI_READ_ONLY`.
+
+**Parameters:** `site_id`, `network_id` (UUID from `list_integration_networks`, not the `_id` from `list_vlans`)
+
+If `ipv6Configuration` is absent, IPv6 is not configured. If `ipv4Configuration` is absent too, the firmware does not report either. The result is the configured policy, not what clients received.
+
+#### `update_integration_network_ipv6`
+
+Change or disable IPv6 on a gateway-managed network. Requires `confirm=True` and `UNIFI_API_TYPE=local`. Follows the Network 11.1.61 schema; not yet verified on hardware.
+
+Its risk tier is `destructive`, because it can remove a network's whole IPv6 configuration. The `admin` role is needed for every change, including small ones.
+
+**Parameters:** `site_id`, `network_id`, `ipv6_configuration`, `disable_ipv6`, **`confirm`**, **`dry_run`**
+
+`ipv6_configuration` is a partial update: omitted fields keep their value, a list replaces the stored list, and `null` clears an optional field.
+
+| Field | Value |
+|-------|-------|
+| `interfaceType` | `PREFIX_DELEGATION` or `STATIC` |
+| `prefixDelegationWanInterfaceId` | WAN UUID from `list_integration_wans`. Required for `PREFIX_DELEGATION` |
+| `hostIpAddress`, `prefixLength` | IPv6 address and length (64-127). Required for `STATIC` |
+| `clientAddressAssignment` | `slaacEnabled`, and optional `dhcpConfiguration` (`ipAddressSuffixRange.start`, `ipAddressSuffixRange.stop`, `leaseTimeSeconds`). SLAAC, DHCPv6 or both must be active |
+| `routerAdvertisement` | Optional. `priority`: `LOW`, `MEDIUM` or `HIGH` |
+| `dnsServerIpAddressesOverride` | Optional. 1-4 IPv6 addresses; `null` returns to automatic |
+| `additionalHostIpSubnets` | Optional. 1-4 IPv6 subnets |
+
+`disable_ipv6=True` removes the whole IPv6 configuration. It cannot be combined with `ipv6_configuration`, and a call with neither is an error. A dry run validates the input and returns the requested change without contacting the controller, so it cannot show the merged result. The reply has `warnings` if the controller's record differs from the request.
+
+The controller replaces the whole network on update, so the tool reads the record first and sends it back with only IPv6 changed. An edit made elsewhere between the read and the write can be overwritten.
+
+```python
+result = await mcp.call_tool("update_integration_network_ipv6", {
+    "site_id": "default",
+    "network_id": "7b1f0a52-2f8e-4d6b-9f57-0c3c6c1f2a10",
+    "ipv6_configuration": {"dnsServerIpAddressesOverride": ["2001:db8::53"]},
+    "confirm": True
+})
+```
+
 #### `update_site_to_site_vpn`
 
 Update a site-to-site VPN's `networkconf` entry. Requires `confirm=True`.

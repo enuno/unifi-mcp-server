@@ -36,7 +36,7 @@
     ],
     "confirmUrl": "/a2a/confirm",
     "delegateUrl": "/a2a/delegate",
-    "destructiveToolCount": 54,
+    "destructiveToolCount": 55,
     "domains": [
       "network",
       "wireless",
@@ -57,7 +57,7 @@
       "For destructive skills, supply confirm=true and optional dry_run=true for preview."
     ],
     "readOnly": false,
-    "readToolCount": 226,
+    "readToolCount": 227,
     "resourceCount": 6,
     "resources": [
       {
@@ -153,6 +153,13 @@
         "reason": "Destructive action: removing or resetting controller state.",
         "sensitiveFields": [],
         "toolName": "connector_protect_put"
+      },
+      {
+        "confirmationLevel": "required",
+        "destructive": true,
+        "reason": "Destructive action: removing or resetting controller state.",
+        "sensitiveFields": [],
+        "toolName": "update_integration_network_ipv6"
       },
       {
         "confirmationLevel": "required",
@@ -1227,7 +1234,7 @@
         "toolName": "select_controller"
       }
     ],
-    "toolCount": 384,
+    "toolCount": 386,
     "toolsManifestUrl": "/a2a/discover",
     "writeToolCount": 104
   },
@@ -11809,6 +11816,53 @@
         "type": "object"
       },
       "name": "get_integration_dns_policy",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Get a single network, including its IPv6 configuration, via the integration API.\n\nFor a gateway-managed network, ``ipv6Configuration`` holds the interface\ntype (``PREFIX_DELEGATION`` or ``STATIC``), the delegating WAN or static\nprefix, SLAAC and DHCPv6 settings, router advertisement priority and DNS\nserver overrides. When it is absent or null, IPv6 is not configured, unless\n``ipv4Configuration`` is missing too: then the firmware does not report\neither. This is the configured policy, not what clients received.",
+      "examples": [
+        {
+          "arguments": {
+            "network_id": "example-id",
+            "site_id": "example-id"
+          },
+          "tool": "get_integration_network"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "network_id": {
+            "description": "Network UUID from ``list_integration_networks`` (not the\n``_id`` that ``list_vlans`` returns)",
+            "type": "string"
+          },
+          "site_id": {
+            "description": "Site identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "network_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_integration_network",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"
@@ -26889,6 +26943,104 @@
         "type": "object"
       },
       "name": "update_hotspot_package",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Change or disable IPv6 on a gateway-managed network via the integration API.\n\nOnly IPv6 changes. The tool reads the network, merges your change and sends\nthe whole network back, so IPv4 and other settings keep their values. Local\nAPI mode only.\n\n``ipv6_configuration`` is a partial update. Omitted fields keep their\nstored value, a list replaces the stored list, and null clears an optional\nfield. Fields:\n\n- ``interfaceType``: ``PREFIX_DELEGATION`` or ``STATIC``\n- ``prefixDelegationWanInterfaceId``: WAN UUID from\n  ``list_integration_wans`` (``PREFIX_DELEGATION`` only, required)\n- ``hostIpAddress`` and ``prefixLength`` (64-127): ``STATIC`` only, required\n- ``clientAddressAssignment``: ``slaacEnabled`` (boolean) and optional\n  ``dhcpConfiguration`` with ``ipAddressSuffixRange`` (``start``, ``stop``)\n  and ``leaseTimeSeconds``. SLAAC, DHCPv6 or both must be active\n- ``routerAdvertisement`` (optional): ``priority`` of ``LOW``, ``MEDIUM``\n  or ``HIGH``. Without it, clients get no default route\n- ``dnsServerIpAddressesOverride`` (optional): 1-4 IPv6 addresses. Null\n  returns to automatic DNS servers\n- ``additionalHostIpSubnets`` (optional): 1-4 IPv6 subnets",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": true,
+            "dry_run": true,
+            "network_id": "example-id",
+            "site_id": "example-id"
+          },
+          "tool": "update_integration_network_ipv6"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Must be true to apply the change (required unless dry_run)"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "disable_ipv6": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Remove the whole IPv6 configuration. The settings are not\nkept, so read them first if you may need them again. Cannot be\ncombined with ``ipv6_configuration``"
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Check and return the requested change without contacting the\ncontroller. It cannot show the merged result"
+          },
+          "ipv6_configuration": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "IPv6 fields to change"
+          },
+          "network_id": {
+            "description": "Network UUID from ``list_integration_networks``",
+            "type": "string"
+          },
+          "site_id": {
+            "description": "Site identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "network_id"
+        ],
+        "type": "object"
+      },
+      "name": "update_integration_network_ipv6",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"

@@ -63,12 +63,14 @@
       "requiredTools": {
         "destructive": [
           "connector_protect_post",
-          "suspend_carrier_subscriber"
+          "suspend_carrier_subscriber",
+          "update_integration_network_ipv6"
         ],
         "read": [
           "connector_network_get",
           "get_active_controller",
           "get_innerspace_project",
+          "get_integration_network",
           "get_isp_metrics",
           "get_site_details",
           "get_site_statistics",
@@ -232,7 +234,8 @@
           "delete_static_route",
           "delete_voucher",
           "delete_wlan",
-          "remove_dhcp_reservation"
+          "remove_dhcp_reservation",
+          "update_integration_network_ipv6"
         ],
         "read": [
           "get_client_ap_lock",
@@ -240,6 +243,7 @@
           "get_client_statistics",
           "get_dhcp_reservation",
           "get_dns_filter_settings",
+          "get_integration_network",
           "get_network_details",
           "get_network_statistics",
           "get_routing_table",
@@ -250,6 +254,7 @@
           "list_ap_groups",
           "list_client_connection_events",
           "list_dhcp_reservations",
+          "list_integration_networks",
           "list_static_routes",
           "list_vlans",
           "list_vouchers",
@@ -288,7 +293,8 @@
         "destructive": [
           "delete_network",
           "delete_static_route",
-          "remove_dhcp_reservation"
+          "remove_dhcp_reservation",
+          "update_integration_network_ipv6"
         ],
         "read": [
           "get_device_port_overrides",

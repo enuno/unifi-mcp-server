@@ -824,6 +824,7 @@ Endpoints for creating, updating, deleting, and inspecting network configuration
 - `vlanId` (2–4000)
 - `metadata.origin`
 - `dhcpGuarding.trustedDhcpServerIpAddresses[...]`
+- `ipv4Configuration`, `ipv6Configuration` (`GATEWAY` only for IPv6; in the 11.0.97 and 11.1.61 schemas, not verified on hardware)
 
 ### Update Network
 
@@ -839,6 +840,9 @@ Endpoints for creating, updating, deleting, and inspecting network configuration
 | `enabled` | boolean | Yes | Enable/disable |
 | `vlanId` | integer | Yes | VLAN ID (2-4000) |
 | `dhcpGuarding` | object | No | DHCP Guarding settings (null to disable) |
+| `ipv6Configuration` | object | No | `GATEWAY` only. Omitting it or sending null disables IPv6 |
+
+PUT replaces the network. In the 11.1.61 schema a `GATEWAY` network also requires `ipv4Configuration`, `isolationEnabled`, `internetAccessEnabled` and `cellularBackupEnabled`.
 
 **Response:** `200 OK`
 

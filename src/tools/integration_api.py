@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import ValidationError as PydanticValidationError
+
 from ..api import UniFiClient
-from ..config import Settings
+from ..config import APIType, Settings
 from ..models import (
     DPICategory,
     IntegrationClient,
@@ -23,8 +25,18 @@ from ..models import (
     IntegrationWAN,
     IntegrationWifiBroadcast,
 )
-from ..utils import get_logger, sanitize_log_message, validate_limit_offset, validate_site_id
-from ..utils.tool_kind import read_tool
+from ..models.network_ipv6 import NetworkIPv6Patch, merge_ipv6_configuration
+from ..utils import (
+    ValidationError,
+    coerce_bool,
+    get_logger,
+    sanitize_log_message,
+    validate_confirmation,
+    validate_limit_offset,
+    validate_path_segment,
+    validate_site_id,
+)
+from ..utils.tool_kind import read_tool, write_tool
 
 # ---------------------------------------------------------------------------
 # Sites
@@ -297,6 +309,226 @@ async def list_integration_networks(
         "totalCount": total_count,
         "data": networks,
     }
+
+
+@read_tool
+async def get_integration_network(
+    site_id: str,
+    network_id: str,
+    settings: Settings,
+) -> dict[str, Any]:
+    """Get a single network, including its IPv6 configuration, via the integration API.
+
+    For a gateway-managed network, ``ipv6Configuration`` holds the interface
+    type (``PREFIX_DELEGATION`` or ``STATIC``), the delegating WAN or static
+    prefix, SLAAC and DHCPv6 settings, router advertisement priority and DNS
+    server overrides. When it is absent or null, IPv6 is not configured, unless
+    ``ipv4Configuration`` is missing too: then the firmware does not report
+    either. This is the configured policy, not what clients received.
+
+    Args:
+        site_id: Site identifier
+        network_id: Network UUID from ``list_integration_networks`` (not the
+            ``_id`` that ``list_vlans`` returns)
+        settings: Application settings
+
+    Returns:
+        Network details as the controller reports them
+    """
+    logger = get_logger(__name__, settings.log_level)
+    site_id = validate_site_id(site_id)
+    network_id = validate_path_segment(network_id, "network_id")
+
+    async with UniFiClient(settings) as client:
+        await client.authenticate()
+        resolved_site_id = await client.resolve_site_id(site_id)
+        response = await client.get(
+            settings.get_integration_path(f"sites/{resolved_site_id}/networks/{network_id}")
+        )
+
+    network_data = response.get("data", response) if isinstance(response, dict) else response
+    network = IntegrationNetwork.model_validate(network_data)
+    logger.info(sanitize_log_message(f"Retrieved integration API network {network_id}"))
+    return network.model_dump(by_alias=True)
+
+
+# Returned by the network detail endpoint but absent from the update schema.
+_NETWORK_RESPONSE_ONLY_FIELDS = frozenset({"id", "default", "metadata"})
+
+
+def _parse_ipv6_patch(ipv6_configuration: dict[str, Any]) -> NetworkIPv6Patch:
+    """Validate a requested IPv6 change, naming the fields that are wrong."""
+    try:
+        return NetworkIPv6Patch.model_validate(ipv6_configuration)
+    except PydanticValidationError as exc:
+        problems = "; ".join(
+            ": ".join(filter(None, [".".join(str(part) for part in error["loc"]), error["msg"]]))
+            for error in exc.errors()
+        )
+        raise ValidationError(f"Invalid ipv6_configuration: {problems}") from exc
+
+
+def _ipv6_write_warnings(
+    previous: dict[str, Any] | None,
+    requested: dict[str, Any] | None,
+    network: dict[str, Any],
+) -> list[str]:
+    """Compare the controller's reply with the configuration that was sent.
+
+    Fields in ``previous`` but not in ``requested`` were removed, so the reply
+    must not have a value for them.
+    """
+    if not network.get("ipv4Configuration"):
+        return [
+            "The controller accepted the update but did not return the complete network. "
+            "Check the stored configuration with get_integration_network."
+        ]
+    stored = network.get("ipv6Configuration") or {}
+    if requested is None:
+        return ["The controller still reports an IPv6 configuration."] if stored else []
+    fields = dict.fromkeys([*requested, *(previous or {})])
+    differing = [field for field in fields if stored.get(field) != requested.get(field)]
+    if differing:
+        return [f"The controller reports different values for: {', '.join(differing)}."]
+    return []
+
+
+@write_tool
+async def update_integration_network_ipv6(
+    site_id: str,
+    network_id: str,
+    settings: Settings,
+    ipv6_configuration: dict[str, Any] | None = None,
+    disable_ipv6: bool | str = False,
+    confirm: bool | str = False,
+    dry_run: bool | str = False,
+) -> dict[str, Any]:
+    """Change or disable IPv6 on a gateway-managed network via the integration API.
+
+    Only IPv6 changes. The tool reads the network, merges your change and sends
+    the whole network back, so IPv4 and other settings keep their values. Local
+    API mode only.
+
+    ``ipv6_configuration`` is a partial update. Omitted fields keep their
+    stored value, a list replaces the stored list, and null clears an optional
+    field. Fields:
+
+    - ``interfaceType``: ``PREFIX_DELEGATION`` or ``STATIC``
+    - ``prefixDelegationWanInterfaceId``: WAN UUID from
+      ``list_integration_wans`` (``PREFIX_DELEGATION`` only, required)
+    - ``hostIpAddress`` and ``prefixLength`` (64-127): ``STATIC`` only, required
+    - ``clientAddressAssignment``: ``slaacEnabled`` (boolean) and optional
+      ``dhcpConfiguration`` with ``ipAddressSuffixRange`` (``start``, ``stop``)
+      and ``leaseTimeSeconds``. SLAAC, DHCPv6 or both must be active
+    - ``routerAdvertisement`` (optional): ``priority`` of ``LOW``, ``MEDIUM``
+      or ``HIGH``. Without it, clients get no default route
+    - ``dnsServerIpAddressesOverride`` (optional): 1-4 IPv6 addresses. Null
+      returns to automatic DNS servers
+    - ``additionalHostIpSubnets`` (optional): 1-4 IPv6 subnets
+
+    Args:
+        site_id: Site identifier
+        network_id: Network UUID from ``list_integration_networks``
+        settings: Application settings
+        ipv6_configuration: IPv6 fields to change
+        disable_ipv6: Remove the whole IPv6 configuration. The settings are not
+            kept, so read them first if you may need them again. Cannot be
+            combined with ``ipv6_configuration``
+        confirm: Must be true to apply the change (required unless dry_run)
+        dry_run: Check and return the requested change without contacting the
+            controller. It cannot show the merged result
+
+    Returns:
+        Updated network details, with ``warnings`` when the controller's reply
+        does not match the request, or the dry-run result
+
+    Raises:
+        ValidationError: If the input or the resulting configuration is
+            invalid, or the gateway does not manage the network
+        NotImplementedError: If the API type is not local
+    """
+    logger = get_logger(__name__, settings.log_level)
+    site_id = validate_site_id(site_id)
+    network_id = validate_path_segment(network_id, "network_id")
+    validate_confirmation(confirm, "update network IPv6 configuration", dry_run)
+    if settings.api_type != APIType.LOCAL:
+        raise NotImplementedError(
+            "update_integration_network_ipv6 requires UNIFI_API_TYPE='local'."
+        )
+
+    disable = coerce_bool(disable_ipv6)
+    if (ipv6_configuration is not None) if disable else not ipv6_configuration:
+        raise ValidationError(
+            "Provide either ipv6_configuration with at least one field, or disable_ipv6=true"
+        )
+    patch = _parse_ipv6_patch(ipv6_configuration) if ipv6_configuration else None
+
+    if coerce_bool(dry_run):
+        effect = (
+            "On apply, these changes are merged into the stored network and the result is "
+            "checked before it is sent."
+            if patch
+            else "On apply, this removes the whole IPv6 configuration and does not keep a copy."
+        )
+        return {
+            "dry_run": True,
+            "operation": "update_integration_network_ipv6",
+            "network_id": network_id,
+            "disable_ipv6": disable,
+            "changes": {"ipv6Configuration": patch.to_payload() if patch else None},
+            "note": f"The controller was not contacted. {effect}",
+        }
+
+    async with UniFiClient(settings) as client:
+        await client.authenticate()
+        resolved_site_id = await client.resolve_site_id(site_id)
+        path = settings.get_integration_path(f"sites/{resolved_site_id}/networks/{network_id}")
+        response = await client.get(path)
+        current = response.get("data", response)
+
+        management = current.get("management")
+        if management is None:
+            raise ValidationError(
+                f"The controller did not report what manages network {network_id}, "
+                "so nothing was changed"
+            )
+        if management != "GATEWAY":
+            raise ValidationError(
+                f"Network {network_id} is not gateway-managed (management: {management}), "
+                "so its IPv6 configuration cannot be changed"
+            )
+
+        if not current.get("ipv4Configuration"):
+            raise ValidationError(
+                f"The controller did not return ipv4Configuration for network {network_id}. "
+                "Writing the incomplete record back could erase settings, so nothing was changed"
+            )
+
+        # PUT replaces the network, and omitting ipv6Configuration disables
+        # IPv6. Build the body from the raw record so that nothing is lost.
+        body = {k: v for k, v in current.items() if k not in _NETWORK_RESPONSE_ONLY_FIELDS}
+        stored_ipv6 = body.pop("ipv6Configuration", None)
+        requested = None
+        if patch is not None:
+            try:
+                requested = merge_ipv6_configuration(stored_ipv6, patch)
+            except ValueError as exc:
+                raise ValidationError(f"Invalid ipv6_configuration: {exc}") from exc
+            body["ipv6Configuration"] = requested
+
+        response = await client.put(path, json_data=body)
+
+    # The write has been applied, so an unexpected reply is a warning, not an error.
+    updated = response.get("data", response) if isinstance(response, dict) else None
+    result: dict[str, Any] = {"id": network_id, **(updated if isinstance(updated, dict) else {})}
+    logger.info(
+        sanitize_log_message(f"Updated IPv6 configuration of integration API network {network_id}")
+    )
+
+    warnings = _ipv6_write_warnings(stored_ipv6, requested, result)
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 # ---------------------------------------------------------------------------

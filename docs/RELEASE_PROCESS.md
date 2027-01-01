@@ -57,8 +57,9 @@ After the tag is pushed, the release workflow should:
 
 ### 3. Publication and verification
 
-PyPI and image publication are separate jobs after build and test. The GitHub
-release requires both to succeed. Check each registry before retrying a partial release. Do not upload a second copy from a
+Images are built, scanned and pushed first. The `attest` job then signs the
+release files and image indexes, and PyPI and the GitHub release wait for it. A
+failed image scan therefore stops the PyPI upload too. Check each registry before retrying a partial release. Do not upload a second copy from a
 workstation.
 
 #### PyPI
@@ -66,7 +67,7 @@ workstation.
 PyPI publication is performed by `pypa/gh-action-pypi-publish` with the
 repository Actions secret `PYPI_RELEASE_KEY`, whose value is maintained in the
 Bitwarden secrets project. The workflow uses the PyPI token as `__token__` and
-publishes only after the build-and-test job succeeds. If PyPI trusted
+publishes only after the release files are signed and verified. If PyPI trusted
 publishing is configured later, replace the token inputs with OIDC and remove
 the secret after verifying the new publisher claims.
 
@@ -78,10 +79,26 @@ docker pull ghcr.io/enuno/unifi-mcp-server:${VERSION:?Set the package version}  
 docker pull ghcr.io/enuno/unifi-mcp-server:${VERSION:?Set the package version}-fleet  # with the fleet extras (amd64, arm64)
 ```
 
+#### Provenance and SBOMs
+
+The `attest` job signs build provenance for the wheel, sdist and both SBOM files,
+ties the Python SBOM to the wheel and sdist, and signs each pushed image index.
+The index covers the SBOM and provenance BuildKit stores per platform. The job
+verifies the files before anything reaches PyPI. To check a download yourself:
+
+```bash
+policy="--repo enuno/unifi-mcp-server --signer-workflow enuno/unifi-mcp-server/.github/workflows/release.yml"
+gh attestation verify unifi_mcp_server-*.whl $policy
+gh attestation verify unifi_mcp_server-*.whl $policy --predicate-type https://cyclonedx.org/bom
+gh attestation verify "oci://ghcr.io/enuno/unifi-mcp-server:${VERSION:?Set the package version}" $policy
+```
+
+Releases through 0.17.0 have no attestations.
+
 #### MCP Registry
 
 The release workflow publishes `server.json` after PyPI succeeds, independently
-of Docker. The npm metadata wrapper is not required. Set both manifest versions
+of the GitHub release. The npm metadata wrapper is not required. Set both manifest versions
 to the Python package version without `v`. Keep the `mcp-name:` comment in
 `README.md`: the Registry checks ownership in the **published** PyPI description.
 PyPI distributions through 0.17.0 lack this marker, so `validate` rejects tags
@@ -140,6 +157,15 @@ After publishing, verify the release artifacts:
 - Confirm the release notes describe the shipped changes accurately
 
 ---
+
+## Dependency updates
+
+Dependabot opens the update pull requests. Nothing merges them automatically.
+`main` has no branch protection, so GitHub auto-merge would have no required
+check or review to wait for and could merge before the tests finish. Before
+turning it on, protect `main` with the `Test`, `Build Summary` and `Security Scan
+Summary` checks and a required review, and give patch updates their own
+Dependabot group: today a pull request can mix minor and patch updates.
 
 ## Rollback procedures
 

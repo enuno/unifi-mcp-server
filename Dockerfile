@@ -45,6 +45,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 # Target the BusyBox family and SQLite inherited from the Python image
 # (CVE-2026-124747 and CVE-2026-119586). Leave unrelated packages unchanged.
+# BuildKit includes ARG values in the next RUN cache key. Refresh security
+# updates each CI attempt while sharing the layer between scan and push.
+ARG RUNTIME_APK_REFRESH
 RUN apk upgrade --no-cache busybox busybox-binsh ssl_client sqlite-libs && \
     apk add --no-cache \
     libffi \

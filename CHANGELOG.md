@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The MCP Registry manifest now points to the installable PyPI package instead of the npm wrapper. Tagged releases publish it automatically after PyPI (#436).
 
+### Security
+
+- Releases now carry signed build provenance and SBOMs for the Python packages and both images, checked before PyPI publication ([#435](https://github.com/enuno/unifi-mcp-server/issues/435)).
+- CI and release images apply Alpine security updates on every run instead of reusing a cached layer.
+- Application logs no longer repeat client and device MAC addresses or the audit record. The audit log still holds the full record.
+
 ## [0.17.0] - 2027-01-01
 
 ### Fixed

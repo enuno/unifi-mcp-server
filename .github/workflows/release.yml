@@ -6,10 +6,7 @@ on:
       - 'v*.*.*'
 
 permissions:
-  contents: write
-  packages: write
-  id-token: write
-  discussions: write
+  contents: read
 
 env:
   REGISTRY: ghcr.io
@@ -17,11 +14,17 @@ env:
 
 jobs:
   validate:
+    if: github.repository == 'enuno/unifi-mcp-server'
     name: Validate Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a commit from main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
 
       - name: Validate version tag
         run: |
@@ -47,20 +50,25 @@ jobs:
     name: Build and Test
     runs-on: ubuntu-latest
     needs: validate
+    outputs:
+      package: ${{ steps.package.outputs.artifact-id }}
+      inventory: ${{ steps.inventory.outputs.artifact-id }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           cache: 'pip'
 
       - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
 
       # The versions in uv.lock, so a release is checked with the same tools
       # (black, ruff, pytest) it was developed with: an unpinned install once
@@ -85,27 +93,43 @@ jobs:
           uv pip install build
           python -m build
 
+      - name: Export locked runtime dependencies
+        run: uv export --locked --no-dev --format cyclonedx1.5 > python.cyclonedx.json
+
+      - name: Upload Python SBOM
+        id: inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-sbom
+          path: python.cyclonedx.json
+          if-no-files-found: error
+
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v7
+        id: package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-package
-          path: dist/
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
 
   publish-pypi:
     name: Publish Python Package to PyPI
     runs-on: ubuntu-latest
-    needs: build-and-test
+    needs: attest
     permissions:
       id-token: write
     steps:
       - name: Download build artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: python-package
+          artifact-ids: ${{ needs.attest.outputs.package }}
+          merge-multiple: true
           path: dist/
 
       - name: Publish package to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           user: __token__
           password: ${{ secrets.PYPI_RELEASE_KEY }}
@@ -121,7 +145,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -145,15 +169,24 @@ jobs:
     name: Build, Scan, and Push Docker Image
     runs-on: ubuntu-latest
     needs: build-and-test
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      standard: ${{ steps.standard.outputs.digest }}
+      fleet: ${{ steps.fleet.outputs.digest }}
+      inventory: ${{ steps.inventory.outputs.artifact-id }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -161,7 +194,7 @@ jobs:
 
       - name: Extract metadata for Docker
         id: docker-meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -171,13 +204,15 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build Docker image (local — no push yet)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
           load: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:scan-target
           cache-from: type=gha
+          build-args: |
+            RUNTIME_APK_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           cache-to: type=gha,mode=max
 
       - name: Trivy vulnerability scan — BLOCKS on HIGH/CRITICAL
@@ -189,11 +224,16 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Push Docker image (only if Trivy passed)
-        uses: docker/build-push-action@v7
+        id: standard
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
+          sbom: true
+          provenance: mode=min
           tags: ${{ steps.docker-meta.outputs.tags }}
+          build-args: |
+            RUNTIME_APK_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           labels: ${{ steps.docker-meta.outputs.labels }}
           cache-from: type=gha
           platforms: linux/amd64,linux/arm64
@@ -202,7 +242,7 @@ jobs:
       # <version>-fleet; the Helm chart and Ansible playbook use it.
       - name: Extract metadata for the fleet image
         id: docker-meta-fleet
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           flavor: |
@@ -213,13 +253,14 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build the fleet image (local — no push yet)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
           load: true
           build-args: |
             EXTRAS=fleet
+            RUNTIME_APK_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:scan-target-fleet
           cache-from: type=gha
 
@@ -232,12 +273,16 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Push the fleet image (only if Trivy passed)
-        uses: docker/build-push-action@v7
+        id: fleet
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
+          sbom: true
+          provenance: mode=min
           build-args: |
             EXTRAS=fleet
+            RUNTIME_APK_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           tags: ${{ steps.docker-meta-fleet.outputs.tags }}
           labels: ${{ steps.docker-meta-fleet.outputs.labels }}
           cache-from: type=gha
@@ -246,40 +291,117 @@ jobs:
           platforms: linux/amd64,linux/arm64
 
       - name: Generate SBOM
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          # The tag the metadata action pushed: semver without the leading "v".
-          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.docker-meta.outputs.version }}
+          # Preserve the standalone default-image inventory, anchored to the pushed index.
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.standard.outputs.digest }}
+          upload-artifact: false
+          upload-release-assets: false
           format: cyclonedx-json
           output-file: sbom.cyclonedx.json
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
+        id: inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
+          if-no-files-found: error
           path: sbom.cyclonedx.json
+
+  # Only this job can sign. Never check out or run the payload here.
+  attest:
+    needs: [build-and-test, build-docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      package: ${{ needs.build-and-test.outputs.package }}
+      inventory: ${{ needs.build-and-test.outputs.inventory }}
+      docker: ${{ needs.build-docker.outputs.inventory }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build-and-test.outputs.package }}
+          merge-multiple: true
+          path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build-and-test.outputs.inventory }},${{ needs.build-docker.outputs.inventory }}
+          merge-multiple: true
+      - name: Sign provenance for all release files
+        id: files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
+            python.cyclonedx.json
+            sbom.cyclonedx.json
+      - name: Bind the Python inventory to the wheel and sdist
+        id: python
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
+          sbom-path: python.cyclonedx.json
+      # Each index covers BuildKit's per-platform SBOM and provenance manifests.
+      - name: Sign the standard image index
+        id: standard
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ needs.build-docker.outputs.standard }}
+      - name: Sign the fleet image index
+        id: fleet
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ needs.build-docker.outputs.fleet }}
+      - name: Verify release files against this run's signed bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES: ${{ steps.files.outputs.bundle-path }}
+          PYTHON_SBOM: ${{ steps.python.outputs.bundle-path }}
+        shell: bash
+        run: |
+          policy=(--repo "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
+                  --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml")
+          for file in dist/*.whl dist/*.tar.gz python.cyclonedx.json sbom.cyclonedx.json; do
+            gh attestation verify "$file" "${policy[@]}" --bundle "$FILES"
+          done
+          for file in dist/*.whl dist/*.tar.gz; do
+            gh attestation verify "$file" "${policy[@]}" --bundle "$PYTHON_SBOM" \
+              --predicate-type https://cyclonedx.org/bom
+          done
 
   create-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: [build-and-test, publish-pypi, build-docker]
+    needs: [attest, publish-pypi]
+    permissions:
+      contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: python-package
+          artifact-ids: ${{ needs.attest.outputs.package }}
+          merge-multiple: true
           path: dist/
 
       - name: Download SBOM
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: sbom
-          path: .
+          artifact-ids: ${{ needs.attest.outputs.inventory }},${{ needs.attest.outputs.docker }}
+          merge-multiple: true
 
       - name: Extract version
         id: version
@@ -342,7 +464,7 @@ jobs:
             gh release create "$TAG" --draft --target "$GITHUB_SHA" \
               --title "Release $TAG" --notes-file CHANGELOG.tmp
           fi
-          gh release upload "$TAG" dist/* sbom.cyclonedx.json --clobber
+          gh release upload "$TAG" dist/*.whl dist/*.tar.gz python.cyclonedx.json sbom.cyclonedx.json --clobber
           gh release edit "$TAG" --draft=false --latest
 
   announce:
@@ -351,12 +473,14 @@ jobs:
     needs: create-release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
+      contents: read
       discussions: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Extract version
         id: version
@@ -477,7 +601,7 @@ jobs:
   notify:
     name: Notification
     runs-on: ubuntu-latest
-    needs: [build-and-test, publish-pypi, publish-mcp, build-docker, create-release, announce]
+    needs: [build-and-test, attest, publish-pypi, publish-mcp, build-docker, create-release, announce]
     if: always()
     steps:
       - name: Create release summary
@@ -487,6 +611,7 @@ jobs:
           echo "| Step | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| Build & Test | ${{ needs.build-and-test.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Release attestations | ${{ needs.attest.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| MCP Registry | ${{ needs.publish-mcp.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Docker Build + Trivy Scan | ${{ needs.build-docker.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| GitHub Release (+ SBOM) | ${{ needs.create-release.result }} |" >> $GITHUB_STEP_SUMMARY

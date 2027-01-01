@@ -318,6 +318,8 @@ jobs:
           context: .
           load: true
           tags: unifi-mcp-server:scan
+          build-args: |
+            RUNTIME_APK_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
         continue-on-error: true

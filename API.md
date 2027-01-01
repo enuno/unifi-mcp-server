@@ -1160,6 +1160,20 @@ Read a switch's port overrides and port table. Each override is joined to its ex
 
 `set_device_port_overrides` PUTs the full device record and reads `stat/device` back to verify that requested override fields appeared. A mismatch raises an error stating that the write was applied and state was not rolled back; controller lag or key normalization can cause a false mismatch.
 
+#### `bounce_device_port`
+
+Interrupt a switch edge link without requesting a PoE cycle (local mode, destructive tier). Preview first:
+
+```json
+{"site_id":"default","device_id":"00:11:22:33:44:55","port_idx":3,"seconds":10,"dry_run":true,"confirm":false}
+```
+
+Use a switch ID, UUID or MAC for `device_id` and a one-based `port_idx`. `seconds` defaults to 10 (1–60). The preview reads the switch and active clients. Check `up`, `connected_macs` and `warnings` before setting `confirm=true` and `dry_run=false`. Multiple MACs can indicate a trunk or hypervisor. Uplinks, detected downstream UniFi devices, aggregation members, offline switches and already disabled ports are refused.
+
+The tool changes only `forward` to `disabled` in the target override, verifies it, waits, then restores the saved record (or removes the temporary override). It refreshes other ports before restoring. Avoid concurrent switch edits: the controller accepts the override array as a unit. `success` and `restored` describe controller read-back, not physical carrier or DHCP renewal. Firmware may ignore or normalize a write.
+
+If `restored` is false, **check the port manually before retrying**. Compare the current override with `saved_override` (`null` means the port originally inherited defaults). A conflicting target edit is not overwritten. Keep a copy of the original configuration before use: process termination or loss of controller access can leave the port disabled.
+
 #### `set_device_port_native_network`
 
 Set one switch port's native network by assigning an existing port profile. It does not create or edit profiles. The selected profile must already target the requested network, use `tagged_vlan_mgmt="block_all"`, and have no tagged networks. If several profiles qualify, pass `portconf_id`; otherwise the tool reports the candidate IDs and names. If no profile qualifies, it reports matching profiles and why they were rejected.

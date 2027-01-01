@@ -101,6 +101,7 @@ DESTRUCTIVE_TOOLS = frozenset(
         "restore_backup",
         "upgrade_device",
         # Service interruption.
+        "bounce_device_port",
         "execute_port_action",
         "force_provision_device",
         "move_device_to_site",

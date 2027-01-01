@@ -50,7 +50,7 @@ also restores missing CPU, memory and live access point radio readings.
 The live tool registry exposes the local tools from the modules selected in `src/main.py`.
 
 - **Network:** clients (search, block, reconnect), networks and VLANs, WiFi SSIDs, DHCP reservations, DNS, WAN, guest vouchers, QoS profiles and traffic routes, DPI statistics, traffic flows (including lookup by flow ID), client-connection events and bulk client editing, and Matter/Thread inventory on Network 11.
-- **Devices:** inventory, adoption, restart, locate, upgrade, radio settings, port profiles and per-port overrides, switching and stacks, topology export (JSON, GraphML, DOT), diagnostics, WiFi channel planning.
+- **Devices:** inventory, adoption, restart, locate, upgrade, radio settings, port profiles, per-port overrides and switch link bounces, switching and stacks, topology export (JSON, GraphML, DOT), diagnostics, WiFi channel planning.
 - **Security:** legacy firewall rules and groups, zone-based firewall (zones, policies, zone matrix), ACL rules, traffic matching lists, port forwarding, VPN and site-to-site VPN, content filtering, RADIUS and the guest portal.
 - **Protect:** cameras, NVRs, views, events, sensors, lights, chimes, sirens, relays, speakers, alarm hubs and the alarm manager.
 - **Cloud:** Site Manager (hosts, sites, cross-site statistics), the connector proxy, Mobility workspaces and devices, [InnerSpace site filters and 2D/3D project views](API.md#innerspace-query-inputs), Carrier Fabric subscribers and service plans.

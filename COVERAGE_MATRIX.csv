@@ -117,6 +117,7 @@ Devices,port_profiles,create_port_profile,write,implemented,current,na
 Devices,port_profiles,update_port_profile,write,implemented,current,na
 Devices,port_profiles,delete_port_profile,write,implemented,current,na
 Devices,port_profiles,get_device_port_overrides,read,implemented,current,na
+Devices,port_profiles,bounce_device_port,write,implemented,current,na
 Devices,port_profiles,set_device_port_overrides,write,implemented,current,na
 Devices,port_profiles,set_device_port_native_network,write,implemented (live-verified write),current,live acceptance confirmed
 Devices,port_profiles,get_device_by_mac,read,implemented,current,na

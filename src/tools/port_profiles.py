@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from pydantic import StrictInt
+
 from ..api import UniFiClient
 from ..config import Settings
 from ..models.port_profile import PortOverride, PortProfile, PortTableEntry
@@ -23,6 +25,7 @@ from ..utils.device_lookup import find_device
 from ..utils.tool_kind import read_tool, write_tool
 from ..utils.tool_responses import dry_run_update_result
 from ..utils.verify import poll_until
+from . import _port_bounce
 
 # Current controllers drive tagged VLAN handling from tagged_vlan_mgmt and
 # derive the legacy `forward` field from it. "block_all" is the access-port
@@ -1242,6 +1245,59 @@ async def set_device_port_native_network(
             "native_networkconf_id": observed_native_network,
             "port_overrides": observed_overrides,
         }
+
+
+@write_tool
+async def bounce_device_port(
+    site_id: str,
+    device_id: str,
+    port_idx: StrictInt,
+    settings: Settings,
+    seconds: StrictInt = 10,
+    confirm: bool | str = False,
+    dry_run: bool | str = False,
+) -> dict[str, Any]:
+    """Temporarily disable a switch edge port and restore its original override, not a PoE cycle.
+
+    Args:
+        site_id: Local site identifier.
+        device_id: Switch ID, UUID or MAC address.
+        port_idx: One-based physical port number.
+        settings: Application settings.
+        seconds: Disable interval in seconds (1-60, default 10).
+        confirm: Required to interrupt connectivity.
+        dry_run: Read live link and client details without changing the switch.
+
+    Returns:
+        Port state, connected MACs, warnings and outcome. If restoration is uncertain,
+        check the switch manually using the returned saved_override before retrying.
+    """
+    site_id = validate_site_id(site_id)
+    # Direct callers bypass the registry's preview normalization. Never let a
+    # misspelled preview flag fall through to a confirmed write.
+    if isinstance(dry_run, str) and dry_run.lower() in {"true", "false", "yes", "no", "1", "0"}:
+        dry_run = coerce_bool(dry_run)
+    if not isinstance(dry_run, bool):
+        raise ValidationError("dry_run must be a boolean or a recognized boolean string")
+    validate_confirmation(confirm, "bounce device port", dry_run)
+    if not device_id.strip() or type(port_idx) is not int or port_idx < 1:
+        raise ValidationError("Provide a device ID and positive port_idx")
+    if type(seconds) is not int or not 1 <= seconds <= 60:
+        raise ValidationError("seconds must be between 1 and 60")
+    async with UniFiClient(settings.model_copy(update={"max_retries": 0})) as client:
+        await client.authenticate()
+        client.preserve_envelope = True
+        switch, info = await _port_bounce._inspect_port(client, site_id, device_id, port_idx)
+        plan = {
+            **info,
+            "site_id": site_id,
+            "device_id": switch["_id"],
+            "seconds": seconds,
+            "dry_run": dry_run,
+        }
+        if dry_run:
+            return plan
+        return await _port_bounce._apply_bounce(client, switch, plan)
 
 
 @write_tool

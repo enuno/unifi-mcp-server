@@ -61,7 +61,23 @@ async def list_protect_arm_profiles(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect arm profiles."""
+    """List the arm profiles stored on the local UniFi Protect console.
+
+    Use when you need a profile ID before changing it or making it current.
+
+    For consoles that use the external Alarm Manager use `list_protect_external_arm_profiles`
+    instead. For one known profile use `get_protect_arm_profile` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of arm profiles in ``data``, with ``count`` for this page and
+    ``totalCount`` for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most arm profiles to return, 1-1000 (default 100)
+        offset: How many arm profiles to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

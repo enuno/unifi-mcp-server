@@ -50,7 +50,23 @@ async def list_protect_speakers(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect speakers."""
+    """List UniFi Protect speakers.
+
+    Use when you need a speaker ID before testing or updating it.
+
+    For one known speaker use `get_protect_speaker` instead. For sirens use
+    `list_protect_sirens` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of speakers in ``data``, with ``count`` for this page and ``totalCount``
+    for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most speakers to return, 1-1000 (default 100)
+        offset: How many speakers to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

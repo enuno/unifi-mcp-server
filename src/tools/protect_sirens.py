@@ -50,7 +50,23 @@ async def list_protect_sirens(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect sirens."""
+    """List UniFi Protect sirens.
+
+    Use when you need a siren ID before playing, testing or stopping it.
+
+    For one known siren use `get_protect_siren` instead. For speakers use
+    `list_protect_speakers` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of sirens in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most sirens to return, 1-1000 (default 100)
+        offset: How many sirens to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

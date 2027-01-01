@@ -50,7 +50,24 @@ async def list_protect_devices(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect devices."""
+    """List UniFi Protect devices from the generic device inventory.
+
+    Use when you want Protect hardware without choosing a type first.
+
+    When you know the type, use its own tool instead, such as `list_protect_cameras` or
+    `list_protect_sensors`. For switches, gateways and access points use `list_devices_by_type`
+    instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of devices in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most devices to return, 1-1000 (default 100)
+        offset: How many devices to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
@@ -196,7 +213,22 @@ async def list_protect_lights(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect lights."""
+    """List UniFi Protect lights, such as floodlights.
+
+    Use when you need a light ID or its current settings.
+
+    For one known light use `get_protect_light` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of lights in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most lights to return, 1-1000 (default 100)
+        offset: How many lights to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
@@ -300,7 +332,22 @@ async def list_protect_sensors(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect sensors."""
+    """List UniFi Protect sensors.
+
+    Use when you need a sensor ID or its current settings.
+
+    For one known sensor use `get_protect_sensor` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of sensors in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most sensors to return, 1-1000 (default 100)
+        offset: How many sensors to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
@@ -412,7 +459,23 @@ async def list_protect_chimes(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect chimes."""
+    """List UniFi Protect chimes, the units that sound when a doorbell rings.
+
+    Use when you need a chime ID or its current settings.
+
+    For one known chime use `get_protect_chime` instead. For sirens use `list_protect_sirens`
+    instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of chimes in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most chimes to return, 1-1000 (default 100)
+        offset: How many chimes to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

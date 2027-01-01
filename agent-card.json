@@ -7583,7 +7583,7 @@
       }
     },
     {
-      "description": "Delete a Dynamic DNS configuration.",
+      "description": "Delete one Dynamic DNS record from a site.\n\nUse when a hostname should no longer follow the WAN address. To change a record use\n`update_dynamic_dns` instead. Local gateway API only.\n\nSide effects: deletes the record from the gateway, which cannot be undone here; recreate\nit with `create_dynamic_dns`. Requires confirm=True. dry_run=True only names the record.\n\nReturns the deleted record ID, or the preview.",
       "examples": [
         {
           "arguments": {
@@ -7607,7 +7607,8 @@
                 "type": "string"
               }
             ],
-            "default": false
+            "default": false,
+            "description": "Must be True to delete (default False)"
           },
           "controller": {
             "anyOf": [
@@ -7630,12 +7631,15 @@
                 "type": "string"
               }
             ],
-            "default": false
+            "default": false,
+            "description": "Preview without deleting (default False)"
           },
           "dynamic_dns_id": {
+            "description": "Record ID from `list_dynamic_dns`",
             "type": "string"
           },
           "site_id": {
+            "description": "Site identifier, for example ``default``",
             "type": "string"
           }
         },
@@ -19169,7 +19173,7 @@
       }
     },
     {
-      "description": "List UniFi Protect alarm hubs.",
+      "description": "List UniFi Protect alarm hubs.\n\nUse when you need an alarm hub ID before updating it or triggering an output.\n\nFor one known hub use `get_protect_alarm_hub` instead. For relays use `list_protect_relays`\ninstead.\n\nSide effects: none (read-only).\n\nReturns one page of alarm hubs in ``data``, with ``count`` for this page and ``totalCount``\nfor all of them.",
       "examples": [
         {
           "arguments": {
@@ -19202,7 +19206,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most alarm hubs to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19213,7 +19218,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many alarm hubs to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19225,7 +19231,7 @@
       }
     },
     {
-      "description": "List UniFi Protect arm profiles.",
+      "description": "List the arm profiles stored on the local UniFi Protect console.\n\nUse when you need a profile ID before changing it or making it current.\n\nFor consoles that use the external Alarm Manager use `list_protect_external_arm_profiles`\ninstead. For one known profile use `get_protect_arm_profile` instead.\n\nSide effects: none (read-only).\n\nReturns one page of arm profiles in ``data``, with ``count`` for this page and\n``totalCount`` for all of them.",
       "examples": [
         {
           "arguments": {
@@ -19258,7 +19264,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most arm profiles to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19269,7 +19276,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many arm profiles to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19281,7 +19289,7 @@
       }
     },
     {
-      "description": "List UniFi Protect bridges.",
+      "description": "List UniFi Protect bridges, which connect Protect accessories to the console.\n\nUse when you need a bridge ID or its current settings.\n\nFor one known bridge use `get_protect_bridge` instead.\n\nSide effects: none (read-only).\n\nReturns one page of bridges in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -19314,7 +19322,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most bridges to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19325,7 +19334,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many bridges to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19337,7 +19347,7 @@
       }
     },
     {
-      "description": "List UniFi Protect cameras.",
+      "description": "List UniFi Protect cameras.\n\nUse when you need a camera ID or an overview of the cameras on the console.\n\nFor one known camera use `get_protect_camera` instead. For other Protect hardware use\n`list_protect_devices` instead.\n\nSide effects: none (read-only).\n\nReturns one page of cameras in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -19370,7 +19380,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most cameras to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19381,7 +19392,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many cameras to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19393,7 +19405,7 @@
       }
     },
     {
-      "description": "List UniFi Protect chimes.",
+      "description": "List UniFi Protect chimes, the units that sound when a doorbell rings.\n\nUse when you need a chime ID or its current settings.\n\nFor one known chime use `get_protect_chime` instead. For sirens use `list_protect_sirens`\ninstead.\n\nSide effects: none (read-only).\n\nReturns one page of chimes in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -19426,7 +19438,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most chimes to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19437,7 +19450,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many chimes to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19505,7 +19519,7 @@
       }
     },
     {
-      "description": "List UniFi Protect devices.",
+      "description": "List UniFi Protect devices from the generic device inventory.\n\nUse when you want Protect hardware without choosing a type first.\n\nWhen you know the type, use its own tool instead, such as `list_protect_cameras` or\n`list_protect_sensors`. For switches, gateways and access points use `list_devices_by_type`\ninstead.\n\nSide effects: none (read-only).\n\nReturns one page of devices in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -19538,7 +19552,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most devices to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19549,7 +19564,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many devices to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19561,7 +19577,7 @@
       }
     },
     {
-      "description": "Get Protect event messages.",
+      "description": "List event messages from the UniFi Protect event subscription route.\n\nUse when you want Protect event messages, such as detections.\n\nFor device changes use `list_protect_device_updates` instead. For a timed live sample over\nWebSocket use `list_protect_model_updates` instead. For network events use `list_events`\ninstead.\n\nSide effects: opens the Protect event subscription route; changes nothing on the console.\n\nReturns one page of event messages in ``data``, with ``count`` for this page and\n``totalCount`` for all of them.",
       "examples": [
         {
           "arguments": {
@@ -19594,7 +19610,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most event messages to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19605,7 +19622,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many event messages to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19675,7 +19693,7 @@
       }
     },
     {
-      "description": "List UniFi Protect key fobs.",
+      "description": "List UniFi Protect key fobs.\n\nUse when you need a fob ID or its current settings.\n\nFor one known fob use `get_protect_fob` instead.\n\nSide effects: none (read-only).\n\nReturns one page of key fobs in ``data``, with ``count`` for this page and ``totalCount``\nfor all of them.",
       "examples": [
         {
           "arguments": {
@@ -19708,7 +19726,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most key fobs to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19719,7 +19738,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many key fobs to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19731,7 +19751,7 @@
       }
     },
     {
-      "description": "List UniFi Protect lights.",
+      "description": "List UniFi Protect lights, such as floodlights.\n\nUse when you need a light ID or its current settings.\n\nFor one known light use `get_protect_light` instead.\n\nSide effects: none (read-only).\n\nReturns one page of lights in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -19764,7 +19784,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most lights to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19775,7 +19796,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many lights to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -19843,7 +19865,7 @@
       }
     },
     {
-      "description": "List Protect live views.",
+      "description": "List UniFi Protect live views, the saved camera layouts.\n\nUse when you need a live view ID, for example to assign it to a viewer.\n\nFor one known live view use `get_protect_live_view` instead. For the screens that show them\nuse `list_protect_viewers` instead.\n\nSide effects: none (read-only).\n\nReturns one page of live views in ``data``, with ``count`` for this page and ``totalCount``\nfor all of them.",
       "examples": [
         {
           "arguments": {
@@ -19876,7 +19898,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most live views to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -19887,7 +19910,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many live views to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -20013,7 +20037,7 @@
       }
     },
     {
-      "description": "List UniFi Protect relays.",
+      "description": "List UniFi Protect relays and their outputs.\n\nUse when you need a relay ID before updating it or activating an output.\n\nFor one known relay use `get_protect_relay` instead. For alarm hub outputs use\n`list_protect_alarm_hubs` instead.\n\nSide effects: none (read-only).\n\nReturns one page of relays in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -20046,7 +20070,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most relays to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -20057,7 +20082,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many relays to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -20069,7 +20095,7 @@
       }
     },
     {
-      "description": "List UniFi Protect sensors.",
+      "description": "List UniFi Protect sensors.\n\nUse when you need a sensor ID or its current settings.\n\nFor one known sensor use `get_protect_sensor` instead.\n\nSide effects: none (read-only).\n\nReturns one page of sensors in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -20102,7 +20128,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most sensors to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -20113,7 +20140,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many sensors to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -20125,7 +20153,7 @@
       }
     },
     {
-      "description": "List UniFi Protect sirens.",
+      "description": "List UniFi Protect sirens.\n\nUse when you need a siren ID before playing, testing or stopping it.\n\nFor one known siren use `get_protect_siren` instead. For speakers use\n`list_protect_speakers` instead.\n\nSide effects: none (read-only).\n\nReturns one page of sirens in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -20158,7 +20186,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most sirens to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -20169,7 +20198,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many sirens to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -20181,7 +20211,7 @@
       }
     },
     {
-      "description": "List UniFi Protect speakers.",
+      "description": "List UniFi Protect speakers.\n\nUse when you need a speaker ID before testing or updating it.\n\nFor one known speaker use `get_protect_speaker` instead. For sirens use\n`list_protect_sirens` instead.\n\nSide effects: none (read-only).\n\nReturns one page of speakers in ``data``, with ``count`` for this page and ``totalCount``\nfor all of them.",
       "examples": [
         {
           "arguments": {
@@ -20214,7 +20244,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most speakers to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -20225,7 +20256,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many speakers to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -20237,7 +20269,7 @@
       }
     },
     {
-      "description": "List UniFi Identity (ULP) users.",
+      "description": "List the UniFi Identity (ULP) users that Protect knows about.\n\nUse when you need an Identity user ID, for example to relate a credential to a person.\n\nFor Protect accounts use `list_protect_users` instead. For one known user use\n`get_protect_ulp_user` instead.\n\nSide effects: none (read-only).\n\nReturns one page of Identity users in ``data``, with ``count`` for this page and\n``totalCount`` for all of them.",
       "examples": [
         {
           "arguments": {
@@ -20270,7 +20302,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most Identity users to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -20281,7 +20314,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many Identity users to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -20293,7 +20327,7 @@
       }
     },
     {
-      "description": "List UniFi Protect users.",
+      "description": "List the user accounts known to UniFi Protect.\n\nUse when you need a Protect user ID or want to review who has an account.\n\nFor UniFi Identity users use `list_protect_ulp_users` instead. For one known user use\n`get_protect_user` instead.\n\nSide effects: none (read-only).\n\nReturns one page of users in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -20326,7 +20360,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most users to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -20337,7 +20372,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many users to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -20349,7 +20385,7 @@
       }
     },
     {
-      "description": "List Protect viewers.",
+      "description": "List UniFi Protect viewers, the devices that show live views on a screen.\n\nUse when you need a viewer ID, or want to see which live view each viewer shows.\n\nFor one known viewer use `get_protect_viewer` instead. For the camera layouts themselves use\n`list_protect_live_views` instead.\n\nSide effects: none (read-only).\n\nReturns one page of viewers in ``data``, with ``count`` for this page and ``totalCount`` for\nall of them.",
       "examples": [
         {
           "arguments": {
@@ -20382,7 +20418,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Most viewers to return, 1-1000 (default 100)"
           },
           "offset": {
             "anyOf": [
@@ -20393,7 +20430,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "How many viewers to skip (default 0). For page two with limit=50, use 50"
           }
         },
         "type": "object"
@@ -25929,7 +25967,7 @@
       }
     },
     {
-      "description": "Update a Dynamic DNS configuration.",
+      "description": "Update one Dynamic DNS record on a site.\n\nUse when a hostname, provider, interface or credential of an existing record changes.\nOnly the fields you pass are sent. To add a record use `create_dynamic_dns` instead; to\nfind the record ID use `list_dynamic_dns`. Local gateway API only.\n\nSide effects: changes the gateway configuration, and a wrong value can stop the hostname\nfrom following the WAN address. Requires confirm=True. dry_run=True returns the payload\nwith the password redacted and sends nothing.\n\nReturns the updated record with the password redacted, or the preview.",
       "examples": [
         {
           "arguments": {
@@ -25953,7 +25991,8 @@
                 "type": "string"
               }
             ],
-            "default": false
+            "default": false,
+            "description": "Must be True to apply the change (default False)"
           },
           "controller": {
             "anyOf": [
@@ -25976,7 +26015,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Protocol or label for a custom service"
           },
           "dry_run": {
             "anyOf": [
@@ -25987,9 +26027,11 @@
                 "type": "string"
               }
             ],
-            "default": false
+            "default": false,
+            "description": "Preview without applying (default False)"
           },
           "dynamic_dns_id": {
+            "description": "Record ID from `list_dynamic_dns`",
             "type": "string"
           },
           "host_name": {
@@ -26001,7 +26043,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "New hostname, for example ``home.example.com``"
           },
           "interface": {
             "anyOf": [
@@ -26012,7 +26055,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "WAN interface identifier, commonly ``wan``"
           },
           "login": {
             "anyOf": [
@@ -26023,7 +26067,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Provider username"
           },
           "options": {
             "anyOf": [
@@ -26037,7 +26082,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Provider-specific options. Replaces the stored list"
           },
           "password": {
             "anyOf": [
@@ -26048,7 +26094,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Provider password or token. Never returned"
           },
           "server": {
             "anyOf": [
@@ -26059,7 +26106,8 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Provider server for a custom service"
           },
           "service": {
             "anyOf": [
@@ -26070,9 +26118,11 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Provider name. Use ``custom`` with custom_service, server and options"
           },
           "site_id": {
+            "description": "Site identifier, for example ``default``",
             "type": "string"
           }
         },

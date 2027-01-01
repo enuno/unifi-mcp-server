@@ -137,5 +137,19 @@ def register_discovery(
 
         @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True))
         async def call_write_tool(name: str, arguments: dict[str, Any]) -> ToolResult:
-            """Call a write or destructive tool. Check confirmation and preview gates first."""
+            """Call one write or destructive tool from the catalog by name.
+
+            Use when `search_tools` reports the tool as mutating. For read-tier tools use
+            `call_read_tool` instead. Read `describe_tool` first for the arguments.
+
+            Side effects: changes whatever the named tool changes, including live network
+            configuration. Most of these tools need confirm=True inside ``arguments``, and
+            many accept dry_run=True for a preview.
+
+            Returns the named tool's own result.
+
+            Args:
+                name: Exact tool name from `search_tools`, for example ``restart_device``
+                arguments: The named tool's arguments, as shown by `describe_tool`
+            """
             return await dispatch(name, arguments, {"write", "destructive"})

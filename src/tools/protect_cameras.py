@@ -53,7 +53,23 @@ async def list_protect_cameras(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect cameras."""
+    """List UniFi Protect cameras.
+
+    Use when you need a camera ID or an overview of the cameras on the console.
+
+    For one known camera use `get_protect_camera` instead. For other Protect hardware use
+    `list_protect_devices` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of cameras in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most cameras to return, 1-1000 (default 100)
+        offset: How many cameras to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

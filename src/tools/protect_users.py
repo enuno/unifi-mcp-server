@@ -43,7 +43,23 @@ async def list_protect_users(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect users."""
+    """List the user accounts known to UniFi Protect.
+
+    Use when you need a Protect user ID or want to review who has an account.
+
+    For UniFi Identity users use `list_protect_ulp_users` instead. For one known user use
+    `get_protect_user` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of users in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most users to return, 1-1000 (default 100)
+        offset: How many users to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
@@ -90,7 +106,23 @@ async def list_protect_ulp_users(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Identity (ULP) users."""
+    """List the UniFi Identity (ULP) users that Protect knows about.
+
+    Use when you need an Identity user ID, for example to relate a credential to a person.
+
+    For Protect accounts use `list_protect_users` instead. For one known user use
+    `get_protect_ulp_user` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of Identity users in ``data``, with ``count`` for this page and
+    ``totalCount`` for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most Identity users to return, 1-1000 (default 100)
+        offset: How many Identity users to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

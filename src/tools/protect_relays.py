@@ -57,7 +57,23 @@ async def list_protect_relays(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect relays."""
+    """List UniFi Protect relays and their outputs.
+
+    Use when you need a relay ID before updating it or activating an output.
+
+    For one known relay use `get_protect_relay` instead. For alarm hub outputs use
+    `list_protect_alarm_hubs` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of relays in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most relays to return, 1-1000 (default 100)
+        offset: How many relays to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

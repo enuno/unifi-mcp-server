@@ -44,7 +44,22 @@ async def list_protect_fobs(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect key fobs."""
+    """List UniFi Protect key fobs.
+
+    Use when you need a fob ID or its current settings.
+
+    For one known fob use `get_protect_fob` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of key fobs in ``data``, with ``count`` for this page and ``totalCount``
+    for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most key fobs to return, 1-1000 (default 100)
+        offset: How many key fobs to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

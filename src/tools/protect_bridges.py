@@ -44,7 +44,22 @@ async def list_protect_bridges(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect bridges."""
+    """List UniFi Protect bridges, which connect Protect accessories to the console.
+
+    Use when you need a bridge ID or its current settings.
+
+    For one known bridge use `get_protect_bridge` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of bridges in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most bridges to return, 1-1000 (default 100)
+        offset: How many bridges to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

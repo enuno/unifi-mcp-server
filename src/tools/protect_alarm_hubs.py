@@ -57,7 +57,23 @@ async def list_protect_alarm_hubs(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect alarm hubs."""
+    """List UniFi Protect alarm hubs.
+
+    Use when you need an alarm hub ID before updating it or triggering an output.
+
+    For one known hub use `get_protect_alarm_hub` instead. For relays use `list_protect_relays`
+    instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of alarm hubs in ``data``, with ``count`` for this page and ``totalCount``
+    for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most alarm hubs to return, 1-1000 (default 100)
+        offset: How many alarm hubs to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

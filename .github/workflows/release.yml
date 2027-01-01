@@ -30,9 +30,15 @@ jobs:
             exit 1
           fi
           python3 - <<'PY'
-          import json, os, pathlib
+          import json, os, pathlib, tomllib
           manifest = json.loads(pathlib.Path("server.json").read_text())
           version = os.environ["GITHUB_REF_NAME"][1:]
+          # Earlier PyPI distributions lack the MCP Registry ownership marker.
+          if tuple(map(int, version.split("."))) <= (0, 17, 0):
+              raise SystemExit("MCP Registry publication requires a release newer than 0.17.0")
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]
+          if project["version"] != version:
+              raise SystemExit("pyproject.toml version must match the release tag")
           if manifest["version"] != version or [p["version"] for p in manifest["packages"]] != [version]:
               raise SystemExit("MCP server and package versions must match the release tag")
           PY
@@ -152,20 +158,6 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract version from tag
-        id: meta
-        run: |
-          if [[ "${{ github.ref }}" =~ ^refs/tags/(.*)$ ]]; then
-            VERSION="${BASH_REMATCH[1]}"
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            VERSION="${{ github.event.inputs.version }}"
-          else
-            VERSION="latest"
-          fi
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
-          echo "image_tag=${VERSION#v}" >> $GITHUB_OUTPUT
-          echo "Version: ${VERSION}"
 
       - name: Extract metadata for Docker
         id: docker-meta
@@ -292,15 +284,8 @@ jobs:
       - name: Extract version
         id: version
         run: |
-          if [[ "${{ github.ref }}" =~ ^refs/tags/(.*)$ ]]; then
-            VERSION="${BASH_REMATCH[1]}"
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            VERSION="${{ github.event.inputs.version }}"
-          else
-            VERSION="latest"
-          fi
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
-          echo "image_tag=${VERSION#v}" >> $GITHUB_OUTPUT
+          echo "version=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Generate changelog
         id: changelog
@@ -376,14 +361,8 @@ jobs:
       - name: Extract version
         id: version
         run: |
-          if [[ "${{ github.ref }}" =~ ^refs/tags/(.*)$ ]]; then
-            VERSION="${BASH_REMATCH[1]}"
-          else
-            VERSION="latest"
-          fi
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
-          echo "image_tag=${VERSION#v}" >> $GITHUB_OUTPUT
-          echo "version_number=${VERSION#v}" >> $GITHUB_OUTPUT
+          echo "version=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Generate announcement content
         id: announcement

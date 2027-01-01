@@ -6,6 +6,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -27,6 +28,7 @@ def test_registry_advertises_installable_python_release():
 
 def test_release_publishes_after_pypi_with_scoped_oidc():
     jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+    assert "workflow_dispatch" not in (ROOT / ".github/workflows/release.yml").read_text()
     assert "publish-mcp" in jobs
     job = jobs["publish-mcp"]
     assert job["needs"] == "publish-pypi"
@@ -37,12 +39,36 @@ def test_release_publishes_after_pypi_with_scoped_oidc():
     assert "publish-mcp" in jobs["notify"]["needs"]
 
 
-def test_tag_must_match_manifest_before_publication():
+@pytest.mark.parametrize(
+    "tag, project, server, package, error",
+    [
+        ("v0.16.9", "0.16.9", "0.16.9", "0.16.9", "newer than 0.17.0"),
+        ("v0.17.0", "0.17.0", "0.17.0", "0.17.0", "newer than 0.17.0"),
+        ("v0.17.1", "0.17.1", "0.17.1", "0.17.1", None),
+        ("v0.17.1", "0.17.2", "0.17.1", "0.17.1", "pyproject.toml version must match"),
+        ("v0.17.1", "0.17.1", "0.17.2", "0.17.1", "MCP server and package versions"),
+        ("v0.17.1", "0.17.1", "0.17.1", "0.17.2", "MCP server and package versions"),
+        ("v1.2.3-rc1", "1.2.3-rc1", "1.2.3-rc1", "1.2.3-rc1", "Invalid version tag format"),
+    ],
+)
+def test_tag_must_match_manifest_before_publication(tmp_path, tag, project, server, package, error):
     jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+    assert jobs["build-and-test"]["needs"] == "validate"
     step = next(s for s in jobs["validate"]["steps"] if s.get("name") == "Validate version tag")
-    version = json.loads((ROOT / "server.json").read_text())["version"]
-    for tag, valid in [(f"v{version}", True), ("v0.0.0", False), ("v1.2.3-rc1", False)]:
-        result = subprocess.run(
-            ["bash", "-ec", step["run"]], cwd=ROOT, env={**os.environ, "GITHUB_REF_NAME": tag}
-        )
-        assert (result.returncode == 0) is valid
+    manifest = json.loads((ROOT / "server.json").read_text())
+    manifest["version"] = server
+    manifest["packages"][0]["version"] = package
+    (tmp_path / "server.json").write_text(json.dumps(manifest))
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{project}"\n')
+    result = subprocess.run(
+        ["bash", "-ec", step["run"]],
+        cwd=tmp_path,
+        env={**os.environ, "GITHUB_REF_NAME": tag},
+        capture_output=True,
+        text=True,
+    )
+    if error is None:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0
+        assert error in result.stdout + result.stderr

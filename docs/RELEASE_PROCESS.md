@@ -10,7 +10,7 @@ Releases are published through GitHub Actions with optional manual steps for pac
 
 ### Prepare the release PR
 
-Update the package version, runtime version, lockfile, npm wrapper, MCP and
+Update the package version, runtime version, lockfile, MCP and
 plugin manifests, and Helm `appVersion`. Increment the chart version separately.
 Move unreleased notes into a dated section and update the comparison links,
 README, documentation homepage and pinned install examples. From the repo root:
@@ -32,8 +32,9 @@ checklist below, and merge the reviewed PR before tagging the approved commit.
 Create and push a semantic version tag for the version you are shipping:
 
 ```bash
-git tag -a v0.17.0 "${APPROVED_SHA:?Set the reviewed merge commit}" -m "Release v0.17.0"
-git push origin refs/tags/v0.17.0
+tag="v${VERSION:?Set the reviewed package version without v}"
+git tag -a "$tag" "${APPROVED_SHA:?Set the reviewed merge commit}" -m "Release $tag"
+git push origin "refs/tags/$tag"
 ```
 
 Tagging rules:
@@ -73,24 +74,8 @@ the secret after verifying the new publisher claims.
 
 ```bash
 docker pull ghcr.io/enuno/unifi-mcp-server:latest
-docker pull ghcr.io/enuno/unifi-mcp-server:0.17.0        # semver tags have no leading v
-docker pull ghcr.io/enuno/unifi-mcp-server:0.17.0-fleet  # with the fleet extras (amd64, arm64)
-```
-
-#### npm (metadata wrapper)
-
-```bash
-# Ensure package.json is up to date
-cat package.json
-
-# Login to npm (if not already)
-npm login
-
-# Publish package
-npm publish --access public
-
-# Verify publication
-npm view unifi-mcp-server
+docker pull ghcr.io/enuno/unifi-mcp-server:${VERSION:?Set the package version}        # semver tags have no leading v
+docker pull ghcr.io/enuno/unifi-mcp-server:${VERSION:?Set the package version}-fleet  # with the fleet extras (amd64, arm64)
 ```
 
 #### MCP Registry
@@ -99,7 +84,10 @@ The release workflow publishes `server.json` after PyPI succeeds, independently
 of Docker. The npm metadata wrapper is not required. Set both manifest versions
 to the Python package version without `v`. Keep the `mcp-name:` comment in
 `README.md`: the Registry checks ownership in the **published** PyPI description.
-The 0.17.0 distribution predates this marker; use a new version, not a retag.
+PyPI distributions through 0.17.0 lack this marker, so `validate` rejects tags
+at or below `v0.17.0` before any build or publication. Never retag 0.17.0.
+Keep consumer pins and manifests aligned with the published version until the
+release PR bumps them together with `pyproject.toml` to 0.17.1 or later.
 
 The pinned `mcp-publisher` uses GitHub Actions OIDC, not a stored token. After
 publication, check the exact version and the `pypi` package in the response:

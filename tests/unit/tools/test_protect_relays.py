@@ -53,9 +53,7 @@ async def test_list_protect_relays_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_relays.ProtectClient", return_value=mock_client):
         result = await list_protect_relays(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/relays", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/relays")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "relay-1"
 

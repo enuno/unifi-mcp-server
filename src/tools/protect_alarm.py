@@ -66,7 +66,7 @@ async def list_protect_arm_profiles(
     Use when you need a profile ID before changing it or making it current.
 
     For consoles that use the external Alarm Manager use `list_protect_external_arm_profiles`
-    instead. For one known profile use `get_protect_arm_profile` instead.
+    instead.
 
     Side effects: none (read-only).
 
@@ -83,22 +83,19 @@ async def list_protect_arm_profiles(
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("arm-profiles"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("arm-profiles"))
 
     data = _extract_collection(response)
-    profiles = [ProtectArmProfile.model_validate(item).model_dump(by_alias=True) for item in data]
-    total_count = response.get("totalCount", len(data)) if isinstance(response, dict) else len(data)
-    count = response.get("count", len(data)) if isinstance(response, dict) else len(data)
+    page = data[final_offset : final_offset + final_limit]
+    profiles = [ProtectArmProfile.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(profiles)} Protect arm profiles"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(profiles),
+        "totalCount": len(data),
         "data": profiles,
     }
 

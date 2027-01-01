@@ -139,8 +139,10 @@ def register_discovery(
         async def call_write_tool(name: str, arguments: dict[str, Any]) -> ToolResult:
             """Call one write or destructive tool from the catalog by name.
 
-            Use when `search_tools` reports the tool as mutating. For read-tier tools use
-            `call_read_tool` instead. Read `describe_tool` first for the arguments.
+            Use when `search_tools` reports the tier as ``write`` or ``destructive``. For
+            read-tier tools use `call_read_tool` instead. Tools marked ``direct_only`` are
+            refused here and need ``UNIFI_TOOL_MODE=direct``. Read `describe_tool` first for
+            the arguments.
 
             Side effects: changes whatever the named tool changes, including live network
             configuration. Most of these tools need confirm=True inside ``arguments``, and

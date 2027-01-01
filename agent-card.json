@@ -2616,7 +2616,7 @@
       }
     },
     {
-      "description": "Compare performance metrics across all sites.\n\nRanks sites by performance. For combined totals use `get_cross_site_statistics` instead.\nTo compare which sites exist on each controller use `fleet_compare_sites` instead.\n\nCombines reported WAN uptime and ISP metrics with device availability.\nIssue entries are reported separately and may not be active now.",
+      "description": "Compare performance metrics across all sites.\n\nRanks sites by performance. For combined totals use `get_cross_site_statistics` instead.\nTo compare which sites exist on each controller, when a fleet database is configured,\nuse `fleet_compare_sites` instead.\n\nCombines reported WAN uptime and ISP metrics with device availability.\nIssue entries are reported separately and may not be active now.",
       "examples": [
         {
           "arguments": {
@@ -14072,7 +14072,7 @@
       }
     },
     {
-      "description": "Get device availability and reported site statistics.\n\nFor WAN latency and bandwidth use `get_internet_health` instead. To check controllers in\na fleet use `fleet_health` instead.\n\nStatus reflects online device counts only. Reported internet issue entries\ndo not establish that an issue is active now.",
+      "description": "Get device availability and reported site statistics.\n\nFor WAN latency and bandwidth use `get_internet_health` instead. To check controllers in\na fleet, when a fleet database is configured, use `fleet_health` instead.\n\nStatus reflects online device counts only. Reported internet issue entries\ndo not establish that an issue is active now.",
       "examples": [
         {
           "arguments": {
@@ -15371,7 +15371,7 @@
       }
     },
     {
-      "description": "Health check endpoint to verify server is running.\n\nThis does not contact a controller. For controller health use `fleet_health` or\n`get_site_health_summary` instead.\n\nReturns:\n    Status information",
+      "description": "Health check endpoint to verify server is running.\n\nThis does not contact a controller. For controller health use `fleet_health` (needs a\nfleet database) or\n`get_site_health_summary` instead.\n\nReturns:\n    Status information",
       "examples": [
         {
           "arguments": {},
@@ -19231,7 +19231,7 @@
       }
     },
     {
-      "description": "List the arm profiles stored on the local UniFi Protect console.\n\nUse when you need a profile ID before changing it or making it current.\n\nFor consoles that use the external Alarm Manager use `list_protect_external_arm_profiles`\ninstead. For one known profile use `get_protect_arm_profile` instead.\n\nSide effects: none (read-only).\n\nReturns one page of arm profiles in ``data``, with ``count`` for this page and\n``totalCount`` for all of them.",
+      "description": "List the arm profiles stored on the local UniFi Protect console.\n\nUse when you need a profile ID before changing it or making it current.\n\nFor consoles that use the external Alarm Manager use `list_protect_external_arm_profiles`\ninstead.\n\nSide effects: none (read-only).\n\nReturns one page of arm profiles in ``data``, with ``count`` for this page and\n``totalCount`` for all of them.",
       "examples": [
         {
           "arguments": {
@@ -20748,7 +20748,7 @@
       }
     },
     {
-      "description": "List all accessible sites.\n\nLists the sites of one controller. For Site Manager statistics use\n`list_all_sites_aggregated` instead. For every controller in a fleet use `fleet_sites`\ninstead.",
+      "description": "List all accessible sites.\n\nLists the sites of one controller. For Site Manager statistics use\n`list_all_sites_aggregated` instead. For every controller in a fleet, when a fleet\ndatabase is configured, use `fleet_sites`\ninstead.",
       "examples": [
         {
           "arguments": {

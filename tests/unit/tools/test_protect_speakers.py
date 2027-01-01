@@ -54,9 +54,7 @@ async def test_list_protect_speakers_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_speakers.ProtectClient", return_value=mock_client):
         result = await list_protect_speakers(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/speakers", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/speakers")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "speaker-1"
 

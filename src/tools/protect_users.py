@@ -65,22 +65,19 @@ async def list_protect_users(
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("users"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("users"))
 
     data = _extract_collection(response)
-    users = [ProtectUser.model_validate(item).model_dump(by_alias=True) for item in data]
-    total_count = response.get("totalCount", len(data)) if isinstance(response, dict) else len(data)
-    count = response.get("count", len(data)) if isinstance(response, dict) else len(data)
+    page = data[final_offset : final_offset + final_limit]
+    users = [ProtectUser.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(users)} Protect users"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(users),
+        "totalCount": len(data),
         "data": users,
     }
 
@@ -128,22 +125,19 @@ async def list_protect_ulp_users(
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("ulp-users"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("ulp-users"))
 
     data = _extract_collection(response)
-    users = [ProtectUlpUser.model_validate(item).model_dump(by_alias=True) for item in data]
-    total_count = response.get("totalCount", len(data)) if isinstance(response, dict) else len(data)
-    count = response.get("count", len(data)) if isinstance(response, dict) else len(data)
+    page = data[final_offset : final_offset + final_limit]
+    users = [ProtectUlpUser.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(users)} Protect ULP users"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(users),
+        "totalCount": len(data),
         "data": users,
     }
 

@@ -52,9 +52,7 @@ async def test_list_protect_bridges_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_bridges.ProtectClient", return_value=mock_client):
         result = await list_protect_bridges(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/bridges", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/bridges")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "bridge-1"
 

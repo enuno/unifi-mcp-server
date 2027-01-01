@@ -27,6 +27,19 @@ def test_export(tmp_path):
     assert rows == sorted(rows, key=lambda r: (r["score"], r["name"]))
 
 
+def test_unregistered_tool_fails(monkeypatch):
+    import pytest
+
+    from scripts import audit_tool_definitions as tool_audit
+
+    expected = tool_audit.expected_tools()
+    assert "list_firewall_policies" in expected
+    assert "get_zbf_matrix" not in expected
+    monkeypatch.setattr(tool_audit, "expected_tools", lambda: expected | {"get_lost_tool"})
+    with pytest.raises(RuntimeError, match="get_lost_tool"):
+        tool_audit.registry()
+
+
 def test_rules():
     from scripts.audit_tool_definitions import audit
 

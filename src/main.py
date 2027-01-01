@@ -947,7 +947,8 @@ if settings.api_type == APIType.LOCAL:
 async def health_check() -> dict[str, str]:
     """Health check endpoint to verify server is running.
 
-    This does not contact a controller. For controller health use `fleet_health` or
+    This does not contact a controller. For controller health use `fleet_health` (needs a
+    fleet database) or
     `get_site_health_summary` instead.
 
     Returns:

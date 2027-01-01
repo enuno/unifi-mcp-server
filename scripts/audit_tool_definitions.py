@@ -75,6 +75,14 @@ def collect(configuration):
     return {"rows": rows, "duplicates": sorted(n for n, count in counts.items() if count > 1)}
 
 
+def expected_tools():
+    """Name every tool the server must register."""
+    snapshot = json.loads((ROOT / "tests/unit/fleet/tool_tiers.json").read_text())
+    # Stubs for endpoints that do not exist. src/main.py leaves them out on purpose.
+    stubs = re.findall(r"^async def (\w+)", (ROOT / "src/tools/zbf_matrix.py").read_text(), re.M)
+    return set(snapshot) - set(stubs)
+
+
 def registry():
     """Merge every configuration. Settings bind at import, so each gets its own process."""
     # Keep the caller's controller settings and .env out of the inventory.
@@ -89,13 +97,17 @@ def registry():
                 cwd=directory,
                 env=env,
                 check=True,
-                stderr=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
             )
             found = json.loads(output.read_text())
             for row in found["rows"]:
                 rows.setdefault(row["name"], row)
             duplicates.update(f"duplicate:{name}" for name in found["duplicates"])
+    # The tier table is filled by registration, so it cannot reveal a module that
+    # was never registered. The reviewed tier snapshot can.
+    missing = expected_tools() - set(rows)
+    if missing:
+        raise RuntimeError(f"Tools missing from the registry: {sorted(missing)}")
     return list(rows.values()), duplicates
 
 

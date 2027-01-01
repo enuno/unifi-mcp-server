@@ -50,24 +50,21 @@ async def list_protect_link_stations(
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("link-stations"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("link-stations"))
 
     data = _extract_collection(response)
+    page = data[final_offset : final_offset + final_limit]
     link_stations = [
-        ProtectLinkStation.model_validate(item).model_dump(by_alias=True) for item in data
+        ProtectLinkStation.model_validate(item).model_dump(by_alias=True) for item in page
     ]
-    total_count = response.get("totalCount", len(data)) if isinstance(response, dict) else len(data)
-    count = response.get("count", len(data)) if isinstance(response, dict) else len(data)
     logger.info(sanitize_log_message(f"Listed {len(link_stations)} Protect link stations"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(link_stations),
+        "totalCount": len(data),
         "data": link_stations,
     }
 

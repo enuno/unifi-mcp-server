@@ -117,7 +117,7 @@ async def get_site_health_summary(
     """Get device availability and reported site statistics.
 
     For WAN latency and bandwidth use `get_internet_health` instead. To check controllers in
-    a fleet use `fleet_health` instead.
+    a fleet, when a fleet database is configured, use `fleet_health` instead.
 
     Status reflects online device counts only. Reported internet issue entries
     do not establish that an issue is active now.
@@ -330,7 +330,8 @@ async def compare_site_performance(settings: Settings) -> dict[str, Any]:
     """Compare performance metrics across all sites.
 
     Ranks sites by performance. For combined totals use `get_cross_site_statistics` instead.
-    To compare which sites exist on each controller use `fleet_compare_sites` instead.
+    To compare which sites exist on each controller, when a fleet database is configured,
+    use `fleet_compare_sites` instead.
 
     Combines reported WAN uptime and ISP metrics with device availability.
     Issue entries are reported separately and may not be active now.

@@ -48,9 +48,7 @@ async def test_list_protect_fobs_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_fobs.ProtectClient", return_value=mock_client):
         result = await list_protect_fobs(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/fobs", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/fobs")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "fob-1"
 

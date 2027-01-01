@@ -56,9 +56,7 @@ async def test_list_protect_sirens_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_sirens.ProtectClient", return_value=mock_client):
         result = await list_protect_sirens(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/sirens", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/sirens")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "siren-1"
 

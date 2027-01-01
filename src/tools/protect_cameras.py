@@ -75,30 +75,25 @@ async def list_protect_cameras(
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("cameras"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("cameras"))
 
     if isinstance(response, list):
         data = response
-        count = len(data)
-        total_count = count
     elif isinstance(response, dict):
         data = response.get("data", [])
-        count = response.get("count", len(data))
-        total_count = response.get("totalCount", len(data))
     else:
         raise ValueError(f"Unexpected Protect inventory response type: {type(response).__name__}")
 
-    cameras = [ProtectCamera.model_validate(item).model_dump(by_alias=True) for item in data]
+    page = data[final_offset : final_offset + final_limit]
+    cameras = [ProtectCamera.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(cameras)} Protect cameras"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(cameras),
+        "totalCount": len(data),
         "data": cameras,
     }
 

@@ -23,12 +23,12 @@
 
 An MCP server that exposes UniFi Network, UniFi Protect and the UniFi cloud APIs (Site Manager, Mobility, InnerSpace, Carrier Fabric) as MCP tools, so AI agents can read and change UniFi infrastructure through one standard interface. It runs against one controller or, in fleet mode, many.
 
-**Current release: 0.16.0.** See the [release notes](CHANGELOG.md#0160---2026-12-27).
+**Current release: 0.17.0.** See the [release notes](CHANGELOG.md#0170---2027-01-01).
 
-Clients can now [search for tools on demand](#tool-profiles-and-safety-controls)
-with `UNIFI_TOOL_MODE=discovery`. Direct listing remains the default.
-Discovery and A2A validate arguments against each tool’s schema. This release
-also restores missing CPU, memory and live access point radio readings.
+Manage static routes, gateway IPv6 settings and update schedules in local mode.
+Use `bounce_device_port` to interrupt an edge link without requesting a PoE cycle.
+If you use `get_site_inventory`, review the corrected counts, changed
+`device_types` keys and removed placeholder fields before upgrading.
 
   [![UniFi MCP Server MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/enuno/unifi-mcp-server/badges/card.svg)](https://glama.ai/mcp/servers/enuno/unifi-mcp-server)
 

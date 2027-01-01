@@ -1,7 +1,7 @@
 # UniFi MCP Server - Disaster Recovery Guide
 
-**Last Updated**: 2026-12-27
-**Version**: 0.16.0
+**Last Updated**: 2027-01-01
+**Version**: 0.17.0
 
 This guide provides comprehensive instructions for backup, restore, and disaster recovery operations using the UniFi MCP Server.
 
@@ -630,6 +630,6 @@ For backup/restore issues:
 
 ---
 
-**Last Updated**: 2026-12-27
-**Version**: 0.16.0
+**Last Updated**: 2027-01-01
+**Version**: 0.17.0
 **Maintained By**: UniFi MCP Server Team

@@ -523,6 +523,10 @@ Report vulnerabilities as described in [SECURITY.md](SECURITY.md). Never commit 
 - [MakeWithData's UniFi MCP guide](https://www.makewithdata.tech/p/build-a-mcp-server-for-ai-access)
 - [Model Context Protocol](https://modelcontextprotocol.io) and [FastMCP](https://github.com/jlowin/fastmcp)
 
+## Donations
+
+Bitcoin (BTC): `bc1q9ua8cwhc26dj87x2g5sntvqrm7drm44tzmaf2n`
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).

@@ -10,16 +10,16 @@ AI agent can read and change UniFi infrastructure through one standard
 interface. It runs against a single controller or, in fleet mode, many.
 
 <Note>
-  Current release: **0.16.0**. See the [changelog](https://github.com/enuno/unifi-mcp-server/blob/main/CHANGELOG.md) for release details.
+  Current release: **0.17.0**. See the [changelog](https://github.com/enuno/unifi-mcp-server/blob/main/CHANGELOG.md) for release details.
 </Note>
 
 Set `UNIFI_TOOL_MODE=discovery` and restart the server to search for tools and
 load their schemas on demand. Leave the setting at `direct` to list each tool
 as before. Discovery and A2A validate arguments against the tool schema.
 
-Version 0.16.0 also restores missing CPU, memory and live access point radio
-readings. If several radios match the same data, the server leaves the
-reading null rather than assigning it to the wrong radio.
+Version 0.17.0 adds static route management, gateway IPv6 configuration and
+update scheduling. Use `bounce_device_port` with `dry_run=true` to check the
+link and connected clients before interrupting a switch edge port.
 
 <Warning>
   The Matter and Thread reads require UniFi Network 11 or later, and no

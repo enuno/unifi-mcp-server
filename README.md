@@ -36,6 +36,7 @@ If you use `get_site_inventory`, review the corrected counts, changed
 
 - [Features](#features)
 - [API modes](#api-modes)
+- [Glama FAQ](#glama-faq)
 - [Quick start](#quick-start)
 - [Agent skills](#agent-skills)
 - [Tool profiles and safety controls](#tool-profiles-and-safety-controls)
@@ -92,6 +93,16 @@ Zone-based firewall tools need UniFi Network 9.0 or later. Some documented UniFi
 The Matter and Thread reads need UniFi Network 11 or later. No published UniFi contract exposes a Matter or Thread path, so these tools are built against routes derived from the vendor's own Network 11.0.97 application package and verified only as far as a Network 10.6 controller allows: both routes answer 404 there, while a control route in the same API family answers 200 with the same API key, which establishes route absence rather than an auth refusal. **A successful Matter or Thread read has not been observed**, so the tools are implemented-needs-verification and report `supported: false` on a controller without the routes. A node's Matter pairing code is never returned. See [the discovery record](docs/research/matter-thread-network-11-discovery.md).
 
 **UniFi Network 11 / UniFi OS 6:** compatible per released documentation, with four items pending live-controller verification — not yet a claim of full support. USG gateways and the classic, self-hosted Network Application Server are removed platform targets; `fleet_health` automatically flags any registered controller with a USG in its device inventory, but there is no API signal to auto-detect a classic Network Application Server, so label that controller instead (e.g. `deployment=classic-server`) and filter on it. Network 11 replaces the statistics engine and resets historical data, so the statistics tools (`get_historical_stats`, `get_speed_test_history`, `get_dpi_statistics`, `list_top_applications`, `get_client_dpi`) attach a `statistics_note` to every empty response — an empty history right after the upgrade is expected, not an outage. `get_historical_stats` can read site-level series from the new MODERN engine with `source="auto"` or `source="modern"` (the legacy archive stays the default); that path is mock-tested only and has not been observed on a Network 11 controller. See [docs/NETWORK_11_COMPATIBILITY.md](docs/NETWORK_11_COMPATIBILITY.md) for the full compatibility matrix.
+
+## Glama FAQ
+
+**Can a hosted server reach my LAN controller?** Not by default. For client and device details, run the MCP server on your LAN or a trusted private network that can reach the console. Set `UNIFI_API_TYPE=local`, `UNIFI_LOCAL_HOST` and a local integration key in `UNIFI_API_KEY`. Keep TLS verification enabled. Don't expose the console to the internet. Try: “Which clients are connected to my default site right now?”
+
+**What can I ask from a hosted runner?** The [Glama preset](docs/glama/README.md) uses `cloud-ea` to reach `api.ui.com`. Supply a Site Manager API key as a protected `UNIFI_API_KEY` input, never in a prompt. Try: “List the sites I can access, then show the details for the London site.” A cloud key doesn't give the runner LAN access or local device control.
+
+**Which tools are available?** With `cloud-ea`, `minimal` and `direct`, the read-only viewer Glama preset lists 6 tools: `list_sites`, `get_site_details`, `list_controllers`, `select_controller`, `get_active_controller` and `health_check`. The preset is a build template; check your session's tool list to see what your deployment actually runs.
+
+Set `UNIFI_PROFILE=all` and restart to load all modules available in your API mode. This keeps the preset read-only. To search the selected tools instead of advertising every schema, set `UNIFI_TOOL_MODE=discovery`. The standalone server still defaults to `all` and `direct`. See [tool profiles and safety controls](#tool-profiles-and-safety-controls).
 
 ## Quick start
 
@@ -281,7 +292,7 @@ If the agent doesn't pick a skill up, name it ("use the unifi-security skill"). 
 | `mobility` / `innerspace` / `carrier` | 12 / 10 / 15 | One cloud API each |
 | `minimal` | 19 | Sites, clients, devices |
 
-Counts include the four fleet tools every profile gets. An unknown profile logs a warning and loads everything.
+These counts are for local mode before read-only filtering and include the four fleet tools every profile gets. An unknown profile logs a warning and loads everything.
 
 **Discovery (opt-in).** Set `UNIFI_TOOL_MODE=discovery` and restart the server to load schemas on demand. The default, `direct`, still advertises each registered tool. The profile, API mode, read-only and dry-run settings filter the catalog before search. Discovery does not widen access or change A2A delegation.
 

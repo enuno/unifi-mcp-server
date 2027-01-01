@@ -60,15 +60,30 @@ def test_tag_must_match_manifest_before_publication(tmp_path, tag, project, serv
     manifest["packages"][0]["version"] = package
     (tmp_path / "server.json").write_text(json.dumps(manifest))
     (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{project}"\n')
-    result = subprocess.run(
+    readme = (ROOT / "README.md").read_text()
+    current = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    marker = f"**Current release: {current}.**"
+    assert readme.count(marker) == 1
+    (tmp_path / "README.md").write_text(readme.replace(marker, f"**Current release: {project}.**"))
+    result = _run_validation(tmp_path, tag, step)
+    if error is None:
+        assert result.returncode == 0, result.stderr
+        valid = f"**Current release: {project}.**"
+        for invalid in ("", "**Current release: 0.17.10.**", valid + "\n" + valid):
+            (tmp_path / "README.md").write_text(invalid)
+            rejected = _run_validation(tmp_path, tag, step)
+            assert rejected.returncode != 0
+            assert "README.md current release" in rejected.stderr
+    else:
+        assert result.returncode != 0
+        assert error in result.stdout + result.stderr
+
+
+def _run_validation(tmp_path, tag, step):
+    return subprocess.run(
         ["bash", "-ec", step["run"]],
         cwd=tmp_path,
         env={**os.environ, "GITHUB_REF_NAME": tag},
         capture_output=True,
         text=True,
     )
-    if error is None:
-        assert result.returncode == 0, result.stderr
-    else:
-        assert result.returncode != 0
-        assert error in result.stdout + result.stderr

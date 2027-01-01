@@ -52,8 +52,9 @@ After the tag is pushed, the release workflow should:
 5. Create the GitHub release entry
 6. Publish the wheel and sdist to PyPI using the configured release token
 7. Generate or attach release notes
+8. Publish the MCP Registry listing after PyPI succeeds
 
-### 3. Manual publishing steps
+### 3. Publication and verification
 
 PyPI and image publication are separate jobs after build and test. The GitHub
 release requires both to succeed. Check each registry before retrying a partial release. Do not upload a second copy from a
@@ -94,20 +95,22 @@ npm view unifi-mcp-server
 
 #### MCP Registry
 
+The release workflow publishes `server.json` after PyPI succeeds, independently
+of Docker. The npm metadata wrapper is not required. Set both manifest versions
+to the Python package version without `v`. Keep the `mcp-name:` comment in
+`README.md`: the Registry checks ownership in the **published** PyPI description.
+The 0.17.0 distribution predates this marker; use a new version, not a retag.
+
+The pinned `mcp-publisher` uses GitHub Actions OIDC, not a stored token. After
+publication, check the exact version and the `pypi` package in the response:
+
 ```bash
-# Install mcp-publisher
-brew install mcp-publisher
-# Or: curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher && sudo mv mcp-publisher /usr/local/bin/
-
-# Authenticate with GitHub (for io.github.enuno namespace)
-mcp-publisher login github
-
-# Publish to registry (requires npm package published first)
-mcp-publisher publish
-
-# Verify
-curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.enuno/unifi-mcp-server"
+version=$(python3 -c 'import json; print(json.load(open("server.json"))["version"])')
+curl -fsS "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.enuno%2Funifi-mcp-server/versions/$version"
 ```
+
+For a transient failure, rerun only failed jobs. An identical active listing is
+accepted on retry. Do not republish PyPI or replace an existing release tag.
 
 ---
 

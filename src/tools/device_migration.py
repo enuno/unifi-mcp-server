@@ -197,9 +197,7 @@ async def _send(
 
             await client.post(endpoint, json_data=payload)
             log_audit(operation=operation, parameters=parameters, result="success", site_id=site_id)
-            logger.info(
-                sanitize_log_message(f"{operation}: sent {payload['cmd']} for {summary['mac']}")
-            )
+            logger.info(sanitize_log_message(f"{operation}: sent {payload['cmd']}"))
             return {"success": True, "mac": summary["mac"], "device": summary, **extra}
 
     except Exception as e:

@@ -188,7 +188,7 @@ async def list_ap_neighbors_v2(
         neighbors.sort(key=lambda n: n.get("signal") or -999, reverse=True)
         logger.info(
             sanitize_log_message(
-                f"Retrieved {len(neighbors)} v2 neighbors for AP '{ap_mac}' in site '{site_id}'"
+                f"Retrieved {len(neighbors)} v2 neighbors for one AP in site '{site_id}'"
                 f" (dropped {dropped} malformed rows, filtered {filtered_rssi} below min_rssi)"
             )
         )

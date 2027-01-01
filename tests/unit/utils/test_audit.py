@@ -117,6 +117,23 @@ class TestAuditLoggerLogOperation:
 
         assert record["dry_run"] is True
 
+    def test_application_log_excludes_audit_payload(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("UNIFI_AUDIT_LOG_KEY", raising=False)
+        audit = AuditLogger(log_file=tmp_path / "audit.log")
+        with patch.object(audit.logger, "warning") as warning:
+            audit.log_operation(
+                "block_client",
+                {"client_mac": "aa:bb:cc:dd:ee:ff"},
+                "failed",
+                user="private-user",
+                site_id="private-site",
+                error="private-error",
+            )
+        warning.assert_called_once_with("AUDIT: block_client - failed")
+        record = json.loads(audit.log_file.read_text())
+        assert record["parameters"]["client_mac"] == "aa:bb:cc:dd:ee:ff"
+        assert record["user"] == "private-user"
+
     def test_log_operation_failed_result(self, tmp_path):
         """Test log_operation with failed result logs warning."""
         log_path = tmp_path / "audit.log"

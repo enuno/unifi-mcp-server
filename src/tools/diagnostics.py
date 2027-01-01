@@ -626,7 +626,7 @@ async def start_spectrum_scan(
             result="success",
             site_id=site_id,
         )
-        logger.info(sanitize_log_message(f"Spectrum scan started on {ap_mac}"))
+        logger.info(sanitize_log_message("Spectrum scan started"))
         return {"success": True, "ap_mac": ap_mac, "status": "scan started"}
 
 

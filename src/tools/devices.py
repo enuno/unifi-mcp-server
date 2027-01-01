@@ -86,9 +86,7 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
                     # A list means we hit a collection endpoint (mocked or
                     # otherwise) — fall through to the list scan below.
                     if isinstance(device_data, dict) and device_data:
-                        logger.info(
-                            sanitize_log_message(f"Retrieved device details for {device_id}")
-                        )
+                        logger.info(sanitize_log_message("Retrieved device details"))
                         return await _detail(client, settings, site_id, device_data)
             except (ResourceNotFoundError, APIError) as e:
                 # Best-effort fast path: a 404/missing-resource response just
@@ -127,7 +125,7 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
             if is_mac:
                 reported = device_data.get("macAddress") or device_data.get("mac") or ""
                 if reported and _norm_mac(reported) == mac_probe:
-                    logger.info(sanitize_log_message(f"Retrieved device details for {device_id}"))
+                    logger.info(sanitize_log_message("Retrieved device details"))
                     return await _detail(client, settings, site_id, device_data)
             elif (
                 device_data.get("id") == device_id
@@ -138,7 +136,7 @@ async def get_device_details(site_id: str, device_id: str, settings: Settings) -
                     and _norm_mac(device_data.get("macAddress") or device_data["mac"]) == mac_probe
                 )
             ):
-                logger.info(sanitize_log_message(f"Retrieved device details for {device_id}"))
+                logger.info(sanitize_log_message("Retrieved device details"))
                 return await _detail(client, settings, site_id, device_data)
 
         raise ResourceNotFoundError("device", device_id)
@@ -561,7 +559,7 @@ async def adopt_device(
         payload = {"macAddress": mac, "ignoreDeviceLimit": bool(ignore_device_limit)}
 
         if dry_run:
-            logger.info(sanitize_log_message(f"[DRY RUN] Would adopt device {mac}"))
+            logger.info(sanitize_log_message("[DRY RUN] Would adopt device"))
             return {"dry_run": True, "mac": mac, "payload": payload}
 
         response = await client.post(f"/integration/v1/sites/{site_id}/devices", json_data=payload)
@@ -580,7 +578,7 @@ async def adopt_device(
             details={"ignore_device_limit": ignore_device_limit},
         )
 
-        logger.info(sanitize_log_message(f"Successfully adopted device {mac}"))
+        logger.info(sanitize_log_message("Successfully adopted device"))
         return {"success": True, "mac": mac, "result": data}
 
 

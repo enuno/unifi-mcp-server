@@ -296,12 +296,12 @@ class AuditLogger:
         if dry_run:
             log_message += " (DRY RUN)"
 
-        if result == "success":
-            self.logger.info(log_message, extra=audit_record)
-        elif result == "failed":
-            self.logger.warning(log_message, extra=audit_record)
+        # Structured handlers can serialize every extra field. Keep the full
+        # record exclusively in the audit pipeline, not the application log.
+        if result == "failed":
+            self.logger.warning(log_message)
         else:
-            self.logger.info(log_message, extra=audit_record)
+            self.logger.info(log_message)
 
     def _event(
         self,

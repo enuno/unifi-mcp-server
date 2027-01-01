@@ -50,6 +50,9 @@ def controller(monkeypatch):
         requests=[],
     )
     c.fault = None
+    c.before_device_read = lambda: None
+    c.after_put = lambda: None
+    c.reject = None
     monkeypatch.setattr("src.utils.verify.DEFAULT_DELAY_SECONDS", 0)
 
     async def send(self, request, **kwargs):
@@ -60,12 +63,17 @@ def controller(monkeypatch):
             body = json.loads(request.content)
             assert list(body) == ["port_overrides"]
             c.writes.append(body["port_overrides"])
+            if c.reject is not None:
+                return httpx.Response(
+                    c.reject, request=request, json={"meta": {"rc": "error", "msg": "private"}}
+                )
             if len(c.writes) == 2 and c.fault == "restore":
                 return httpx.Response(
                     200, request=request, json={"meta": {"rc": "error", "msg": "private"}}
                 )
             if c.fault != "ignored":
-                switch.update(body)
+                switch.update(json.loads(request.content))
+                c.after_put()
             if len(c.writes) == 1:
                 if c.fault in ("timeout", "timeout_stale"):
                     raise httpx.ReadTimeout("lost reply")
@@ -73,6 +81,7 @@ def controller(monkeypatch):
                     raise httpx.RemoteProtocolError("lost reply")
             data = []
         elif path.endswith("/stat/device"):
+            c.before_device_read()
             if c.fault == "read_timeout":
                 c.fault = None
                 raise httpx.ReadTimeout("lost recovery read")
@@ -249,9 +258,207 @@ async def test_write_failures(controller, fault):
     if fault == "restore":
         assert not result["restored"] and result["saved_override"] == SAVED
         assert "may still be disabled" in result["error"]
+        assert c.requests[-1].endswith(ID) and "rejected" in result["error"]
     else:
         assert c.switch["port_overrides"] == [SAVED, OTHER]
     assert len(c.writes) == (1 if fault == "ignored" else 2)
+
+
+@pytest.mark.parametrize("status", [200, 400, 403])
+async def test_disable_rejection_is_definitive(controller, status):
+    controller.reject = status
+    result = await port_profiles.bounce_device_port(
+        **ARGS, settings=controller.settings, confirm=True
+    )
+    assert not result["success"] and result["applied"] is False
+    assert "rejected" in result["error"] and "private" not in str(result)
+    assert "saved_override" not in result and "may still" not in result["error"]
+    assert len(controller.writes) == 1 and controller.requests[-1].endswith(ID)
+
+
+@pytest.mark.parametrize(
+    "echo", [{"portconf_id": "default"}, {"forward": "customize", "enabled": False}]
+)
+async def test_normalized_target_and_unrelated_edits(controller, echo):
+    def normalize():
+        target, other = controller.switch["port_overrides"]
+        if len(controller.writes) == 1:
+            target.update(echo)
+            other["name"] = "during disable"
+        else:
+            target["enabled"] = True
+            other["name"] = "during restore"
+
+    controller.after_put = normalize
+    with patch("asyncio.sleep", new_callable=AsyncMock) as sleep:
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert result["success"] and result["restored"]
+    sleep.assert_awaited_once_with(10)
+    assert controller.writes[-1] == [SAVED, {**OTHER, "name": "during disable"}]
+
+
+@pytest.mark.parametrize("fault", [None, "timeout"])
+@pytest.mark.parametrize(
+    "edit",
+    [
+        {"name": "other"},
+        {"native_networkconf_id": "other"},
+        {"portconf_id": "other"},
+        {"forward": "all"},
+    ],
+)
+async def test_target_conflict_before_first_echo(controller, fault, edit):
+    def edit_target():
+        if len(controller.writes) == 1:
+            controller.switch["port_overrides"][0].update(edit)
+
+    controller.after_put = edit_target
+    controller.fault = fault
+    with patch("asyncio.sleep", new_callable=AsyncMock) as sleep:
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert not result["success"] and not result["restored"]
+    assert len(controller.writes) == 1 and result["saved_override"] == SAVED
+    sleep.assert_not_called()
+
+
+@pytest.mark.parametrize("edit", [{"native_networkconf_id": "new"}, {"poe_mode": "auto"}])
+async def test_added_settings_block_restore_confirmation(controller, edit):
+    saved = {"port_idx": 3, "name": "original"}
+    controller.switch["port_overrides"] = [saved, OTHER]
+
+    def edit_restore():
+        if len(controller.writes) == 2:
+            controller.switch["port_overrides"][0].update(edit)
+
+    controller.after_put = edit_restore
+    with patch("asyncio.sleep", new_callable=AsyncMock):
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert not result["success"] and not result["restored"]
+    assert len(controller.writes) == 2 and result["saved_override"] == saved
+
+
+async def test_conflicting_first_echo_cannot_be_undone_by_stale_reads(controller):
+    reads = 0
+
+    def out_of_order_echo():
+        nonlocal reads
+        if len(controller.writes) == 1:
+            reads += 1
+            controller.switch["port_overrides"][0]["name"] = (
+                "edited" if reads == 1 else SAVED["name"]
+            )
+
+    controller.before_device_read = out_of_order_echo
+    with patch("asyncio.sleep", new_callable=AsyncMock) as sleep:
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert not result["success"] and not result["restored"]
+    assert len(controller.writes) == 1 and reads == 1
+    assert result["saved_override"] == SAVED
+    sleep.assert_not_called()
+
+
+async def test_normalized_forward_during_hold(controller):
+    async def normalize(seconds):
+        controller.switch["port_overrides"][0].update(forward="customize", enabled=False)
+
+    with patch("asyncio.sleep", side_effect=normalize):
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert result["success"] and controller.writes[-1] == [SAVED, OTHER]
+
+
+async def test_second_bounce_on_same_switch_is_refused(controller):
+    controller.switch["port_table"].append({"port_idx": 2, "is_uplink": False})
+
+    async def overlap(seconds):
+        with (
+            patch("asyncio.sleep", new_callable=AsyncMock),
+            pytest.raises(ValidationError, match="in progress"),
+        ):
+            await port_profiles.bounce_device_port(
+                **{**ARGS, "port_idx": 2}, settings=controller.settings, confirm=True
+            )
+
+    with patch("asyncio.sleep", side_effect=overlap):
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert result["success"] and len(controller.writes) == 2
+
+
+async def test_replaced_before_disable(controller):
+    def replace():
+        if sum(p.endswith("/stat/device") for p in controller.requests) == 2:
+            controller.switch["mac"] = "00:11:22:33:44:99"
+
+    controller.before_device_read = replace
+    with pytest.raises(ValidationError, match="identity"):
+        await port_profiles.bounce_device_port(**ARGS, settings=controller.settings, confirm=True)
+    assert not controller.writes
+
+
+@pytest.mark.parametrize("fault", ["timeout", "disabled", "vlan", "missing"])
+async def test_restore_verification(controller, fault):
+    def on_restore():
+        if len(controller.writes) != 2:
+            return
+        rows = controller.switch["port_overrides"]
+        if fault == "timeout":
+            raise httpx.ReadTimeout("reply lost")
+        if fault == "disabled":
+            rows[0]["enabled"] = False
+        if fault == "vlan":
+            del rows[0]["native_networkconf_id"]
+        if fault == "missing":
+            rows.pop(0)
+
+    controller.after_put = on_restore
+    with patch("asyncio.sleep", new_callable=AsyncMock):
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert result["restored"] is (fault == "timeout")
+    assert len(controller.writes) == 2
+
+
+async def test_fresh_snapshot_preserves_edits(controller):
+    edited = [{**SAVED, "name": "updated"}, {**OTHER, "name": "new"}]
+
+    def edit():
+        if (
+            not controller.writes
+            and len([p for p in controller.requests if p.endswith("/stat/device")]) == 2
+        ):
+            controller.switch["port_overrides"] = edited
+
+    controller.before_device_read = edit
+    with patch("asyncio.sleep", new_callable=AsyncMock):
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert result["success"]
+    assert controller.writes == [[{**edited[0], "forward": "disabled"}, edited[1]], edited]
+
+
+@pytest.mark.parametrize("change", [{"is_uplink": True}, {"lag_member": True}, {"port_idx": 4}])
+async def test_edge_rechecked_before_disable(controller, change):
+    def edit():
+        if sum(p.endswith("/stat/device") for p in controller.requests) == 2:
+            controller.switch["port_table"][0].update(change)
+
+    controller.before_device_read = edit
+    with patch("asyncio.sleep", new_callable=AsyncMock), pytest.raises(ValidationError):
+        await port_profiles.bounce_device_port(**ARGS, settings=controller.settings, confirm=True)
+    assert not controller.writes
 
 
 async def test_timeout_then_stale_read_restores_once(controller):

@@ -11,6 +11,7 @@
   "block_flow_application": "destructive",
   "block_flow_destination_ip": "destructive",
   "block_flow_source_ip": "destructive",
+  "bounce_device_port": "destructive",
   "bulk_client_action": "destructive",
   "bulk_delete_vouchers": "destructive",
   "cancel_device_migration": "write",

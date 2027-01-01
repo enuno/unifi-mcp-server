@@ -97,6 +97,7 @@
       "audience": "operator",
       "requiredTools": {
         "destructive": [
+          "bounce_device_port",
           "delete_port_profile",
           "execute_port_action",
           "restart_device",
@@ -291,6 +292,7 @@
       "audience": "developer",
       "requiredTools": {
         "destructive": [
+          "bounce_device_port",
           "delete_network",
           "delete_static_route",
           "remove_dhcp_reservation",

@@ -61,13 +61,12 @@ The Anthropic directory reads `privacyPolicyUrl` and `termsOfServiceUrl` from `p
 
 ## Tools
 
-The server registers 386 tools in local mode, from 68 modules.
+The server registers 387 tools in local mode, from 68 modules.
 
-| Tier | Count | What it covers |
+| Agent card category | Count | What it covers |
 |---|---|---|
-| Read | 219 | Observe controller state |
-| Write | 99 | Change controller state, with `confirm=True` |
-| Destructive | 53 | Change controller state in a way that can interrupt service or lock an operator out |
+| Read | 227 | Observe controller state and access session tools |
+| Write | 104 | Change controller state, with `confirm=True` |
+| Destructive | 56 | Change controller state in a way that can interrupt service or lock an operator out |
 
-A local read-only session registers 223 tools and no mutating tool at all. That is
-the 219 read-tier tools plus the four fleet tools, which carry no tier.
+A local read-only session excludes mutating tools, including `bounce_device_port`.

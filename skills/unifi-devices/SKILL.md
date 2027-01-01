@@ -50,6 +50,7 @@ Read `get_device_update_settings` for the site and `get_console_update_settings`
 | `get_device_port_overrides` | Get per-port configuration overrides on a switch |
 | `set_device_port_overrides` | Apply per-port profile or PoE overrides |
 | `set_device_port_native_network` | Set one port's native network with an existing suitable profile |
+| `bounce_device_port` | Preview link state and MACs with `dry_run=true` before confirming a temporary link interruption. If restoration fails, compare `saved_override` with the switch before retrying. |
 
 ## Switching & Stacking
 

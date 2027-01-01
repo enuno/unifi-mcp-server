@@ -20,7 +20,7 @@ These tools read and change network configuration on the local gateway. Most of 
 | `src/tools/dns_management.py` | 4 | `list_wan_dns`, `update_dns_filter` |
 | `src/tools/routing.py` | 5 | `list_static_routes`, `get_routing_table`, `create_static_route`, `update_static_route`, `delete_static_route` |
 | `src/tools/qos.py` | 3 | `list_traffic_routes`, `configure_smart_queue` |
-| `src/tools/port_profiles.py` | 9 | `update_port_profile`, `set_device_port_overrides`, `set_device_port_native_network` |
+| `src/tools/port_profiles.py` | 10 | `update_port_profile`, `set_device_port_overrides`, `set_device_port_native_network` |
 | `src/tools/switching.py` | 6 | `list_switch_stacks`, `get_lag_details` (reads only) |
 | `src/tools/vpn.py` | 2 | `list_vpn_tunnels`, `list_vpn_servers` |
 | `src/tools/site_vpn.py` | 3 | `get_site_to_site_vpn`, `update_site_to_site_vpn` |
@@ -75,6 +75,7 @@ Do not hardcode `/proxy/network/api/s/...`. The client passes such a path throug
 - These AP-scoped WLAN writes update a linked, unshared, mutable tool-created group with the deterministic WLAN name in place. UI-created, shared, default, and protected groups are left untouched; the tool creates a new group and reports that action when necessary. Dry runs read and validate APs without writes. After a write, verification checks WLAN mode/group IDs and the case-insensitive AP member set (order and unrelated controller-added fields do not matter); rollback checks the same member set. If verification or the WLAN write fails, delete a newly created group or restore the previous members. A create response missing `_id` triggers a safe exact-name/member check before cleanup; ambiguous or protected matches are left for manual cleanup. Rollback treats DELETE 404 as already removed and does not wait for stale list entries to disappear.
 - `update_port_profile`
 - `update_integration_network_ipv6` (`src/tools/integration_api.py`, models in `src/models/network_ipv6.py`) uses the integration API, where PUT replaces the network and omitting `ipv6Configuration` disables IPv6. It builds the body from the raw GET record, refuses a record without `ipv4Configuration`, and takes `disable_ipv6` as the only way to remove IPv6. Checked against the 11.1.61 schema and mocks only, not on hardware.
+- `bounce_device_port` (destructive; reads live topology even in preview, writes only the override array, and returns the saved target on unverified restoration)
 - `set_device_port_overrides` (PUTs the whole device and verifies requested fields using `stat/device` read-back; mismatch means the write was applied and state was not rolled back)
 - `set_device_port_native_network` (assigns one existing port profile, then reads the device and profile back)
 - `update_site_to_site_vpn`

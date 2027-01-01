@@ -141,6 +141,10 @@ def _example_call_payload(tool: FunctionTool) -> dict[str, Any]:
         sample.setdefault("confirm", True)
     if "dry_run" in properties:
         sample.setdefault("dry_run", True)
+    if tool.name == "bounce_device_port":
+        sample.update(
+            site_id="default", device_id="0123456789abcdef01234567", confirm=False, dry_run=True
+        )
     if tool.name in ("create_static_route", "update_static_route", "delete_static_route"):
         sample.update(site_id="default", confirm=False, dry_run=True)
         if tool.name == "create_static_route":

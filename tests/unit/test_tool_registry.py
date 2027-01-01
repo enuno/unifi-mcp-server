@@ -244,7 +244,7 @@ def test_every_tool_in_every_module_is_declared() -> None:
 
     # Review new declarations for non-controller effects before hinting them.
     # Count definitions, including variants that share a public name.
-    assert (reads, writes) == (230, 162)
+    assert (reads, writes) == (230, 163)
 
 
 def test_read_only_mode_skips_mutating_tools(read_only_settings: MagicMock) -> None:

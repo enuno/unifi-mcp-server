@@ -36,7 +36,7 @@
     ],
     "confirmUrl": "/a2a/confirm",
     "delegateUrl": "/a2a/delegate",
-    "destructiveToolCount": 55,
+    "destructiveToolCount": 56,
     "domains": [
       "network",
       "wireless",
@@ -725,6 +725,13 @@
       },
       {
         "confirmationLevel": "required",
+        "destructive": true,
+        "reason": "Destructive action: removing or resetting controller state.",
+        "sensitiveFields": [],
+        "toolName": "bounce_device_port"
+      },
+      {
+        "confirmationLevel": "required",
         "destructive": false,
         "reason": "Mutating controller state requires explicit confirmation.",
         "sensitiveFields": [],
@@ -1234,7 +1241,7 @@
         "toolName": "select_controller"
       }
     ],
-    "toolCount": 386,
+    "toolCount": 387,
     "toolsManifestUrl": "/a2a/discover",
     "writeToolCount": 104
   },
@@ -2160,6 +2167,90 @@
         "type": "object"
       },
       "name": "block_flow_source_ip",
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      }
+    },
+    {
+      "description": "Temporarily disable a switch edge port and restore its original override, not a PoE cycle.",
+      "examples": [
+        {
+          "arguments": {
+            "confirm": false,
+            "device_id": "0123456789abcdef01234567",
+            "dry_run": true,
+            "port_idx": 1,
+            "site_id": "default"
+          },
+          "tool": "bounce_device_port"
+        }
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Required to interrupt connectivity."
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Controller to run against (see list_controllers). Defaults to the controller chosen with select_controller, then the server default."
+          },
+          "device_id": {
+            "description": "Switch ID, UUID or MAC address.",
+            "type": "string"
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": false,
+            "description": "Read live link and client details without changing the switch."
+          },
+          "port_idx": {
+            "description": "One-based physical port number.",
+            "type": "integer"
+          },
+          "seconds": {
+            "default": 10,
+            "description": "Disable interval in seconds (1-60, default 10).",
+            "type": "integer"
+          },
+          "site_id": {
+            "description": "Local site identifier.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "device_id",
+          "port_idx"
+        ],
+        "type": "object"
+      },
+      "name": "bounce_device_port",
       "outputSchema": {
         "additionalProperties": true,
         "type": "object"

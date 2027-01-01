@@ -82,6 +82,7 @@ def test_pypi_upload_keeps_the_configured_token():
         s for s in jobs["publish-pypi"]["steps"] if "gh-action-pypi-publish" in s.get("uses", "")
     )
     assert upload["with"]["password"] == "${{ secrets.PYPI_RELEASE_KEY }}"
+    assert jobs["publish-pypi"]["permissions"] == {}
 
 
 def test_no_workflow_merges_pull_requests():

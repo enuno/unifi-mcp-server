@@ -5,8 +5,26 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.tools import client_management, device_control, devices
+from src.utils import log_api_request
 
 MAC = "02:11:22:33:44:55"
+
+
+@pytest.mark.parametrize("mac", [MAC, "02-11-22-33-44-5F", "02%3A11%3A22%3A33%3A44%3A55"])
+@pytest.mark.parametrize("status", [200, 404])
+def test_request_log_hides_mac_in_path(mac, status):
+    logger = MagicMock()
+    log_api_request(logger, "GET", f"/ea/sites/default/stat/stadpi/{mac}", status)
+    logged = str(logger.mock_calls)
+    assert mac not in logged
+    assert "/ea/sites/default/stat/stadpi/<mac>" in logged
+
+
+def test_request_log_keeps_other_identifiers():
+    logger = MagicMock()
+    url = "/integration/v1/sites/88f7af54-98f8-306a-a1c7-c9349722b1f6/devices"
+    log_api_request(logger, "GET", url, 200)
+    assert url in str(logger.mock_calls)
 
 
 @pytest.mark.asyncio

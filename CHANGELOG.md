@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Releases now carry signed build provenance and SBOMs for the Python packages and both images, checked before PyPI publication ([#435](https://github.com/enuno/unifi-mcp-server/issues/435)).
 - CI and release images apply Alpine security updates on every run instead of reusing a cached layer.
-- Application logs no longer repeat client and device MAC addresses or the audit record. The audit log still holds the full record.
+- Request logs no longer contain MAC addresses from the URL. Client and device action logs no longer name the target, and the audit record stays in the audit log. Some other messages still show a MAC address masked to its last two digits.
 
 ## [0.17.0] - 2027-01-01
 

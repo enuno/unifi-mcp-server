@@ -540,3 +540,5 @@ Apache License 2.0. See [LICENSE](LICENSE).
 - MCP Registry: search for `io.github.enuno/unifi-mcp-server` at <https://registry.modelcontextprotocol.io>
 
 [![Star History Chart](https://api.star-history.com/svg?repos=enuno/unifi-mcp-server&type=date&legend=top-left)](https://www.star-history.com/#enuno/unifi-mcp-server&type=date&legend=top-left)
+
+<!-- mcp-name: io.github.enuno/unifi-mcp-server -->

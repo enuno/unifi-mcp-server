@@ -591,6 +591,8 @@ async def get_device_port_overrides(
 ) -> dict[str, Any]:
     """Get port overrides and port table for a device.
 
+    To change them use `set_device_port_overrides` instead.
+
     Args:
         site_id: Site identifier
         device_id: Device ID
@@ -1311,6 +1313,9 @@ async def set_device_port_overrides(
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Set port overrides on a device.
+
+    To read them first use `get_device_port_overrides` instead. To take a link down briefly
+    and restore it use `bounce_device_port` instead.
 
     When merge=True (default), fetches existing overrides and merges by port_idx.
     When merge=False, replaces all overrides with the provided list.

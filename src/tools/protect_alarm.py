@@ -334,6 +334,9 @@ async def enable_protect_alarm(
 ) -> dict[str, Any]:
     """Enable the UniFi Protect alarm.
 
+    This acts on the local console alarm. For an external Alarm Manager profile use
+    `arm_protect_external_arm_profile` instead.
+
     Args:
         settings: Application settings
         confirm: Must be true to apply the change (required unless dry_run)
@@ -363,6 +366,9 @@ async def disable_protect_alarm(
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Disable the UniFi Protect alarm.
+
+    This acts on the local console alarm. For an external Alarm Manager profile use
+    `disarm_protect_external_arm_profile` instead.
 
     Args:
         settings: Application settings

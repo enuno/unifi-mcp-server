@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- CI now checks tool descriptions, parameter docs, side-effect notes and names with `scripts/audit_tool_definitions.py`. Existing findings are listed in a baseline, so only new ones fail ([#431](https://github.com/enuno/unifi-mcp-server/issues/431)).
+
+### Changed
+
+- The 20 weakest tool descriptions now say when to use the tool, what to use instead, its side effects and what it returns ([#432](https://github.com/enuno/unifi-mcp-server/issues/432)).
+- Tools that are easy to confuse now name each other, such as zone-based and legacy firewall rules, or local, cloud and fleet site lists. No tool was renamed ([#433](https://github.com/enuno/unifi-mcp-server/issues/433)).
+
 ### Fixed
 
 - The MCP Registry manifest now points to the installable PyPI package instead of the npm wrapper. Tagged releases publish it automatically after PyPI (#436).

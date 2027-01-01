@@ -9,7 +9,7 @@ The UniFi MCP Server is a Model Context Protocol (MCP) server that exposes the U
 - **Version**: v0.17.0 (`pyproject.toml`; see `DEVELOPMENT_PLAN.md` §5 for release-versioning notes)
 - **Python**: 3.11+
 - **Framework**: FastMCP, with httpx for HTTP and Pydantic v2 for models
-- **Size**: 387 tools in local mode (68 modules) and 73 in cloud mode (7 modules). The CI coverage gate is 80% (`pyproject.toml`).
+- **Size**: 387 tools in local mode (67 modules) and 73 in cloud mode (7 modules). The CI coverage gate is 80% (`pyproject.toml`).
 
 ## Before Starting Work
 

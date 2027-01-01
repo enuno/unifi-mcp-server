@@ -1441,7 +1441,7 @@
       }
     },
     {
-      "description": "Arm an external Alarm Manager profile.\n\nThis changes the live security posture of the space. Confirm the\ntarget profile first. Mock-tested only; not live-verified.",
+      "description": "Arm an external Alarm Manager profile.\n\nTo disarm use `disarm_protect_external_arm_profile` instead. For the alarm on the local\nProtect console use `enable_protect_alarm` instead.\n\nThis changes the live security posture of the space. Confirm the\ntarget profile first. Mock-tested only; not live-verified.",
       "examples": [
         {
           "arguments": {
@@ -2616,7 +2616,7 @@
       }
     },
     {
-      "description": "Compare performance metrics across all sites.\n\nCombines reported WAN uptime and ISP metrics with device availability.\nIssue entries are reported separately and may not be active now.",
+      "description": "Compare performance metrics across all sites.\n\nRanks sites by performance. For combined totals use `get_cross_site_statistics` instead.\nTo compare which sites exist on each controller use `fleet_compare_sites` instead.\n\nCombines reported WAN uptime and ISP metrics with device availability.\nIssue entries are reported separately and may not be active now.",
       "examples": [
         {
           "arguments": {
@@ -4680,7 +4680,7 @@
       }
     },
     {
-      "description": "Create a new firewall policy (Traffic & Firewall Rule).\n\nOnly available with local gateway API (api_type=\"local\").\nRequires confirm=True to execute. Use dry_run=True to preview.",
+      "description": "Create a new firewall policy (Traffic & Firewall Rule).\n\nThis writes the zone-based rule set. On a site that still uses legacy rules use\n`create_firewall_rule` instead.\n\nOnly available with local gateway API (api_type=\"local\").\nRequires confirm=True to execute. Use dry_run=True to preview.",
       "examples": [
         {
           "arguments": {
@@ -7725,7 +7725,7 @@
       }
     },
     {
-      "description": "Delete a firewall policy.\n\nWarning: Cannot delete predefined system rules.",
+      "description": "Delete a firewall policy.\n\nThis deletes from the zone-based rule set. For a legacy rule use `delete_firewall_rule`\ninstead.\n\nWarning: Cannot delete predefined system rules.",
       "examples": [
         {
           "arguments": {
@@ -8947,7 +8947,7 @@
       }
     },
     {
-      "description": "Disable the UniFi Protect alarm.",
+      "description": "Disable the UniFi Protect alarm.\n\nThis acts on the local console alarm. For an external Alarm Manager profile use\n`disarm_protect_external_arm_profile` instead.",
       "examples": [
         {
           "arguments": {
@@ -9006,7 +9006,7 @@
       }
     },
     {
-      "description": "Disarm an external Alarm Manager profile.\n\nThis changes the live security posture of the space. Mock-tested only;\nnot live-verified.",
+      "description": "Disarm an external Alarm Manager profile.\n\nTo arm use `arm_protect_external_arm_profile` instead. For the alarm on the local\nProtect console use `disable_protect_alarm` instead.\n\nThis changes the live security posture of the space. Mock-tested only;\nnot live-verified.",
       "examples": [
         {
           "arguments": {
@@ -9268,7 +9268,7 @@
       }
     },
     {
-      "description": "Enable the UniFi Protect alarm.",
+      "description": "Enable the UniFi Protect alarm.\n\nThis acts on the local console alarm. For an external Alarm Manager profile use\n`arm_protect_external_arm_profile` instead.",
       "examples": [
         {
           "arguments": {
@@ -10229,7 +10229,7 @@
       }
     },
     {
-      "description": "Read a client's fixed-AP lock and current station association.",
+      "description": "Read a client's fixed-AP lock and current station association.\n\nTo change the lock use `set_client_ap_lock` instead.",
       "examples": [
         {
           "arguments": {
@@ -10599,7 +10599,7 @@
       }
     },
     {
-      "description": "Get aggregate statistics across multiple sites.",
+      "description": "Get aggregate statistics across multiple sites.\n\nAdds up totals. To rank the sites against each other use `compare_site_performance`\ninstead.",
       "examples": [
         {
           "arguments": {
@@ -10793,7 +10793,7 @@
       }
     },
     {
-      "description": "Get port overrides and port table for a device.",
+      "description": "Get port overrides and port table for a device.\n\nTo change them use `set_device_port_overrides` instead.",
       "examples": [
         {
           "arguments": {
@@ -11631,7 +11631,7 @@
       }
     },
     {
-      "description": "Get host details by ID.",
+      "description": "Get host details by ID.\n\nTo find the ID use `list_hosts` instead.",
       "examples": [
         {
           "arguments": {
@@ -12011,7 +12011,7 @@
       }
     },
     {
-      "description": "Get internet health metrics across sites.",
+      "description": "Get internet health metrics across sites.\n\nFor device availability use `get_site_health_summary` instead.",
       "examples": [
         {
           "arguments": {
@@ -12077,7 +12077,7 @@
       }
     },
     {
-      "description": "Get ISP metrics for a specific site.",
+      "description": "Get ISP metrics for a specific site.\n\nFor a time range or several sites use `query_isp_metrics` instead.",
       "examples": [
         {
           "arguments": {
@@ -12901,7 +12901,7 @@
       }
     },
     {
-      "description": "Compatibility wrapper for device subscription messages.",
+      "description": "Compatibility wrapper for device subscription messages.\n\nAlias kept for compatibility. Use `list_protect_device_updates` instead.",
       "examples": [
         {
           "arguments": {
@@ -12957,7 +12957,7 @@
       }
     },
     {
-      "description": "Compatibility wrapper for Protect event messages.",
+      "description": "Compatibility wrapper for Protect event messages.\n\nAlias kept for compatibility. Use `list_protect_events` instead.",
       "examples": [
         {
           "arguments": {
@@ -13448,7 +13448,7 @@
       }
     },
     {
-      "description": "Compatibility wrapper for device subscription messages.",
+      "description": "Compatibility wrapper for device subscription messages.\n\nAlias kept for compatibility. Use `list_protect_device_updates` instead.",
       "examples": [
         {
           "arguments": {
@@ -13504,7 +13504,7 @@
       }
     },
     {
-      "description": "Compatibility wrapper for Protect event messages.",
+      "description": "Compatibility wrapper for Protect event messages.\n\nAlias kept for compatibility. Use `list_protect_events` instead.",
       "examples": [
         {
           "arguments": {
@@ -14072,7 +14072,7 @@
       }
     },
     {
-      "description": "Get device availability and reported site statistics.\n\nStatus reflects online device counts only. Reported internet issue entries\ndo not establish that an issue is active now.",
+      "description": "Get device availability and reported site statistics.\n\nFor WAN latency and bandwidth use `get_internet_health` instead. To check controllers in\na fleet use `fleet_health` instead.\n\nStatus reflects online device counts only. Reported internet issue entries\ndo not establish that an issue is active now.",
       "examples": [
         {
           "arguments": {
@@ -15371,7 +15371,7 @@
       }
     },
     {
-      "description": "Health check endpoint to verify server is running.\n\nReturns:\n    Status information",
+      "description": "Health check endpoint to verify server is running.\n\nThis does not contact a controller. For controller health use `fleet_health` or\n`get_site_health_summary` instead.\n\nReturns:\n    Status information",
       "examples": [
         {
           "arguments": {},
@@ -15877,7 +15877,7 @@
       }
     },
     {
-      "description": "List all sites with aggregated stats from Site Manager API.",
+      "description": "List all sites with aggregated stats from Site Manager API.\n\nReads the Site Manager cloud API. For the sites of the selected controller use\n`list_sites` instead.",
       "examples": [
         {
           "arguments": {
@@ -16585,7 +16585,7 @@
       }
     },
     {
-      "description": "List all device tags in a site (read-only).",
+      "description": "List all device tags in a site (read-only).\n\nThese tags are read-only here. For the editable MAC tags use `list_mac_tags` instead.\nFor a paged result with totals use `list_integration_device_tags` instead.",
       "examples": [
         {
           "arguments": {
@@ -17188,7 +17188,7 @@
       }
     },
     {
-      "description": "List all firewall policies (Traffic & Firewall Rules) for a site.\n\nThis tool fetches firewall policies from the UniFi v2 API endpoint.\nOnly available with local gateway API (api_type=\"local\").\n\nThe UniFi v2 API returns all policies in a single response (no server-side\npagination). When limit/offset are omitted, all matching policies are returned.\nUse limit and offset to page through results client-side.",
+      "description": "List all firewall policies (Traffic & Firewall Rules) for a site.\n\nThis is the zone-based rule set. For the legacy rule table use `list_firewall_rules`\ninstead.\n\nThis tool fetches firewall policies from the UniFi v2 API endpoint.\nOnly available with local gateway API (api_type=\"local\").\n\nThe UniFi v2 API returns all policies in a single response (no server-side\npagination). When limit/offset are omitted, all matching policies are returned.\nUse limit and offset to page through results client-side.",
       "examples": [
         {
           "arguments": {
@@ -17366,7 +17366,7 @@
       }
     },
     {
-      "description": "List all firewall zones for a site.",
+      "description": "List all firewall zones for a site.\n\nReturns integration API zone IDs. When you need the internal IDs that firewall policies\nstore, use `list_firewall_zones_v2` instead.",
       "examples": [
         {
           "arguments": {
@@ -17419,7 +17419,7 @@
       }
     },
     {
-      "description": "List firewall zones from the v2 API with internal + external IDs.\n\nThe v2 ``firewall-policies`` endpoint uses internal MongoDB ObjectIds for\nzone_id, not the public integration API UUIDs. This tool returns the\nmapping so callers can hand either identifier (or the zone name) to\n``create_firewall_policy`` / ``update_firewall_policy``.",
+      "description": "List firewall zones from the v2 API with internal + external IDs.\n\nFor the plain integration API zone list use `list_firewall_zones` instead.\n\nThe v2 ``firewall-policies`` endpoint uses internal MongoDB ObjectIds for\nzone_id, not the public integration API UUIDs. This tool returns the\nmapping so callers can hand either identifier (or the zone name) to\n``create_firewall_policy`` / ``update_firewall_policy``.",
       "examples": [
         {
           "arguments": {
@@ -17472,7 +17472,7 @@
       }
     },
     {
-      "description": "List all managed hosts/consoles.",
+      "description": "List all managed hosts/consoles.\n\nFor one known console use `get_host` instead. For the controllers this server can be\npointed at use `list_controllers` instead.",
       "examples": [
         {
           "arguments": {
@@ -17872,7 +17872,7 @@
       }
     },
     {
-      "description": "List device tags via the integration API.",
+      "description": "List device tags via the integration API.\n\nFor a plain list use `list_device_tags` instead. For the editable MAC tags use\n`list_mac_tags` instead.",
       "examples": [
         {
           "arguments": {
@@ -18132,7 +18132,7 @@
       }
     },
     {
-      "description": "List sites via the integration API.\n\nReturns UUID-based site identifiers suitable for use with other\nintegration API tools in this module.",
+      "description": "List sites via the integration API.\n\nFor the site list most other tools expect, use `list_sites` instead.\n\nReturns UUID-based site identifiers suitable for use with other\nintegration API tools in this module.",
       "examples": [
         {
           "arguments": {
@@ -18462,7 +18462,7 @@
       }
     },
     {
-      "description": "List MAC tags on a site with the device MACs assigned to each.",
+      "description": "List MAC tags on a site with the device MACs assigned to each.\n\nFor the read-only integration API tags use `list_device_tags` instead.",
       "examples": [
         {
           "arguments": {
@@ -19463,7 +19463,7 @@
       }
     },
     {
-      "description": "Get Protect device update messages.",
+      "description": "Get Protect device update messages.\n\nFor events such as detections use `list_protect_events` instead.",
       "examples": [
         {
           "arguments": {
@@ -19635,7 +19635,7 @@
       }
     },
     {
-      "description": "List UniFi Protect external Alarm Manager arm profiles.\n\nUse when ``nvr.featureFlags.useExternalAlarmManager`` is true. These\nprofiles are not the local ``arm-profiles`` family.\n\nThe Protect 7.4.96 specification defines this route with no query\nparameters and a bare-array response, so the console applies no\nserver-side window. ``limit`` and ``offset`` are therefore applied to the\nreturned collection locally, and ``totalCount`` reports the size of the\nwhole collection while ``count`` reports the size of this page.",
+      "description": "List UniFi Protect external Alarm Manager arm profiles.\n\nFor the profiles stored on the local console use `list_protect_arm_profiles` instead.\n\nUse when ``nvr.featureFlags.useExternalAlarmManager`` is true. These\nprofiles are not the local ``arm-profiles`` family.\n\nThe Protect 7.4.96 specification defines this route with no query\nparameters and a bare-array response, so the console applies no\nserver-side window. ``limit`` and ``offset`` are therefore applied to the\nreturned collection locally, and ``totalCount`` reports the size of the\nwhole collection while ``count`` reports the size of this page.",
       "examples": [
         {
           "arguments": {
@@ -20748,7 +20748,7 @@
       }
     },
     {
-      "description": "List all accessible sites.",
+      "description": "List all accessible sites.\n\nLists the sites of one controller. For Site Manager statistics use\n`list_all_sites_aggregated` instead. For every controller in a fleet use `fleet_sites`\ninstead.",
       "examples": [
         {
           "arguments": {
@@ -22103,7 +22103,7 @@
       }
     },
     {
-      "description": "Query ISP metrics with optional filters.",
+      "description": "Query ISP metrics with optional filters.\n\nFor the metrics of one site without a time range use `get_isp_metrics` instead.",
       "examples": [
         {
           "arguments": {
@@ -23288,7 +23288,7 @@
       }
     },
     {
-      "description": "Lock a wireless client to a specific AP.\n\nA locked client cannot roam and loses WiFi connectivity if that AP is\noffline. AP selectors resolve against UAP devices and gateway radios listed\nin the default All APs group, by exact name or MAC.\nNumeric stat/device state names follow the aiounifi DeviceState enum: 0\ndisconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6\nheartbeat missed, and 7 adopting. States other than connected and\nprovisioning are inferred from the aiounifi enum and have not been\nconfirmed live. A provisioning AP is re-read for up to about 60 seconds\nat 2.5-second intervals until\nconnected before an applied lock; dry runs never wait. Clients should set\nan MCP tool timeout long enough for this wait. Other non-connected states\nrequire allow_offline_ap=True. Read-back verifies the requested lock\nfields and preservation of the explicit user-configuration field allowlist;\nchanging runtime fields such as disconnect_timestamp is allowed.\nThe fixed-AP user-record fields and write shape were confirmed on Network\n11.1.61.",
+      "description": "Lock a wireless client to a specific AP.\n\nTo read the current lock use `get_client_ap_lock` instead.\n\nA locked client cannot roam and loses WiFi connectivity if that AP is\noffline. AP selectors resolve against UAP devices and gateway radios listed\nin the default All APs group, by exact name or MAC.\nNumeric stat/device state names follow the aiounifi DeviceState enum: 0\ndisconnected, 1 connected, 2 pending, 4 upgrading, 5 provisioning, 6\nheartbeat missed, and 7 adopting. States other than connected and\nprovisioning are inferred from the aiounifi enum and have not been\nconfirmed live. A provisioning AP is re-read for up to about 60 seconds\nat 2.5-second intervals until\nconnected before an applied lock; dry runs never wait. Clients should set\nan MCP tool timeout long enough for this wait. Other non-connected states\nrequire allow_offline_ap=True. Read-back verifies the requested lock\nfields and preservation of the explicit user-configuration field allowlist;\nchanging runtime fields such as disconnect_timestamp is allowed.\nThe fixed-AP user-record fields and write shape were confirmed on Network\n11.1.61.",
       "examples": [
         {
           "arguments": {
@@ -23555,7 +23555,7 @@
       }
     },
     {
-      "description": "Set port overrides on a device.\n\nWhen merge=True (default), fetches existing overrides and merges by port_idx.\nWhen merge=False, replaces all overrides with the provided list.",
+      "description": "Set port overrides on a device.\n\nTo read them first use `get_device_port_overrides` instead. To take a link down briefly\nand restore it use `bounce_device_port` instead.\n\nWhen merge=True (default), fetches existing overrides and merges by port_idx.\nWhen merge=False, replaces all overrides with the provided list.",
       "examples": [
         {
           "arguments": {
@@ -26233,7 +26233,7 @@
       }
     },
     {
-      "description": "Update an existing firewall policy.\n\nThe v2 ``firewall-policies`` PUT endpoint requires the **full** policy\nobject \u2014 a partial payload like ``{\"logging\": true}`` is rejected with\n``Validation failed ... field 'action': rejected value [null]``. To\nsupport partial updates from the caller's perspective, this tool\nfetches the existing policy, merges in the provided field overrides,\nstrips ``_id`` / ``predefined`` (which the API controls), and PUTs the\nmerged object back.",
+      "description": "Update an existing firewall policy.\n\nThis writes the zone-based rule set. On a site that still uses legacy rules use\n`update_firewall_rule` instead.\n\nThe v2 ``firewall-policies`` PUT endpoint requires the **full** policy\nobject \u2014 a partial payload like ``{\"logging\": true}`` is rejected with\n``Validation failed ... field 'action': rejected value [null]``. To\nsupport partial updates from the caller's perspective, this tool\nfetches the existing policy, merges in the provided field overrides,\nstrips ``_id`` / ``predefined`` (which the API controls), and PUTs the\nmerged object back.",
       "examples": [
         {
           "arguments": {

@@ -93,6 +93,9 @@ async def list_firewall_zones(
 ) -> list[dict[str, Any]]:
     """List all firewall zones for a site.
 
+    Returns integration API zone IDs. When you need the internal IDs that firewall policies
+    store, use `list_firewall_zones_v2` instead.
+
     Args:
         site_id: Site identifier
         settings: Application settings

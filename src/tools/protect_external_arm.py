@@ -190,6 +190,8 @@ async def list_protect_external_arm_profiles(
 ) -> dict[str, Any]:
     """List UniFi Protect external Alarm Manager arm profiles.
 
+    For the profiles stored on the local console use `list_protect_arm_profiles` instead.
+
     Use when ``nvr.featureFlags.useExternalAlarmManager`` is true. These
     profiles are not the local ``arm-profiles`` family.
 
@@ -453,6 +455,9 @@ async def arm_protect_external_arm_profile(
 ) -> dict[str, Any]:
     """Arm an external Alarm Manager profile.
 
+    To disarm use `disarm_protect_external_arm_profile` instead. For the alarm on the local
+    Protect console use `enable_protect_alarm` instead.
+
     This changes the live security posture of the space. Confirm the
     target profile first. Mock-tested only; not live-verified.
 
@@ -497,6 +502,9 @@ async def disarm_protect_external_arm_profile(
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Disarm an external Alarm Manager profile.
+
+    To arm use `arm_protect_external_arm_profile` instead. For the alarm on the local
+    Protect console use `disable_protect_alarm` instead.
 
     This changes the live security posture of the space. Mock-tested only;
     not live-verified.

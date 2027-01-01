@@ -48,7 +48,10 @@ async def get_protect_subscribe_devices(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for device subscription messages."""
+    """Compatibility wrapper for device subscription messages.
+
+    Alias kept for compatibility. Use `list_protect_device_updates` instead.
+    """
     return await list_protect_device_updates(settings, limit=limit, offset=offset)
 
 
@@ -58,7 +61,10 @@ async def get_protect_device_updates(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for device subscription messages."""
+    """Compatibility wrapper for device subscription messages.
+
+    Alias kept for compatibility. Use `list_protect_device_updates` instead.
+    """
     return await list_protect_device_updates(settings, limit=limit, offset=offset)
 
 
@@ -224,7 +230,10 @@ async def get_protect_subscribe_events(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for Protect event messages."""
+    """Compatibility wrapper for Protect event messages.
+
+    Alias kept for compatibility. Use `list_protect_events` instead.
+    """
     return await list_protect_events(settings, limit=limit, offset=offset)
 
 
@@ -234,7 +243,10 @@ async def get_protect_event_messages(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for Protect event messages."""
+    """Compatibility wrapper for Protect event messages.
+
+    Alias kept for compatibility. Use `list_protect_events` instead.
+    """
     return await list_protect_events(settings, limit=limit, offset=offset)
 
 

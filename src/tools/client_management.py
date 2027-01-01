@@ -943,6 +943,8 @@ async def bulk_client_action(
 async def get_client_ap_lock(site_id: str, client_mac: str, settings: Settings) -> dict[str, Any]:
     """Read a client's fixed-AP lock and current station association.
 
+    To change the lock use `set_client_ap_lock` instead.
+
     Args:
         site_id: Site identifier
         client_mac: Client MAC address
@@ -980,6 +982,8 @@ async def set_client_ap_lock(
     allow_offline_ap: bool | str = False,
 ) -> dict[str, Any]:
     """Lock a wireless client to a specific AP.
+
+    To read the current lock use `get_client_ap_lock` instead.
 
     A locked client cannot roam and loses WiFi connectivity if that AP is
     offline. AP selectors resolve against UAP devices and gateway radios listed

@@ -61,7 +61,7 @@ The Anthropic directory reads `privacyPolicyUrl` and `termsOfServiceUrl` from `p
 
 ## Tools
 
-The server registers 387 tools in local mode, from 68 modules.
+The server registers 387 tools in local mode, from 67 modules.
 
 | Agent card category | Count | What it covers |
 |---|---|---|

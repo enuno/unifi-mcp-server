@@ -150,6 +150,9 @@ def build_snapshot_tools(
     ) -> dict[str, Any]:
         """Health of every controller, as last checked by the fleet worker.
 
+        For device availability by site use `get_site_health_summary` instead. To check only
+        that this server runs use `health_check` instead.
+
         Answers from the worker's snapshot (no controller is contacted). An
         entry is ``stale`` when its last check is more than three health
         intervals old or the worker has never checked it (``unknown``).
@@ -197,6 +200,8 @@ def build_snapshot_tools(
         settings: Settings | None = None,
     ) -> dict[str, Any]:
         """Sites of every controller, as last synced by the fleet worker.
+
+        Answers from stored snapshots. For one controller, live, use `list_sites` instead.
 
         Args:
             controllers: Only these controllers
@@ -398,6 +403,8 @@ def build_snapshot_tools(
         settings: Settings | None = None,
     ) -> dict[str, Any]:
         """Compare site names across controllers.
+
+        To compare performance rather than names use `compare_site_performance` instead.
 
         Answers from the worker's site snapshot, so no controller is contacted.
         Shows sites that exist on every controller and sites that exist only on

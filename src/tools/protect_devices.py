@@ -98,7 +98,10 @@ async def list_protect_device_updates(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Get Protect device update messages."""
+    """Get Protect device update messages.
+
+    For events such as detections use `list_protect_events` instead.
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

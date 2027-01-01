@@ -12,7 +12,7 @@ from fastmcp import FastMCP
 from src.config import Settings
 from src.tool_registry import register_module_tools
 from src.tools import port_profiles
-from src.utils import ValidationError
+from src.utils import ResourceNotFoundError, ValidationError
 
 MAC = "aa:bb:cc:dd:ee:ff"
 ID = "a" * 24
@@ -91,6 +91,52 @@ def controller(monkeypatch):
 
     monkeypatch.setattr(httpx.AsyncClient, "send", send)
     return c
+
+
+@pytest.mark.parametrize("value", ["true", "YES", "1"])
+async def test_direct_preview_strings(controller, value):
+    result = await port_profiles.bounce_device_port(
+        **ARGS, settings=controller.settings, dry_run=value
+    )
+    assert result["dry_run"] is True and not controller.writes
+
+
+async def test_invalid_client_inventory_prevents_disable(controller):
+    controller.clients = [None]
+    with pytest.raises(ValidationError, match="Incomplete controller response"):
+        await port_profiles.bounce_device_port(**ARGS, settings=controller.settings, confirm=True)
+    assert not controller.writes
+
+
+async def test_switch_not_found_prevents_disable(controller):
+    controller.devices = []
+    with pytest.raises(ResourceNotFoundError):
+        await port_profiles.bounce_device_port(**ARGS, settings=controller.settings, confirm=True)
+    assert not controller.writes
+
+
+@pytest.mark.parametrize(
+    "port, reason",
+    [({"port_idx": 3}, "Cannot exclude an uplink"), ({"port_idx": 4}, "matching switch port")],
+)
+async def test_missing_port_or_uplink_evidence_prevents_disable(controller, port, reason):
+    controller.switch["port_table"] = [port]
+    with pytest.raises(ValidationError, match=reason):
+        await port_profiles.bounce_device_port(**ARGS, settings=controller.settings, confirm=True)
+    assert not controller.writes
+
+
+async def test_replaced_switch_blocks_restore(controller):
+    async def replace_switch(seconds):
+        controller.switch["mac"] = "00:11:22:33:44:99"
+
+    with patch("asyncio.sleep", side_effect=replace_switch):
+        result = await port_profiles.bounce_device_port(
+            **ARGS, settings=controller.settings, confirm=True
+        )
+    assert len(controller.writes) == 1
+    assert not result["restored"] and not result["success"]
+    assert result["saved_override"] == SAVED
 
 
 async def test_registered_preview(controller):

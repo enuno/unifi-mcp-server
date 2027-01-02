@@ -156,10 +156,53 @@ def test_claude_jobs_use_only_their_own_limited_token():
 
 
 def test_claude_jobs_only_read_text_from_trusted_authors():
-    trusted = """contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event."""
+    """Each event must check the author of the text it delivers, not just any author."""
+    author_of = {
+        "issues": "issue",
+        "issue_comment": "comment",
+        "pull_request_review_comment": "comment",
+        "pull_request_review": "review",
+    }
     for name, events, job, _ in _claude_jobs():
-        if events <= {"schedule", "workflow_dispatch"}:
+        events -= {"schedule", "workflow_dispatch"}
+        if not events:
             continue
-        condition = job.get("if", "")
-        assert condition.count(trusted) == len(events), name
-        assert condition.count(".author_association)") == len(events), name
+        condition = " ".join(job.get("if", "").split())
+        branches = condition.split(" || (github.event_name")
+        assert len(branches) == len(events), name
+        for event in events:
+            gate = (
+                """contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), """
+                f"github.event.{author_of[event]}.author_association)"
+            )
+            # A workflow with one event does not need to name it.
+            own = [b for b in branches if len(events) == 1 or f"== '{event}' &&" in b]
+            assert len(own) == 1, (name, event)
+            assert f"&& {gate}" in own[0] or own[0] == gate, (name, event)
+
+
+def test_actions_are_pinned_to_a_commit_with_a_readable_version():
+    """A tag can be moved to other code; Dependabot updates the commit and comment."""
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for line in path.read_text().splitlines():
+            if re.match(r"\s*(- )?uses:", line):
+                assert re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line), (path.name, line)
+
+
+def test_workflows_do_not_run_unpinned_installers():
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        text = path.read_text()
+        assert not re.search(r"curl[^\n]*\|\s*(ba)?sh\b", text), path.name
+        assert not re.search(r"pip install (uv|interrogate|detect-secrets|bandit)", text), path.name
+        for job in yaml.safe_load(text)["jobs"].values():
+            for step in job.get("steps", []):
+                if step.get("uses", "").startswith("astral-sh/setup-uv@"):
+                    assert step.get("with", {}).get("version") == "0.14.0", path.name
+
+
+def test_dockerfile_images_are_pinned_by_digest():
+    images = re.findall(r"^FROM (\S+)", (ROOT / "Dockerfile").read_text(), re.M)
+    assert images
+    assert all(re.search(r":[\w.-]+@sha256:[0-9a-f]{64}$", image) for image in images)
+    python = {image for image in images if image.startswith("python:")}
+    assert len(python) == 1, "the build and runtime stages must use the same Python image"

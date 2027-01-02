@@ -1,7 +1,10 @@
 # Multi-stage build for UniFi MCP Server
 # Using Alpine Linux for minimal attack surface and reduced CVEs
 
-FROM python:3.15-alpine AS builder
+# Images are pinned by digest; Dependabot opens the updates.
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
+
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS builder
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
@@ -19,7 +22,7 @@ RUN apk add --no-cache --virtual .build-deps \
     rust
 
 # Install uv for faster dependency management
-RUN pip install uv
+COPY --from=uv /uv /usr/local/bin/uv
 
 # Set working directory
 WORKDIR /build
@@ -36,7 +39,7 @@ RUN uv venv /opt/venv && \
     uv pip install --no-cache ".${EXTRAS:+[$EXTRAS]}"
 
 # Final stage - minimal runtime image
-FROM python:3.15-alpine
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \

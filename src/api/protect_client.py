@@ -17,6 +17,7 @@ from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
 from ..config import APIType, Settings
 from ..utils.exceptions import APIError, AuthenticationError
 from ..utils.logger import get_logger
+from ..utils.sanitize import MAC_ADDRESS
 from .pool import active_pool
 from .tls import httpx_verify, tls_event_hooks
 
@@ -235,7 +236,8 @@ class ProtectClient:
         try:
             response = await self.client.request(method, url, params=params, json=json_data)
             duration_ms = int((time.time() - start_time) * 1000)
-            self.logger.debug(f"Protect {method} {url} completed in {duration_ms}ms")
+            safe_url = MAC_ADDRESS.sub("<mac>", url)
+            self.logger.debug(f"Protect {method} {safe_url} completed in {duration_ms}ms")
 
             if response.status_code >= 400:
                 raise APIError(

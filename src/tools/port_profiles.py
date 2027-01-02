@@ -1390,8 +1390,10 @@ async def set_device_port_overrides(
 
             if dry_run:
                 logger.info(
-                    f"DRY RUN: Would set {len(final_overrides)} port overrides "
-                    f"on device '{device_id}' in site '{site_id}'"
+                    sanitize_log_message(
+                        f"DRY RUN: Would set {len(final_overrides)} port overrides "
+                        f"on device '{device_id}' in site '{site_id}'"
+                    )
                 )
                 log_audit(
                     operation="set_device_port_overrides",
@@ -1471,8 +1473,10 @@ async def set_device_port_overrides(
             observed_overrides = observed_state["overrides"]
 
             logger.info(
-                f"Set {len(final_overrides)} port overrides on device "
-                f"'{device_id}' in site '{site_id}'"
+                sanitize_log_message(
+                    f"Set {len(final_overrides)} port overrides on device "
+                    f"'{device_id}' in site '{site_id}'"
+                )
             )
             log_audit(
                 operation="set_device_port_overrides",

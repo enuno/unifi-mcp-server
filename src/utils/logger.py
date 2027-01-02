@@ -1,16 +1,14 @@
 """Structured logging configuration for UniFi MCP Server."""
 
 import logging
-import re
 import sys
 from typing import Any
+
+from .sanitize import MAC_ADDRESS
 
 # Configure logging format
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
-
-# Separated form only: twelve bare hex digits are also the tail of a UUID.
-_MAC_ADDRESS = re.compile(r"\b[0-9a-f]{2}(?:(?::|-|%3A)[0-9a-f]{2}){5}\b", re.IGNORECASE)
 
 
 def get_logger(name: str, level: str | None = None) -> logging.Logger:
@@ -65,7 +63,7 @@ def log_api_request(
     context = {
         "method": method,
         # Some routes carry a client or device MAC address in the path.
-        "url": _MAC_ADDRESS.sub("<mac>", url),
+        "url": MAC_ADDRESS.sub("<mac>", url),
         "status_code": status_code,
         "duration_ms": duration_ms,
         **kwargs,

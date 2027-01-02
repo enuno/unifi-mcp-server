@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ..config import Settings
-from ..utils import get_logger
+from ..utils import get_logger, sanitize_log_message
 from .receiver import WebhookEvent
 
 if TYPE_CHECKING:
@@ -50,7 +50,9 @@ class WebhookEventHandler:
         device_name = event.data.get("name", "Unknown")
 
         self.logger.info(
-            f"Device came online: {device_name} ({device_mac}) in site {event.site_id}"
+            sanitize_log_message(
+                f"Device came online: {device_name} ({device_mac}) in site {event.site_id}"
+            )
         )
 
         await self._invalidate_reads()
@@ -65,7 +67,9 @@ class WebhookEventHandler:
         device_name = event.data.get("name", "Unknown")
 
         self.logger.warning(
-            f"Device went offline: {device_name} ({device_mac}) in site {event.site_id}"
+            sanitize_log_message(
+                f"Device went offline: {device_name} ({device_mac}) in site {event.site_id}"
+            )
         )
 
         await self._invalidate_reads()
@@ -81,7 +85,10 @@ class WebhookEventHandler:
         ssid = event.data.get("essid", "N/A")
 
         self.logger.info(
-            f"Client connected: {client_name} ({client_mac}) to {ssid} " f"in site {event.site_id}"
+            sanitize_log_message(
+                f"Client connected: {client_name} ({client_mac}) to {ssid} "
+                f"in site {event.site_id}"
+            )
         )
 
         await self._invalidate_reads()
@@ -96,7 +103,9 @@ class WebhookEventHandler:
         client_name = event.data.get("hostname", "Unknown")
 
         self.logger.info(
-            f"Client disconnected: {client_name} ({client_mac}) from site {event.site_id}"
+            sanitize_log_message(
+                f"Client disconnected: {client_name} ({client_mac}) from site {event.site_id}"
+            )
         )
 
         await self._invalidate_reads()
@@ -112,7 +121,10 @@ class WebhookEventHandler:
         severity = event.data.get("severity", "info")
 
         self.logger.warning(
-            f"Alert raised in site {event.site_id}: [{severity}] " f"{alert_type} - {alert_message}"
+            sanitize_log_message(
+                f"Alert raised in site {event.site_id}: [{severity}] "
+                f"{alert_type} - {alert_message}"
+            )
         )
 
         # Example: Could trigger notifications, update monitoring systems, etc.
@@ -126,7 +138,11 @@ class WebhookEventHandler:
         event_key = event.data.get("key", "unknown")
         event_msg = event.data.get("msg", "")
 
-        self.logger.info(f"Event occurred in site {event.site_id}: {event_key} - {event_msg}")
+        self.logger.info(
+            sanitize_log_message(
+                f"Event occurred in site {event.site_id}: {event_key} - {event_msg}"
+            )
+        )
 
     async def handle_wildcard(self, event: WebhookEvent) -> None:
         """Handle any event (wildcard handler).
@@ -135,7 +151,9 @@ class WebhookEventHandler:
             event: Webhook event
         """
         self.logger.debug(
-            f"Wildcard handler received event: {event.event_type} from site {event.site_id}"
+            sanitize_log_message(
+                f"Wildcard handler received event: {event.event_type} from site {event.site_id}"
+            )
         )
 
     def get_default_handlers(self) -> dict[str, Callable]:

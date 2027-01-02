@@ -4,6 +4,7 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -155,54 +156,208 @@ def test_claude_jobs_use_only_their_own_limited_token():
         assert "id-token" not in job["permissions"], name
 
 
+AUTHOR_OF = {
+    "issues": "issue",
+    "issue_comment": "comment",
+    "pull_request_review_comment": "comment",
+    "pull_request_review": "review",
+}
+
+
+def _split_top_level(expression: str, operator: str) -> list[str]:
+    """Split on an operator outside parentheses and quoted strings."""
+    parts, depth, quoted, start, i = [], 0, False, 0, 0
+    while i < len(expression):
+        char = expression[i]
+        if char == "'":
+            quoted = not quoted
+        elif not quoted and char in "()":
+            depth += 1 if char == "(" else -1
+        elif not quoted and depth == 0 and expression.startswith(operator, i):
+            parts.append(expression[start:i].strip())
+            i += len(operator)
+            start = i
+            continue
+        i += 1
+    return [*parts, expression[start:].strip()]
+
+
+def _author_gate(event: str) -> str:
+    return (
+        """contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), """
+        f"github.event.{AUTHOR_OF[event]}.author_association)"
+    )
+
+
+def _gates_every_event(condition: str, events: set[str]) -> bool:
+    """Whether every way to satisfy the condition requires a trusted author."""
+    gated = []
+    for branch in _split_top_level(" ".join(condition.split()), "||"):
+        terms = _split_top_level(branch, "&&")
+        if len(terms) == 1 and branch.startswith("(") and branch.endswith(")"):
+            terms = _split_top_level(branch[1:-1], "&&")
+        # A workflow with one event does not need to name it.
+        named = [e for e in events if f"github.event_name == '{e}'" in terms] or (
+            list(events) if len(events) == 1 else []
+        )
+        if len(named) != 1 or _author_gate(named[0]) not in terms:
+            return False
+        gated += named
+    return sorted(gated) == sorted(events)
+
+
 def test_claude_jobs_only_read_text_from_trusted_authors():
     """Each event must check the author of the text it delivers, not just any author."""
-    author_of = {
-        "issues": "issue",
-        "issue_comment": "comment",
-        "pull_request_review_comment": "comment",
-        "pull_request_review": "review",
-    }
     for name, events, job, _ in _claude_jobs():
         events -= {"schedule", "workflow_dispatch"}
-        if not events:
-            continue
-        condition = " ".join(job.get("if", "").split())
-        branches = condition.split(" || (github.event_name")
-        assert len(branches) == len(events), name
-        for event in events:
-            gate = (
-                """contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), """
-                f"github.event.{author_of[event]}.author_association)"
-            )
-            # A workflow with one event does not need to name it.
-            own = [b for b in branches if len(events) == 1 or f"== '{event}' &&" in b]
-            assert len(own) == 1, (name, event)
-            assert f"&& {gate}" in own[0] or own[0] == gate, (name, event)
+        if events:
+            assert _gates_every_event(job.get("if", ""), events), name
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "",
+        "always()",
+        f"{_author_gate('issues')} || always()",
+        f"github.event_name == 'issues' && {_author_gate('issues')} || always()",
+        f"github.event_name == 'issues' && ({_author_gate('issues')} || always())",
+        f"!{_author_gate('issues')}",
+        _author_gate("issue_comment"),
+    ],
+)
+def test_author_gate_check_rejects_ways_around_it(condition):
+    assert not _gates_every_event(condition, {"issues"})
+
+
+def test_author_gate_check_needs_the_right_author_for_each_event():
+    def branch(event, author):
+        return f"(github.event_name == '{event}' && {_author_gate(author)})"
+
+    events = {"issues", "issue_comment"}
+    issues, comment = branch("issues", "issues"), branch("issue_comment", "issue_comment")
+    assert _gates_every_event(f"{issues} || {comment}", events)
+    assert not _gates_every_event(issues, events)
+    assert not _gates_every_event(f"{issues} || {issues}", events)
+    assert not _gates_every_event(f"{issues} || {branch('issue_comment', 'issues')}", events)
+
+
+def _unpinned_actions(text: str) -> list[str]:
+    """Return actions without a commit and a readable version, however they are written."""
+    unpinned = []
+    for job in yaml.safe_load(text)["jobs"].values():
+        for item in [job, *job.get("steps", [])]:
+            uses = item.get("uses")
+            if uses is None or uses.startswith("./"):
+                continue
+            lines = [line for line in text.splitlines() if uses in line]
+            if not re.search(r"@[0-9a-f]{40}$", uses) or not all(
+                re.search(re.escape(uses) + r"[\"']? # v\d+\.\d+\.\d+$", line) for line in lines
+            ):
+                unpinned.append(uses)
+    return unpinned
 
 
 def test_actions_are_pinned_to_a_commit_with_a_readable_version():
     """A tag can be moved to other code; Dependabot updates the commit and comment."""
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        for line in path.read_text().splitlines():
-            if re.match(r"\s*(- )?uses:", line):
-                assert re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line), (path.name, line)
+        assert _unpinned_actions(path.read_text()) == [], path.name
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "- uses: a/b@v1",
+        "-   uses: a/b@v1",
+        '- "uses": a/b@v1',
+        "- {uses: a/b@v1}",
+        "- uses: a/b",
+        "- uses: docker://alpine:3",
+        f"- uses: a/b@{'0' * 40}",
+    ],
+)
+def test_action_pin_check_rejects_every_spelling(step):
+    assert _unpinned_actions(f"jobs:\n  x:\n    steps:\n      {step}\n")
+
+
+_DOWNLOAD = r"\b(?:curl|wget)\b"
+_SHELL = r"(?:\S*/)?(?:ba|da|z|k)?sh\b"
+UNPINNED_INSTALL = re.compile(
+    rf"{_DOWNLOAD}[^\n;]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:env\s+)?{_SHELL}"
+    rf"|{_SHELL}[^\n;|]*(?:<\(|\$\(|`)\s*{_DOWNLOAD}"
+    r"|\bpip3? install\b[^\n;&|]*[\s\"'](?:uv|interrogate|detect-secrets|bandit)(?![\w.-]|[^\s]*==)"
+)
+
+
+def _runs_unpinned_installer(script: str) -> bool:
+    return bool(UNPINNED_INSTALL.search(re.sub(r"\\\n\s*", " ", script)))
 
 
 def test_workflows_do_not_run_unpinned_installers():
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        text = path.read_text()
-        assert not re.search(r"curl[^\n]*\|\s*(ba)?sh\b", text), path.name
-        assert not re.search(r"pip install (uv|interrogate|detect-secrets|bandit)", text), path.name
-        for job in yaml.safe_load(text)["jobs"].values():
+        for job in yaml.safe_load(path.read_text())["jobs"].values():
             for step in job.get("steps", []):
+                assert not _runs_unpinned_installer(step.get("run", "")), path.name
                 if step.get("uses", "").startswith("astral-sh/setup-uv@"):
                     assert step.get("with", {}).get("version") == "0.14.0", path.name
 
 
+@pytest.mark.parametrize(
+    "script",
+    [
+        "curl -LsSf https://x/install.sh | sh",
+        "curl -LsSf https://x/install.sh \\\n  | bash -s -- -y",
+        "wget -qO- https://x | bash",
+        "curl https://x | sudo -E bash",
+        "curl https://x | /bin/sh",
+        "bash <(curl -s https://x)",
+        'sh -c "$(curl -fsSL https://x)"',
+        "pip install uv",
+        "pip3 install -U uv",
+        "python -m pip install --upgrade 'bandit[sarif]'",
+        "pip install requests detect-secrets",
+    ],
+)
+def test_installer_check_rejects_every_spelling(script):
+    assert _runs_unpinned_installer(script)
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "curl -fsSL https://x -o tool.tar.gz\nsha256sum --check sums",
+        "curl -s https://x | tar xz",
+        "pip install uv==0.14.0",
+        "pip install uvicorn",
+    ],
+)
+def test_installer_check_allows_verified_or_pinned_downloads(script):
+    assert not _runs_unpinned_installer(script)
+
+
+def _base_images(dockerfile: str) -> list[str]:
+    """Return external base images, skipping flags, earlier stages and scratch."""
+    images, stages = [], {"scratch"}
+    for line in re.sub(r"\\\n\s*", " ", dockerfile).splitlines():
+        words = line.split()
+        if not words or words[0].upper() != "FROM":
+            continue
+        args = [word for word in words[1:] if not word.startswith("--")]
+        if args[0].lower() not in stages:
+            images.append(args[0])
+        if len(args) == 3:
+            stages.add(args[2].lower())
+    return images
+
+
 def test_dockerfile_images_are_pinned_by_digest():
-    images = re.findall(r"^FROM (\S+)", (ROOT / "Dockerfile").read_text(), re.M)
+    images = _base_images((ROOT / "Dockerfile").read_text())
     assert images
     assert all(re.search(r":[\w.-]+@sha256:[0-9a-f]{64}$", image) for image in images)
     python = {image for image in images if image.startswith("python:")}
     assert len(python) == 1, "the build and runtime stages must use the same Python image"
+
+
+def test_base_image_check_reads_every_from_line():
+    dockerfile = "FROM --platform=$BUILDPLATFORM a:1 AS one\nfrom b:2\nFROM one\nFROM scratch\n"
+    assert _base_images(dockerfile) == ["a:1", "b:2"]

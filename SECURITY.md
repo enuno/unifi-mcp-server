@@ -25,13 +25,10 @@ We take the security of the UniFi MCP Server seriously. If you believe you have 
 
 **Report security vulnerabilities via GitHub Security Advisories:**
 
-1. Go to the repository's Security tab
-2. Click "Report a vulnerability"
-3. Fill out the vulnerability report form with as much detail as possible
+1. Open the [private vulnerability report form](https://github.com/enuno/unifi-mcp-server/security/advisories/new), or click "Report a vulnerability" in the repository's Security tab
+2. Fill out the form with as much detail as possible
 
-**Alternatively, you can email the maintainers directly at:**
-
-- Use [GitHub Security Advisories](https://github.com/enuno/unifi-mcp-server/security/advisories) to report vulnerabilities
+Only the maintainers can see your report.
 
 ### What to Include in Your Report
 

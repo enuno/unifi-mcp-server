@@ -322,9 +322,11 @@ def _evidence_section(spec: WorkflowSpec, context: RenderContext) -> list[str]:
     if available and context.discovery:
         lines.extend(
             [
-                "Tool names in this workflow are catalog entries, not direct MCP calls. "
-                "Check each schema with `describe_tool(name=...)` first. Pass the matching "
-                "JSON object as `arguments` to the read gateway.",
+                (
+                    "Tool names in this workflow are catalog entries, not direct MCP calls. "
+                    "Check each schema with `describe_tool(name=...)` first. Pass the matching "
+                    "JSON object as `arguments` to the read gateway."
+                ),
                 "",
             ]
         )
@@ -340,8 +342,10 @@ def _evidence_section(spec: WorkflowSpec, context: RenderContext) -> list[str]:
         lines.extend(
             [
                 "",
-                "The following evidence is **not** available in this session. Report it "
-                "as unavailable rather than guessing at it:",
+                (
+                    "The following evidence is **not** available in this session. Report it "
+                    "as unavailable rather than guessing at it:"
+                ),
                 "",
             ]
         )

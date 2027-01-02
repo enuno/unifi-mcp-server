@@ -126,6 +126,40 @@ def test_mcp_floor_excludes_known_vulnerable_versions():
     """1.30.0 is the first 1.x release with every published fix; 2.x drops imports we use."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert "mcp[cli]>=1.30.0,<2" in project["dependencies"]
+    # OSV Scanner 1.9.0 reads ">=1.30.0,<2" as one version and reports fixed flaws.
     for skills in (".agents", ".claude"):
         path = ROOT / skills / "skills/mcp-builder/scripts/requirements.txt"
-        assert "mcp>=1.30.0,<2" in path.read_text().splitlines()
+        assert "mcp~=1.30" in path.read_text().splitlines()
+
+
+def _claude_jobs():
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+        for job in workflow["jobs"].values():
+            for step in job.get("steps", []):
+                if step.get("uses", "").startswith("anthropics/claude-code-action@"):
+                    yield path.name, set(workflow["on"]), job, step
+
+
+def test_claude_jobs_use_only_their_own_limited_token():
+    """Without github_token the action swaps an OIDC token for its app's wider token."""
+    jobs = list(_claude_jobs())
+    assert {name for name, *_ in jobs} == {
+        "bug-report-handler.yml",
+        "claude-auto-triage.yml",
+        "claude-repo-maintainer.yml",
+        "claude.yml",
+    }
+    for name, _, job, step in jobs:
+        assert step["with"].get("github_token") == "${{ secrets.GITHUB_TOKEN }}", name
+        assert "id-token" not in job["permissions"], name
+
+
+def test_claude_jobs_only_read_text_from_trusted_authors():
+    trusted = """contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event."""
+    for name, events, job, _ in _claude_jobs():
+        if events <= {"schedule", "workflow_dispatch"}:
+            continue
+        condition = job.get("if", "")
+        assert condition.count(trusted) == len(events), name
+        assert condition.count(".author_association)") == len(events), name

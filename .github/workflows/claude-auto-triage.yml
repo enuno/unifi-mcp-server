@@ -7,6 +7,10 @@ permissions: {}
 
 jobs:
   triage:
+    # The issue text becomes Claude's prompt and the job can edit any issue, so
+    # only run it on issues written by an owner, org member or collaborator.
+    if: |
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
     permissions:
       # The checkout needs to read the repository. Listing a permissions block

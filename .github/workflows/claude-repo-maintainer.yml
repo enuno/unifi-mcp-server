@@ -13,7 +13,8 @@ jobs:
       contents: read # The job reports findings in an issue and never pushes.
       issues: write
       pull-requests: write
-      id-token: write
+      # No id-token: without github_token the action would swap an OIDC token for
+      # its app's token, which can write contents whatever this block says.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,6 +23,7 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: |
             REPO: ${{ github.repository }}
 

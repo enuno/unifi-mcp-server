@@ -1,2 +1,3 @@
 anthropic>=0.39.0
-mcp>=1.25.0  # Updated to fix CVE-2025-66416, CVE-2025-53365, CVE-2025-53366
+# 1.30.0 is the first 1.x release with every published fix; connections.py needs 1.x.
+mcp>=1.30.0,<2

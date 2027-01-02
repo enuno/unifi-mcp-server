@@ -4,6 +4,8 @@ on:
   issues:
     types: [opened, edited, labeled]
 
+permissions: {}
+
 jobs:
   bug-handler:
     # Only run for issues with [Bug] in the title, written by an owner, org

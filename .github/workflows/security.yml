@@ -10,10 +10,9 @@ on:
     - cron: '0 0 * * 1'
   workflow_dispatch:
 
+# Jobs that upload scan results ask for security-events: write themselves.
 permissions:
   contents: read
-  security-events: write
-  actions: read
 
 jobs:
   dynamic-ci:
@@ -49,6 +48,10 @@ jobs:
       !cancelled() &&
       needs.dynamic-ci.outputs.codeql != 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
@@ -207,6 +210,10 @@ jobs:
       !cancelled() &&
       needs.dynamic-ci.outputs.bandit-scan != 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -259,6 +266,10 @@ jobs:
       !cancelled() &&
       needs.dynamic-ci.outputs.trivy-scan != 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -305,6 +316,10 @@ jobs:
       (github.event_name != 'schedule') &&
       needs.dynamic-ci.outputs.docker-scan != 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -359,6 +374,10 @@ jobs:
       !cancelled() &&
       needs.dynamic-ci.outputs.osv-scanner != 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

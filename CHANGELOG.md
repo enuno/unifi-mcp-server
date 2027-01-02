@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Releases now carry signed build provenance and SBOMs for the Python packages and both images, checked before PyPI publication ([#435](https://github.com/enuno/unifi-mcp-server/issues/435)).
 - CI and release images apply Alpine security updates on every run instead of reusing a cached layer.
 - Log masking now covers MAC addresses in every format the server accepts, including dashes, dots and no separators, not only colons. Webhook event, topology and port override messages now use it. Webhook events used to log the full address. Request logs replace a MAC address in the URL with `<mac>`.
+- Installs now require `mcp` 1.30.0 or later. Older versions have known flaws in HTTP sessions, bearer-token checks and OAuth. The 0.17.0 Docker images already include 1.30.0.
 - Block, unblock, reconnect, restart, locate, upgrade and adopt logs no longer name the target. Other messages can still show an ID, or the last two digits of a MAC address. The audit record stays in the audit log.
 
 ## [0.17.0] - 2027-01-01

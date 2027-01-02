@@ -317,11 +317,8 @@ async def update_port_forward(
             response = await client.put(
                 f"/ea/sites/{site_id}/rest/portforward/{rule_id}", json_data=update_data
             )
-            if isinstance(response, list):
-                updated_rule: dict[str, Any] = response[0]
-            else:
-                data_list = response.get("data", [{}])
-                updated_rule = data_list[0] if isinstance(data_list, list) else data_list
+            data = response if isinstance(response, list) else response.get("data", [{}])
+            updated_rule: dict[str, Any] = data[0] if isinstance(data, list) else data
 
             logger.info(
                 sanitize_log_message(

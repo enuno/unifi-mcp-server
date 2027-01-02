@@ -448,6 +448,7 @@ def main(argv: list[str] | None = None) -> int:
         print("error: --manifest checks one archive at a time", file=sys.stderr)
         return 2
     manifest_problems: list[str] = []
+    manifest: ArchiveManifest | None = None
     if args.manifest is not None:
         try:
             manifest = read_manifest(args.manifest)
@@ -471,13 +472,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     report.problems[:0] = manifest_problems
-    if args.manifest is not None:
+    if manifest is not None:
         for chain_id in sorted(report.chain_ids - set(manifest.heads)):
             report.problems.append(f"archive: chain {chain_id[:8]} is not in its manifest")
-    if args.manifest is not None and report.records != manifest.records:
-        report.problems.append(
-            f"archive: holds {report.records} record(s), its manifest says {manifest.records}"
-        )
+        if report.records != manifest.records:
+            report.problems.append(
+                f"archive: holds {report.records} record(s), its manifest says {manifest.records}"
+            )
     for problem in report.problems:
         print(problem)
     status = "OK" if report.ok else f"FAILED ({len(report.problems)} problem(s))"

@@ -47,7 +47,7 @@ async def get_client_details(site_id: str, client_mac: str, settings: Settings) 
         for client_data in clients_data:
             if validate_mac_address(client_data.get("mac", "")) == client_mac:
                 client_obj = Client(**client_data)
-                logger.info(sanitize_log_message(f"Retrieved client details for {client_mac}"))
+                logger.info(sanitize_log_message("Retrieved client details"))
                 return client_obj.model_dump()
 
         # If not found in active, try all users
@@ -57,7 +57,7 @@ async def get_client_details(site_id: str, client_mac: str, settings: Settings) 
         for client_data in clients_data:
             if validate_mac_address(client_data.get("mac", "")) == client_mac:
                 client_obj = Client(**client_data)
-                logger.info(sanitize_log_message(f"Retrieved client details for {client_mac}"))
+                logger.info(sanitize_log_message("Retrieved client details"))
                 return client_obj.model_dump()
 
         raise ResourceNotFoundError("client", client_mac)
@@ -117,7 +117,7 @@ async def get_client_statistics(
                     "uptime": client_data.get("uptime", 0),
                     "is_wired": client_data.get("is_wired", False),
                 }
-                logger.info(sanitize_log_message(f"Retrieved statistics for client {client_mac}"))
+                logger.info(sanitize_log_message("Retrieved client statistics"))
                 return stats
 
         raise ResourceNotFoundError("client", client_mac)

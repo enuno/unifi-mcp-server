@@ -56,9 +56,7 @@ async def block_client(
     parameters = {"site_id": site_id, "client_mac": client_mac}
 
     if dry_run:
-        logger.info(
-            sanitize_log_message(f"DRY RUN: Would block client '{client_mac}' in site '{site_id}'")
-        )
+        logger.info(sanitize_log_message(f"DRY RUN: Would block client in site '{site_id}'"))
         log_audit(
             operation="block_client",
             parameters=parameters,
@@ -89,7 +87,7 @@ async def block_client(
             block_data = {"mac": client_mac, "cmd": "block-sta"}
             response = await client.post(f"/ea/sites/{site_id}/cmd/stamgr", json_data=block_data)
 
-            logger.info(sanitize_log_message(f"Blocked client '{client_mac}' in site '{site_id}'"))
+            logger.info(sanitize_log_message(f"Blocked client in site '{site_id}'"))
             log_audit(
                 operation="block_client",
                 parameters=parameters,
@@ -104,7 +102,7 @@ async def block_client(
             }
 
     except Exception as e:
-        logger.error(sanitize_log_message(f"Failed to block client '{client_mac}': {e}"))
+        logger.error(sanitize_log_message(f"Failed to block client: {type(e).__name__}"))
         log_audit(
             operation="block_client",
             parameters=parameters,
@@ -145,11 +143,7 @@ async def unblock_client(
     parameters = {"site_id": site_id, "client_mac": client_mac}
 
     if dry_run:
-        logger.info(
-            sanitize_log_message(
-                f"DRY RUN: Would unblock client '{client_mac}' in site '{site_id}'"
-            )
-        )
+        logger.info(sanitize_log_message(f"DRY RUN: Would unblock client in site '{site_id}'"))
         log_audit(
             operation="unblock_client",
             parameters=parameters,
@@ -167,9 +161,7 @@ async def unblock_client(
             unblock_data = {"mac": client_mac, "cmd": "unblock-sta"}
             await client.post(f"/ea/sites/{site_id}/cmd/stamgr", json_data=unblock_data)
 
-            logger.info(
-                sanitize_log_message(f"Unblocked client '{client_mac}' in site '{site_id}'")
-            )
+            logger.info(sanitize_log_message(f"Unblocked client in site '{site_id}'"))
             log_audit(
                 operation="unblock_client",
                 parameters=parameters,
@@ -184,7 +176,7 @@ async def unblock_client(
             }
 
     except Exception as e:
-        logger.error(sanitize_log_message(f"Failed to unblock client '{client_mac}': {e}"))
+        logger.error(sanitize_log_message(f"Failed to unblock client: {type(e).__name__}"))
         log_audit(
             operation="unblock_client",
             parameters=parameters,
@@ -227,9 +219,7 @@ async def reconnect_client(
 
     if dry_run:
         logger.info(
-            sanitize_log_message(
-                f"DRY RUN: Would force reconnect for client '{client_mac}' in site '{site_id}'"
-            )
+            sanitize_log_message(f"DRY RUN: Would force reconnect for client in site '{site_id}'")
         )
         log_audit(
             operation="reconnect_client",
@@ -263,11 +253,7 @@ async def reconnect_client(
                 f"/ea/sites/{site_id}/cmd/stamgr", json_data=reconnect_data
             )
 
-            logger.info(
-                sanitize_log_message(
-                    f"Forced reconnect for client '{client_mac}' in site '{site_id}'"
-                )
-            )
+            logger.info(sanitize_log_message(f"Forced reconnect for client in site '{site_id}'"))
             log_audit(
                 operation="reconnect_client",
                 parameters=parameters,
@@ -282,7 +268,7 @@ async def reconnect_client(
             }
 
     except Exception as e:
-        logger.error(sanitize_log_message(f"Failed to reconnect client '{client_mac}': {e}"))
+        logger.error(sanitize_log_message(f"Failed to reconnect client: {type(e).__name__}"))
         log_audit(
             operation="reconnect_client",
             parameters=parameters,
@@ -472,7 +458,7 @@ async def limit_bandwidth(
     if dry_run:
         logger.info(
             sanitize_log_message(
-                f"DRY RUN: Would apply bandwidth limits to client '{client_mac}' in site '{site_id}'"
+                f"DRY RUN: Would apply bandwidth limits to client in site '{site_id}'"
             )
         )
         log_audit(

@@ -4,6 +4,8 @@ import logging
 import sys
 from typing import Any
 
+from .sanitize import MAC_ADDRESS
+
 # Configure logging format
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -60,7 +62,8 @@ def log_api_request(
     """
     context = {
         "method": method,
-        "url": url,
+        # Some routes carry a client or device MAC address in the path.
+        "url": MAC_ADDRESS.sub("<mac>", url),
         "status_code": status_code,
         "duration_ms": duration_ms,
         **kwargs,

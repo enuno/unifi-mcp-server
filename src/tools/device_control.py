@@ -99,11 +99,7 @@ async def restart_device(
     parameters = {"site_id": site_id, "device_mac": device_mac}
 
     if dry_run:
-        logger.info(
-            sanitize_log_message(
-                f"DRY RUN: Would restart device '{device_mac}' in site '{site_id}'"
-            )
-        )
+        logger.info(sanitize_log_message(f"DRY RUN: Would restart device in site '{site_id}'"))
         log_audit(
             operation="restart_device",
             parameters=parameters,
@@ -134,11 +130,7 @@ async def restart_device(
             restart_data = {"mac": device_mac, "cmd": "restart"}
             response = await client.post(f"/ea/sites/{site_id}/cmd/devmgr", json_data=restart_data)
 
-            logger.info(
-                sanitize_log_message(
-                    f"Initiated restart for device '{device_mac}' in site '{site_id}'"
-                )
-            )
+            logger.info(sanitize_log_message(f"Initiated restart for device in site '{site_id}'"))
             log_audit(
                 operation="restart_device",
                 parameters=parameters,
@@ -153,7 +145,7 @@ async def restart_device(
             }
 
     except Exception as e:
-        logger.error(sanitize_log_message(f"Failed to restart device '{device_mac}': {e}"))
+        logger.error(sanitize_log_message(f"Failed to restart device: {type(e).__name__}"))
         log_audit(
             operation="restart_device",
             parameters=parameters,
@@ -201,7 +193,7 @@ async def locate_device(
     if dry_run:
         logger.info(
             sanitize_log_message(
-                f"DRY RUN: Would {action} locate mode for device '{device_mac}' in site '{site_id}'"
+                f"DRY RUN: Would {action} locate mode for device in site '{site_id}'"
             )
         )
         log_audit(
@@ -237,8 +229,7 @@ async def locate_device(
 
             logger.info(
                 sanitize_log_message(
-                    f"{action.capitalize()}d locate mode for device '{device_mac}' "
-                    f"in site '{site_id}'"
+                    f"{action.capitalize()}d locate mode for device in site '{site_id}'"
                 )
             )
             log_audit(
@@ -257,7 +248,7 @@ async def locate_device(
 
     except Exception as e:
         logger.error(
-            sanitize_log_message(f"Failed to {action} locate for device '{device_mac}': {e}")
+            sanitize_log_message(f"Failed to {action} locate for device: {type(e).__name__}")
         )
         log_audit(
             operation="locate_device",
@@ -308,8 +299,7 @@ async def upgrade_device(
     if dry_run:
         logger.info(
             sanitize_log_message(
-                f"DRY RUN: Would initiate firmware upgrade for device '{device_mac}' "
-                f"in site '{site_id}'"
+                f"DRY RUN: Would initiate firmware upgrade for device in site '{site_id}'"
             )
         )
         log_audit(
@@ -350,9 +340,7 @@ async def upgrade_device(
             response = await client.post(f"/ea/sites/{site_id}/cmd/devmgr", json_data=upgrade_data)
 
             logger.info(
-                sanitize_log_message(
-                    f"Initiated firmware upgrade for device '{device_mac}' in site '{site_id}'"
-                )
+                sanitize_log_message(f"Initiated firmware upgrade for device in site '{site_id}'")
             )
             log_audit(
                 operation="upgrade_device",
@@ -369,7 +357,7 @@ async def upgrade_device(
             }
 
     except Exception as e:
-        logger.error(sanitize_log_message(f"Failed to upgrade device '{device_mac}': {e}"))
+        logger.error(sanitize_log_message(f"Failed to upgrade device: {type(e).__name__}"))
         log_audit(
             operation="upgrade_device",
             parameters=parameters,
@@ -691,7 +679,7 @@ async def set_ap_radio_channel(
                         )
             else:
                 warnings.append(
-                    "Controller did not echo the radio table; the change " "could not be confirmed"
+                    "Controller did not echo the radio table; the change could not be confirmed"
                 )
 
             logger.info(
@@ -816,7 +804,7 @@ async def force_provision_device(
                 result="success",
                 site_id=site_id,
             )
-            logger.info(sanitize_log_message(f"Force provision requested for {mac}"))
+            logger.info(sanitize_log_message("Force provision requested"))
             return {"success": True, "mac": mac, "status": "provision requested"}
 
     except Exception as e:

@@ -134,6 +134,33 @@ class TestSanitizeLogMessage:
         assert "AA:BB:CC:DD:EE:FF" not in result
         assert "**:**:**:**:**:" in result
 
+    @pytest.mark.parametrize(
+        "mac",
+        [
+            "02:11:22:33:44:5F",
+            "02-11-22-33-44-5f",
+            "02%3A11%3A22%3A33%3A44%3A5F",
+            "0211.2233.445f",
+            "02112233445F",
+        ],
+    )
+    def test_every_accepted_mac_format_redacted(self, mac):
+        """Each form validate_mac_address accepts keeps only its last octet."""
+        result = sanitize_log_message(f"Getting DHCP reservation for '{mac}' now")
+        assert result.lower() == "getting dhcp reservation for '**:**:**:**:**:5f' now"
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "88f7af54-98f8-306a-a1c7-c9349722b1f6",
+            "66b2f0c1" * 3,
+            "2027-01-02 03:19:29",
+        ],
+    )
+    def test_other_identifiers_kept(self, value):
+        """UUIDs, object IDs and timestamps are not mistaken for a MAC address."""
+        assert sanitize_log_message(f"site {value}") == f"site {value}"
+
     def test_ip_address_redacted(self):
         """IP addresses in messages are redacted."""
         msg = "Device at 192.168.1.50 is online"

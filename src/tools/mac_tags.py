@@ -308,8 +308,8 @@ async def create_mac_tag(
         result = _to_output(created)
         warnings = _member_warnings(members, _normalize_stored(created.get("member_table")))
         if warnings:
-            for warning in warnings:
-                logger.warning(sanitize_log_message(warning))
+            # The warnings name member MACs; the caller gets them, the log a count.
+            logger.warning("MAC tag stored with %d member warning(s)", len(warnings))
             result["warnings"] = warnings
         return result
 
@@ -443,8 +443,8 @@ async def update_mac_tag(
         warnings += _member_warnings(members, _normalize_stored(updated.get("member_table")))
         result = _to_output(updated)
         if warnings:
-            for warning in warnings:
-                logger.warning(sanitize_log_message(warning))
+            # The warnings name member MACs; the caller gets them, the log a count.
+            logger.warning("MAC tag stored with %d member warning(s)", len(warnings))
             result["warnings"] = warnings
         return result
 

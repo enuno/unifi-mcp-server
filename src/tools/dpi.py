@@ -223,7 +223,7 @@ async def get_client_dpi(
 
         logger.info(
             sanitize_log_message(
-                f"Retrieved DPI statistics for client '{client_mac}' in site '{site_id}' "
+                f"Retrieved DPI statistics for client in site '{site_id}' "
                 f"(time range: {time_range})"
             )
         )

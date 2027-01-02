@@ -8,6 +8,17 @@ client identifiers, and network configuration details.
 import re
 from typing import Any
 
+# Every form validate_mac_address accepts, plus URL-encoded colons. The hex and
+# hyphen guards keep the last group of a UUID and longer object IDs intact.
+MAC_ADDRESS = re.compile(
+    r"(?<![0-9a-f])"
+    r"(?:[0-9a-f]{2}(?:(?::|-|%3A)[0-9a-f]{2}){5}"
+    r"|[0-9a-f]{4}(?:\.[0-9a-f]{4}){2}"
+    r"|(?<!-)[0-9a-f]{12})"
+    r"(?![0-9a-f])",
+    re.IGNORECASE,
+)
+
 # Sensitive field patterns
 SENSITIVE_FIELDS = {
     # Network identifiers
@@ -191,12 +202,8 @@ def sanitize_log_message(message: str, context: dict[str, Any] | None = None) ->
     # Sanitize common patterns in the message itself
     sanitized_msg = message
 
-    # Redact MAC addresses (XX:XX:XX:XX:XX:XX)
-    sanitized_msg = re.sub(
-        r"\b([0-9A-Fa-f]{2}:){5}([0-9A-Fa-f]{2})\b",
-        lambda m: f"**:**:**:**:**:{m.group(2)}",
-        sanitized_msg,
-    )
+    # Redact MAC addresses, keeping the last octet
+    sanitized_msg = MAC_ADDRESS.sub(lambda m: f"**:**:**:**:**:{m.group(0)[-2:]}", sanitized_msg)
 
     # Redact IP addresses (XXX.XXX.XXX.XXX)
     _zero_ip = "0.0.0.0"  # nosec B104 — string comparison, not a bind address

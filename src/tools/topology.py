@@ -18,6 +18,7 @@ from src.utils.exceptions import (
 )
 from src.utils.validators import validate_site_id
 
+from ..utils.sanitize import sanitize_log_message
 from ..utils.tool_kind import read_tool
 
 # The Integration API reports "ONLINE"; older/legacy payloads use "CONNECTED".
@@ -79,7 +80,7 @@ async def _fetch_legacy_stats(
             # AuthenticationError is not an APIError subclass, and a
             # controller may answer these legacy routes with 401/403 while
             # the Integration API works fine -- that must degrade too.
-            client.logger.debug(f"No legacy detail from {endpoint}: {exc}")
+            client.logger.debug(sanitize_log_message(f"No legacy detail from {endpoint}: {exc}"))
             return {}
         rows = response if isinstance(response, list) else response.get("data", [])
         indexed: dict[str, dict[str, Any]] = {}
@@ -144,7 +145,9 @@ async def _merge_device_uplinks(
             except (APIError, NetworkError) as exc:
                 # One bad device must not sink the graph. Narrow on purpose:
                 # anything else is a bug and should fail loudly.
-                client.logger.debug(f"No uplink detail for device {device_id}: {exc}")
+                client.logger.debug(
+                    sanitize_log_message(f"No uplink detail for device {device_id}: {exc}")
+                )
                 return
         detail = _extract_device_detail(response)
         if detail is not None and isinstance(detail.get("uplink"), dict):

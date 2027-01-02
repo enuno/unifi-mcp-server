@@ -65,22 +65,9 @@ def test_tag_must_match_manifest_before_publication(tmp_path, tag, project, serv
     marker = f"**Current release: {current}.**"
     assert readme.count(marker) == 1
     (tmp_path / "README.md").write_text(readme.replace(marker, f"**Current release: {project}.**"))
-    dockerfile = tmp_path / "docs/glama/Dockerfile"
-    dockerfile.parent.mkdir(parents=True)
-    image = "FROM ghcr.io/enuno/unifi-mcp-server:"
-    source = (ROOT / "docs/glama/Dockerfile").read_text()
-    assert source.count(f"{image}{current}\n") == 1
-    pinned = source.replace(f"{image}{current}\n", f"{image}{project}\n")
-    dockerfile.write_text(pinned)
     result = _run_validation(tmp_path, tag, step)
     if error is None:
         assert result.returncode == 0, result.stderr
-        for stale in (source, pinned.replace(project, f"{project}0"), pinned + pinned, ""):
-            dockerfile.write_text(stale)
-            rejected = _run_validation(tmp_path, tag, step)
-            assert rejected.returncode != 0
-            assert "Glama Dockerfile image" in rejected.stderr
-        dockerfile.write_text(pinned)
         valid = f"**Current release: {project}.**"
         for invalid in ("", "**Current release: 0.17.10.**", valid + "\n" + valid):
             (tmp_path / "README.md").write_text(invalid)

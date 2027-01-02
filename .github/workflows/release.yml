@@ -45,10 +45,6 @@ jobs:
           markers = [line for line in readme.splitlines() if line.startswith("**Current release:")]
           if len(markers) != 1 or not markers[0].startswith(f"**Current release: {version}.**"):
               raise SystemExit("README.md current release must match the release tag")
-          dockerfile = pathlib.Path("docs/glama/Dockerfile").read_text()
-          images = [line.strip() for line in dockerfile.splitlines() if line.startswith("FROM ")]
-          if images != [f"FROM ghcr.io/enuno/unifi-mcp-server:{version}"]:
-              raise SystemExit("Glama Dockerfile image must match the release tag")
           PY
 
   build-and-test:

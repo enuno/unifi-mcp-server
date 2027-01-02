@@ -13,8 +13,7 @@ Releases are published through GitHub Actions with optional manual steps for pac
 Update the package version, runtime version, lockfile, MCP and
 plugin manifests, and Helm `appVersion`. Increment the chart version separately.
 Move unreleased notes into a dated section and update the comparison links,
-README, documentation homepage, the image version in `docs/glama/Dockerfile` and
-pinned install examples. From the repo root:
+README, documentation homepage and pinned install examples. From the repo root:
 
 ```bash
 uv lock

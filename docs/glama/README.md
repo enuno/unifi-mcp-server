@@ -8,11 +8,16 @@ in Admin, not in the claim file. These files are templates, not automatic sync.
 ## Admin → Dockerfile
 
 1. Open the [build editor](https://glama.ai/mcp/servers/enuno/unifi-mcp-server/admin/dockerfile).
-   Use the [Dockerfile](Dockerfile) as the build spec. The release PR updates its
-   `FROM` version, and the release fails if it doesn't match the tag. Glama does
-   not sync this file, so copy it again once that image is on GHCR. Keep the
-   environment defaults and the command `python -m src.main`. These defaults
-   apply only to this image, not to the general server or Helm deployment.
+   Glama generates its own Dockerfile. It uses a Debian base, clones this repository
+   and runs the build steps, so a custom Dockerfile or the GHCR image can't be used.
+   Copy each value from [build.json](build.json) into the field of the same name.
+   The start command applies the preset because schema defaults are not injected.
+   `--no-sync` stops uv from rebuilding the package from PyPI on every start.
+   Users can change the API mode, profile, tool mode and TLS setting. Read-only
+   mode, the viewer role and stdio are fixed. Glama does not sync this file, so copy
+   it again after it changes. These settings don't affect the general server or Helm.
+   An empty commit SHA builds the latest commit on `main`. For a release, sync the
+   repository and pin the tagged commit.
 2. Use [environment.schema.json](environment.schema.json) for the environment
    schema. Values are strings. **UNIFI_API_KEY is required and secret.** Set it
    as a protected runtime input. `writeOnly` documents intent, not encryption;
@@ -20,10 +25,11 @@ in Admin, not in the claim file. These files are templates, not automatic sync.
    `UNIFI_LOCAL_HOST` is required only for `UNIFI_API_TYPE=local`. All other
    listed inputs are optional. Keep TLS verification enabled. A hosted runner
    cannot reach a private console unless separately connected to its network.
-3. For the build test only, use `offline-placeholder` as the API key placeholder,
-   not a deployment default. Select **Deploy**. Verify stdio initialization,
-   tool listing and `health_check`. This checks startup, not API credentials or
-   controller connectivity. Never send the placeholder to a UniFi API.
+3. In **Placeholder parameters**, enter a JSON object that sets `UNIFI_API_KEY` to
+   `offline-placeholder`. It is for the build test only, not a deployment default. Select **Build**, not **Build & Release**, which also publishes. Verify
+   stdio initialization, tool listing and `health_check`. This checks startup, not
+   API credentials or controller connectivity. Never send the placeholder to a
+   UniFi API.
 
 The read-only viewer preset uses `cloud-ea`, `minimal` and `direct`. On 0.17.0
 it exposes `get_site_details`, `list_sites`, `list_controllers`, `select_controller`,
@@ -49,19 +55,23 @@ writes. `UNIFI_TOOL_MODE=discovery` instead loads schemas on demand.
 
 ## Local smoke test
 
-From the repository root, with Docker and the project virtual environment:
+Save the Dockerfile previewed in the build editor as `glama.Dockerfile`. Then, from
+the repository root, with Docker and the project virtual environment:
 
 ```bash
-docker build -t unifi-glama:smoke docs/glama
+docker build -t unifi-glama:smoke - < glama.Dockerfile
 .venv/bin/python - <<'PY'
-import asyncio
+import asyncio, json
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+# Skip Glama's "mcp-proxy --" wrapper to talk to the server over stdio.
+command = json.load(open("docs/glama/build.json"))["cmdArguments"][2:]
 
 async def check():
     params = StdioServerParameters(command="docker", args=[
         "run", "--rm", "--network", "none", "-i",
-        "-e", "UNIFI_API_KEY=offline-placeholder", "unifi-glama:smoke",
+        "-e", "UNIFI_API_KEY=offline-placeholder", "unifi-glama:smoke", *command,
     ])
     async with asyncio.timeout(60), stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as client:

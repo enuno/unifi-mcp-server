@@ -1,14 +1,17 @@
 """Glama admin settings are separate from the repository claim."""
 
 import json
+import os
 import re
-import shlex
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import jsonschema
 import pytest
+
+from src.config import Settings
 
 ROOT = Path(__file__).resolve().parents[3]
 OFFLINE_PLACEHOLDER = "offline-placeholder"
@@ -34,24 +37,66 @@ def test_glama_deployment_schema():
     validate({**env, "UNIFI_API_TYPE": "local", "UNIFI_LOCAL_HOST": "gateway.example"})
 
 
-def _image_defaults():
-    path = ROOT / "docs/glama/Dockerfile"
-    assert path.is_file(), "Set actual defaults for the Glama image only"
-    lines = path.read_text().replace("\\\n", " ").splitlines()
-    args = [arg for line in lines if line.startswith("ENV ") for arg in shlex.split(line)[1:]]
-    return dict(arg.split("=", 1) for arg in args)
+def _build_spec():
+    return json.loads((ROOT / "docs/glama/build.json").read_text())
 
 
-def test_glama_image_applies_safe_defaults_without_schema_injection():
-    defaults = _image_defaults()
-    schema = json.loads((ROOT / "docs/glama/environment.schema.json").read_text())
-    assert defaults == {
-        key: spec["default"] for key, spec in schema["properties"].items() if "default" in spec
+def _command_environment(tmp_path, **user):
+    """Run the Glama start command with a stand-in for uv and return what it exports."""
+    proxy, separator, *command = _build_spec()["cmdArguments"]
+    assert (proxy, separator) == ("mcp-proxy", "--")
+    stub = tmp_path / "bin/uv"
+    stub.parent.mkdir(exist_ok=True)
+    stub.write_text('#!/bin/sh\n[ "$*" = "run --no-sync unifi-mcp-server" ] && exec env\n')
+    stub.chmod(0o755)
+    path = f"{stub.parent}{os.pathsep}{os.environ['PATH']}"
+    result = subprocess.run(
+        command, env={"PATH": path, **user}, capture_output=True, text=True, check=True
+    )
+    exported = dict(line.split("=", 1) for line in result.stdout.splitlines())
+    return {k: v for k, v in exported.items() if k.startswith(("UNIFI_", "MCP_"))}
+
+
+def test_glama_build_fields_are_complete():
+    spec = _build_spec()
+    assert spec.keys() == {
+        "baseImage",
+        "nodeVersion",
+        "pythonVersion",
+        "buildSteps",
+        "cmdArguments",
     }
-    assert defaults["UNIFI_PROFILE"] == "minimal"
-    assert defaults["UNIFI_READ_ONLY"] == "true"
-    assert defaults["UNIFI_STDIO_ROLE"] == "viewer"
-    assert defaults["MCP_SERVER_TRANSPORT"] == "stdio"
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert "unifi-mcp-server" in project["scripts"]
+
+
+def test_glama_command_applies_schema_defaults(tmp_path):
+    schema = json.loads((ROOT / "docs/glama/environment.schema.json").read_text())
+    defaults = {k: v["default"] for k, v in schema["properties"].items() if "default" in v}
+    # The command leaves these two to the server, which has the same defaults.
+    assert defaults.pop("UNIFI_LOCAL_PORT") == str(Settings.model_fields["local_port"].default)
+    assert defaults.pop("UNIFI_DEFAULT_SITE") == Settings.model_fields["default_site"].default
+    assert _command_environment(tmp_path) == defaults
+
+
+def test_glama_command_keeps_choices_but_forces_read_only(tmp_path):
+    chosen = {
+        "UNIFI_API_TYPE": "local",
+        "UNIFI_PROFILE": "all",
+        "UNIFI_TOOL_MODE": "discovery",
+        "UNIFI_LOCAL_VERIFY_SSL": "false",
+    }
+    unsafe = {
+        "UNIFI_READ_ONLY": "false",
+        "UNIFI_STDIO_ROLE": "admin",
+        "MCP_SERVER_TRANSPORT": "http",
+    }
+    assert _command_environment(tmp_path, **chosen, **unsafe) == {
+        **chosen,
+        "UNIFI_READ_ONLY": "true",
+        "UNIFI_STDIO_ROLE": "viewer",
+        "MCP_SERVER_TRANSPORT": "stdio",
+    }
 
 
 def test_glama_inventory_matches_readme_and_expands_with_all(tmp_path):
@@ -72,8 +117,7 @@ print(json.dumps([tool.name for tool in asyncio.run(mcp.list_tools())]))
             env={
                 "PYTHONPATH": str(ROOT),
                 "UNIFI_API_KEY": OFFLINE_PLACEHOLDER,
-                **_image_defaults(),
-                **overrides,
+                **_command_environment(tmp_path, **overrides),
             },
             capture_output=True,
             text=True,

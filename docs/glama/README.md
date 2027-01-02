@@ -8,8 +8,9 @@ in Admin, not in the claim file. These files are templates, not automatic sync.
 ## Admin → Dockerfile
 
 1. Open the [build editor](https://glama.ai/mcp/servers/enuno/unifi-mcp-server/admin/dockerfile).
-   Use the [Dockerfile](Dockerfile) as the build spec. For each Glama release,
-   update `FROM` to the matching published GHCR tag (no leading `v`). Keep the
+   Use the [Dockerfile](Dockerfile) as the build spec. The release PR updates its
+   `FROM` version, and the release fails if it doesn't match the tag. Glama does
+   not sync this file, so copy it again once that image is on GHCR. Keep the
    environment defaults and the command `python -m src.main`. These defaults
    apply only to this image, not to the general server or Helm deployment.
 2. Use [environment.schema.json](environment.schema.json) for the environment

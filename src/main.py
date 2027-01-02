@@ -650,7 +650,6 @@ _LOCAL_TOOL_MODULES = [
     protect_users_tools,
     qos_tools,
     radius_tools,
-    ref_tools,
     site_vpn_tools,
     switching_tools,
     topology_tools,
@@ -947,6 +946,10 @@ if settings.api_type == APIType.LOCAL:
 @read_tool
 async def health_check() -> dict[str, str]:
     """Health check endpoint to verify server is running.
+
+    This does not contact a controller. For controller health use `fleet_health` (needs a
+    fleet database) or
+    `get_site_health_summary` instead.
 
     Returns:
         Status information

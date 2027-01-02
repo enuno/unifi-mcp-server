@@ -51,6 +51,8 @@ async def list_integration_sites(
 ) -> dict[str, Any]:
     """List sites via the integration API.
 
+    For the site list most other tools expect, use `list_sites` instead.
+
     Returns UUID-based site identifiers suitable for use with other
     integration API tools in this module.
 
@@ -830,6 +832,9 @@ async def list_integration_device_tags(
     offset: int | None = None,
 ) -> dict[str, Any]:
     """List device tags via the integration API.
+
+    For a plain list use `list_device_tags` instead. For the editable MAC tags use
+    `list_mac_tags` instead.
 
     Args:
         site_id: Site identifier

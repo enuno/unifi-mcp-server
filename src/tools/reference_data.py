@@ -57,6 +57,9 @@ async def list_device_tags(
 ) -> list[dict[str, Any]]:
     """List all device tags in a site (read-only).
 
+    These tags are read-only here. For the editable MAC tags use `list_mac_tags` instead.
+    For a paged result with totals use `list_integration_device_tags` instead.
+
     Args:
         site_id: Site identifier
         settings: Application settings

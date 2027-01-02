@@ -57,28 +57,41 @@ async def list_protect_alarm_hubs(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect alarm hubs."""
+    """List UniFi Protect alarm hubs.
+
+    Use when you need an alarm hub ID before updating it or triggering an output.
+
+    For one known hub use `get_protect_alarm_hub` instead. For relays use `list_protect_relays`
+    instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of alarm hubs in ``data``, with ``count`` for this page and ``totalCount``
+    for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most alarm hubs to return, 1-1000 (default 100)
+        offset: How many alarm hubs to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("alarm-hubs"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("alarm-hubs"))
 
     data = _extract_collection(response)
-    alarm_hubs = [ProtectAlarmHub.model_validate(item).model_dump(by_alias=True) for item in data]
-    total_count = response.get("totalCount", len(data)) if isinstance(response, dict) else len(data)
-    count = response.get("count", len(data)) if isinstance(response, dict) else len(data)
+    page = data[final_offset : final_offset + final_limit]
+    alarm_hubs = [ProtectAlarmHub.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(alarm_hubs)} Protect alarm hubs"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(alarm_hubs),
+        "totalCount": len(data),
         "data": alarm_hubs,
     }
 

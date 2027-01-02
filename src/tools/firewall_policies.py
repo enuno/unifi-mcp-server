@@ -373,6 +373,8 @@ async def list_firewall_zones_v2(
 ) -> list[dict[str, Any]]:
     """List firewall zones from the v2 API with internal + external IDs.
 
+    For the plain integration API zone list use `list_firewall_zones` instead.
+
     The v2 ``firewall-policies`` endpoint uses internal MongoDB ObjectIds for
     zone_id, not the public integration API UUIDs. This tool returns the
     mapping so callers can hand either identifier (or the zone name) to
@@ -446,6 +448,9 @@ async def list_firewall_policies(
     destination_zone_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """List all firewall policies (Traffic & Firewall Rules) for a site.
+
+    This is the zone-based rule set. For the legacy rule table use `list_firewall_rules`
+    instead.
 
     This tool fetches firewall policies from the UniFi v2 API endpoint.
     Only available with local gateway API (api_type="local").
@@ -615,6 +620,9 @@ async def create_firewall_policy(
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Create a new firewall policy (Traffic & Firewall Rule).
+
+    This writes the zone-based rule set. On a site that still uses legacy rules use
+    `create_firewall_rule` instead.
 
     Only available with local gateway API (api_type="local").
     Requires confirm=True to execute. Use dry_run=True to preview.
@@ -921,6 +929,9 @@ async def update_firewall_policy(
 ) -> dict[str, Any]:
     """Update an existing firewall policy.
 
+    This writes the zone-based rule set. On a site that still uses legacy rules use
+    `update_firewall_rule` instead.
+
     The v2 ``firewall-policies`` PUT endpoint requires the **full** policy
     object — a partial payload like ``{"logging": true}`` is rejected with
     ``Validation failed ... field 'action': rejected value [null]``. To
@@ -1226,6 +1237,9 @@ async def delete_firewall_policy(
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Delete a firewall policy.
+
+    This deletes from the zone-based rule set. For a legacy rule use `delete_firewall_rule`
+    instead.
 
     Warning: Cannot delete predefined system rules.
 

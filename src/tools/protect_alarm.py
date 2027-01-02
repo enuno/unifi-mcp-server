@@ -61,28 +61,41 @@ async def list_protect_arm_profiles(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect arm profiles."""
+    """List the arm profiles stored on the local UniFi Protect console.
+
+    Use when you need a profile ID before changing it or making it current.
+
+    For consoles that use the external Alarm Manager use `list_protect_external_arm_profiles`
+    instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of arm profiles in ``data``, with ``count`` for this page and
+    ``totalCount`` for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most arm profiles to return, 1-1000 (default 100)
+        offset: How many arm profiles to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("arm-profiles"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("arm-profiles"))
 
     data = _extract_collection(response)
-    profiles = [ProtectArmProfile.model_validate(item).model_dump(by_alias=True) for item in data]
-    total_count = response.get("totalCount", len(data)) if isinstance(response, dict) else len(data)
-    count = response.get("count", len(data)) if isinstance(response, dict) else len(data)
+    page = data[final_offset : final_offset + final_limit]
+    profiles = [ProtectArmProfile.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(profiles)} Protect arm profiles"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(profiles),
+        "totalCount": len(data),
         "data": profiles,
     }
 
@@ -318,6 +331,9 @@ async def enable_protect_alarm(
 ) -> dict[str, Any]:
     """Enable the UniFi Protect alarm.
 
+    This acts on the local console alarm. For an external Alarm Manager profile use
+    `arm_protect_external_arm_profile` instead.
+
     Args:
         settings: Application settings
         confirm: Must be true to apply the change (required unless dry_run)
@@ -347,6 +363,9 @@ async def disable_protect_alarm(
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
     """Disable the UniFi Protect alarm.
+
+    This acts on the local console alarm. For an external Alarm Manager profile use
+    `disarm_protect_external_arm_profile` instead.
 
     Args:
         settings: Application settings

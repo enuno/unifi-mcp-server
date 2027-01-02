@@ -48,7 +48,10 @@ async def get_protect_subscribe_devices(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for device subscription messages."""
+    """Compatibility wrapper for device subscription messages.
+
+    Alias kept for compatibility. Use `list_protect_device_updates` instead.
+    """
     return await list_protect_device_updates(settings, limit=limit, offset=offset)
 
 
@@ -58,7 +61,10 @@ async def get_protect_device_updates(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for device subscription messages."""
+    """Compatibility wrapper for device subscription messages.
+
+    Alias kept for compatibility. Use `list_protect_device_updates` instead.
+    """
     return await list_protect_device_updates(settings, limit=limit, offset=offset)
 
 
@@ -68,7 +74,24 @@ async def list_protect_events(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Get Protect event messages."""
+    """List event messages from the UniFi Protect event subscription route.
+
+    Use when you want Protect event messages, such as detections.
+
+    For device changes use `list_protect_device_updates` instead. For a timed live sample over
+    WebSocket use `list_protect_model_updates` instead. For network events use `list_events`
+    instead.
+
+    Side effects: opens the Protect event subscription route; changes nothing on the console.
+
+    Returns one page of event messages in ``data``, with ``count`` for this page and
+    ``totalCount`` for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most event messages to return, 1-1000 (default 100)
+        offset: How many event messages to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
@@ -207,7 +230,10 @@ async def get_protect_subscribe_events(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for Protect event messages."""
+    """Compatibility wrapper for Protect event messages.
+
+    Alias kept for compatibility. Use `list_protect_events` instead.
+    """
     return await list_protect_events(settings, limit=limit, offset=offset)
 
 
@@ -217,7 +243,10 @@ async def get_protect_event_messages(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """Compatibility wrapper for Protect event messages."""
+    """Compatibility wrapper for Protect event messages.
+
+    Alias kept for compatibility. Use `list_protect_events` instead.
+    """
     return await list_protect_events(settings, limit=limit, offset=offset)
 
 

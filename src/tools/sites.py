@@ -65,6 +65,11 @@ async def list_sites(
 ) -> list[dict[str, Any]]:
     """List all accessible sites.
 
+    Lists the sites of one controller. For Site Manager statistics use
+    `list_all_sites_aggregated` instead. For every controller in a fleet, when a fleet
+    database is configured, use `fleet_sites`
+    instead.
+
     Args:
         settings: Application settings
         limit: Maximum number of sites to return

@@ -50,28 +50,41 @@ async def list_protect_sirens(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect sirens."""
+    """List UniFi Protect sirens.
+
+    Use when you need a siren ID before playing, testing or stopping it.
+
+    For one known siren use `get_protect_siren` instead. For speakers use
+    `list_protect_speakers` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of sirens in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most sirens to return, 1-1000 (default 100)
+        offset: How many sirens to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("sirens"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("sirens"))
 
     data = _extract_collection(response)
-    sirens = [ProtectSiren.model_validate(item).model_dump(by_alias=True) for item in data]
-    total_count = response.get("totalCount", len(data)) if isinstance(response, dict) else len(data)
-    count = response.get("count", len(data)) if isinstance(response, dict) else len(data)
+    page = data[final_offset : final_offset + final_limit]
+    sirens = [ProtectSiren.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(sirens)} Protect sirens"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(sirens),
+        "totalCount": len(data),
         "data": sirens,
     }
 

@@ -50,9 +50,7 @@ async def test_list_protect_users_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_users.ProtectClient", return_value=mock_client):
         result = await list_protect_users(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/users", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/users")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "user-1"
 
@@ -83,9 +81,7 @@ async def test_list_protect_ulp_users_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_users.ProtectClient", return_value=mock_client):
         result = await list_protect_ulp_users(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/ulp-users", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/ulp-users")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "ulp-1"
 

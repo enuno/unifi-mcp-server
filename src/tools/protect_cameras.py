@@ -53,36 +53,47 @@ async def list_protect_cameras(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List UniFi Protect cameras."""
+    """List UniFi Protect cameras.
+
+    Use when you need a camera ID or an overview of the cameras on the console.
+
+    For one known camera use `get_protect_camera` instead. For other Protect hardware use
+    `list_protect_devices` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of cameras in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most cameras to return, 1-1000 (default 100)
+        offset: How many cameras to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
     async with ProtectClient(settings) as client:
         await client.authenticate()
-        response = await client.get(
-            settings.get_protect_integration_path("cameras"),
-            params={"limit": final_limit, "offset": final_offset},
-        )
+        # The API returns the whole list and takes no paging parameters.
+        response = await client.get(settings.get_protect_integration_path("cameras"))
 
     if isinstance(response, list):
         data = response
-        count = len(data)
-        total_count = count
     elif isinstance(response, dict):
         data = response.get("data", [])
-        count = response.get("count", len(data))
-        total_count = response.get("totalCount", len(data))
     else:
         raise ValueError(f"Unexpected Protect inventory response type: {type(response).__name__}")
 
-    cameras = [ProtectCamera.model_validate(item).model_dump(by_alias=True) for item in data]
+    page = data[final_offset : final_offset + final_limit]
+    cameras = [ProtectCamera.model_validate(item).model_dump(by_alias=True) for item in page]
     logger.info(sanitize_log_message(f"Listed {len(cameras)} Protect cameras"))
 
     return {
         "offset": final_offset,
         "limit": final_limit,
-        "count": count,
-        "totalCount": total_count,
+        "count": len(cameras),
+        "totalCount": len(data),
         "data": cameras,
     }
 

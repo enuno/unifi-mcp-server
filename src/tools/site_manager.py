@@ -56,6 +56,9 @@ def require_site_manager(func: Any) -> Any:
 async def list_all_sites_aggregated(settings: Settings) -> list[dict[str, Any]]:
     """List all sites with aggregated stats from Site Manager API.
 
+    Reads the Site Manager cloud API. For the sites of the selected controller use
+    `list_sites` instead.
+
     Args:
         settings: Application settings
 
@@ -87,6 +90,8 @@ async def get_internet_health(
 ) -> dict[str, Any] | list[dict[str, Any]]:
     """Get internet health metrics across sites.
 
+    For device availability use `get_site_health_summary` instead.
+
     Args:
         settings: Application settings
         site_id: Optional site identifier. If None, returns one entry per site.
@@ -110,6 +115,9 @@ async def get_site_health_summary(
     settings: Settings, site_id: str | None = None
 ) -> dict[str, Any] | list[dict[str, Any]]:
     """Get device availability and reported site statistics.
+
+    For WAN latency and bandwidth use `get_internet_health` instead. To check controllers in
+    a fleet, when a fleet database is configured, use `fleet_health` instead.
 
     Status reflects online device counts only. Reported internet issue entries
     do not establish that an issue is active now.
@@ -137,6 +145,9 @@ async def get_site_health_summary(
 @require_site_manager
 async def get_cross_site_statistics(settings: Settings) -> dict[str, Any]:
     """Get aggregate statistics across multiple sites.
+
+    Adds up totals. To rank the sites against each other use `compare_site_performance`
+    instead.
 
     Args:
         settings: Application settings
@@ -317,6 +328,10 @@ async def get_site_inventory(
 @require_site_manager
 async def compare_site_performance(settings: Settings) -> dict[str, Any]:
     """Compare performance metrics across all sites.
+
+    Ranks sites by performance. For combined totals use `get_cross_site_statistics` instead.
+    To compare which sites exist on each controller, when a fleet database is configured,
+    use `fleet_compare_sites` instead.
 
     Combines reported WAN uptime and ISP metrics with device availability.
     Issue entries are reported separately and may not be active now.
@@ -563,6 +578,8 @@ async def search_across_sites(
 async def get_isp_metrics(settings: Settings, site_id: str) -> dict[str, Any]:
     """Get ISP metrics for a specific site.
 
+    For a time range or several sites use `query_isp_metrics` instead.
+
     Args:
         settings: Application settings
         site_id: Site identifier
@@ -596,6 +613,8 @@ async def query_isp_metrics(
     end_time: str | None = None,
 ) -> list[dict[str, Any]]:
     """Query ISP metrics with optional filters.
+
+    For the metrics of one site without a time range use `get_isp_metrics` instead.
 
     Args:
         settings: Application settings
@@ -738,6 +757,9 @@ async def list_hosts(
 ) -> list[dict[str, Any]]:
     """List all managed hosts/consoles.
 
+    For one known console use `get_host` instead. For the controllers this server can be
+    pointed at use `list_controllers` instead.
+
     Args:
         settings: Application settings
         limit: Optional maximum number of hosts to return
@@ -766,6 +788,8 @@ async def list_hosts(
 @require_site_manager
 async def get_host(settings: Settings, host_id: str) -> dict[str, Any]:
     """Get host details by ID.
+
+    To find the ID use `list_hosts` instead.
 
     Args:
         settings: Application settings

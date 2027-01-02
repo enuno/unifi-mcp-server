@@ -126,6 +126,9 @@ The rules this example follows:
 - **Optional update fields default to `None`.** Send only the fields the caller set. Some UniFi endpoints need the whole object (read, merge, write); the network and security skills list which ones.
 - **Do not audit in the tool.** The registry wrapper audits every mutating call. It also removes write tools under `UNIFI_READ_ONLY` and forces `dry_run` under `UNIFI_DRY_RUN`.
 - **Register the module.** Add it to `_LOCAL_TOOL_MODULES` or `_CLOUD_TOOL_MODULES` in `src/main.py`, and to the `UNIFI_PROFILE` sets that should include it.
+- **Name it verb first.** Use a verb, then a noun, such as `list_protect_cameras`. Protect tools carry `protect` in the name. Fleet snapshot tools keep the established `fleet_` prefix. Don't rename a published tool: add the new name, keep the old one as an alias that points to it, and announce the removal in `CHANGELOG.md`.
+- **Write the description for an agent choosing between tools.** Say what it does, when to use it, which tool to use instead, its side effects and what it returns. Put the return shape in the prose, because the `Returns:` section is not published. Document every parameter under `Args:`.
+- **Run the description lint.** `python scripts/audit_tool_definitions.py --check scripts/tool-quality.baseline` fails on new findings, and on fixed ones still listed. Fix new findings; don't add them to the baseline. After fixing old ones, run it with `--write-baseline scripts/tool-quality.baseline`. Scores are local heuristics, not Glama grades.
 - **Update the tier snapshot.** Run `UPDATE_TOOL_TIERS=1 pytest tests/unit/fleet/test_tiers.py`. A destructive tool needs a `delete_`, `remove_` or `bulk_delete_` prefix, or an entry in `DESTRUCTIVE_TOOLS`. A write tool whose name has a risky word ("disable", "block", "reset" and others) must be in `DESTRUCTIVE_TOOLS` or in `RISKY_NAME_EXEMPTIONS` with a reason.
 
 ## Testing Requirements

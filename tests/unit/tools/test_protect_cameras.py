@@ -55,9 +55,7 @@ async def test_list_protect_cameras_success(mock_settings, mock_client):
         result = await list_protect_cameras(mock_settings, limit=10, offset=0)
 
     mock_client.authenticate.assert_awaited_once()
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/cameras", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/cameras")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "cam-1"
     assert result["data"][0]["name"] == "Front Door"

@@ -77,9 +77,7 @@ async def test_list_protect_arm_profiles_success(mock_settings, mock_client):
     )
     with patch("src.tools.protect_alarm.ProtectClient", return_value=mock_client):
         result = await list_protect_arm_profiles(mock_settings, limit=10, offset=0)
-    mock_client.get.assert_awaited_once_with(
-        "/integration/v1/arm-profiles", params={"limit": 10, "offset": 0}
-    )
+    mock_client.get.assert_awaited_once_with("/integration/v1/arm-profiles")
     assert result["count"] == 2
     assert result["data"][0]["id"] == "profile-1"
 

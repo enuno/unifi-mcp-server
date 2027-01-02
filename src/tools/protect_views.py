@@ -58,7 +58,23 @@ async def list_protect_viewers(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List Protect viewers."""
+    """List UniFi Protect viewers, the devices that show live views on a screen.
+
+    Use when you need a viewer ID, or want to see which live view each viewer shows.
+
+    For one known viewer use `get_protect_viewer` instead. For the camera layouts themselves use
+    `list_protect_live_views` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of viewers in ``data``, with ``count`` for this page and ``totalCount`` for
+    all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most viewers to return, 1-1000 (default 100)
+        offset: How many viewers to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 
@@ -154,7 +170,23 @@ async def list_protect_live_views(
     limit: int | None = None,
     offset: int | None = None,
 ) -> dict[str, Any]:
-    """List Protect live views."""
+    """List UniFi Protect live views, the saved camera layouts.
+
+    Use when you need a live view ID, for example to assign it to a viewer.
+
+    For one known live view use `get_protect_live_view` instead. For the screens that show them
+    use `list_protect_viewers` instead.
+
+    Side effects: none (read-only).
+
+    Returns one page of live views in ``data``, with ``count`` for this page and ``totalCount``
+    for all of them.
+
+    Args:
+        settings: Application settings
+        limit: Most live views to return, 1-1000 (default 100)
+        offset: How many live views to skip (default 0). For page two with limit=50, use 50
+    """
     logger = get_logger(__name__, settings.log_level)
     final_limit, final_offset = validate_limit_offset(limit, offset)
 

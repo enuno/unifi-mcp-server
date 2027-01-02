@@ -182,6 +182,8 @@ async def _get_tag_raw(client: UniFiClient, site_id: str, tag_id: str) -> dict[s
 async def list_mac_tags(site_id: str, settings: Settings) -> list[dict[str, Any]]:
     """List MAC tags on a site with the device MACs assigned to each.
 
+    For the read-only integration API tags use `list_device_tags` instead.
+
     Args:
         site_id: Site identifier
         settings: Application settings (must be local)

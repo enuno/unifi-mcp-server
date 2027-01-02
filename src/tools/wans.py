@@ -438,7 +438,33 @@ async def update_dynamic_dns(
     confirm: bool | str = False,
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
-    """Update a Dynamic DNS configuration."""
+    """Update one Dynamic DNS record on a site.
+
+    Use when a hostname, provider, interface or credential of an existing record changes.
+    Only the fields you pass are sent. To add a record use `create_dynamic_dns` instead; to
+    find the record ID use `list_dynamic_dns`. Local gateway API only.
+
+    Side effects: changes the gateway configuration, and a wrong value can stop the hostname
+    from following the WAN address. Requires confirm=True. dry_run=True returns the payload
+    with the password redacted and sends nothing.
+
+    Returns the updated record with the password redacted, or the preview.
+
+    Args:
+        dynamic_dns_id: Record ID from `list_dynamic_dns`
+        site_id: Site identifier, for example ``default``
+        settings: Application settings (must be local)
+        host_name: New hostname, for example ``home.example.com``
+        service: Provider name. Use ``custom`` with custom_service, server and options
+        interface: WAN interface identifier, commonly ``wan``
+        login: Provider username
+        password: Provider password or token. Never returned
+        server: Provider server for a custom service
+        custom_service: Protocol or label for a custom service
+        options: Provider-specific options. Replaces the stored list
+        confirm: Must be True to apply the change (default False)
+        dry_run: Preview without applying (default False)
+    """
     _ensure_local_api(settings)
     site_id = validate_site_id(site_id)
     dynamic_dns_id = _validate_path_segment(dynamic_dns_id, "dynamic_dns_id")
@@ -535,7 +561,23 @@ async def delete_dynamic_dns(
     confirm: bool | str = False,
     dry_run: bool | str = False,
 ) -> dict[str, Any]:
-    """Delete a Dynamic DNS configuration."""
+    """Delete one Dynamic DNS record from a site.
+
+    Use when a hostname should no longer follow the WAN address. To change a record use
+    `update_dynamic_dns` instead. Local gateway API only.
+
+    Side effects: deletes the record from the gateway, which cannot be undone here; recreate
+    it with `create_dynamic_dns`. Requires confirm=True. dry_run=True only names the record.
+
+    Returns the deleted record ID, or the preview.
+
+    Args:
+        dynamic_dns_id: Record ID from `list_dynamic_dns`
+        site_id: Site identifier, for example ``default``
+        settings: Application settings (must be local)
+        confirm: Must be True to delete (default False)
+        dry_run: Preview without deleting (default False)
+    """
     _ensure_local_api(settings)
     site_id = validate_site_id(site_id)
     dynamic_dns_id = _validate_path_segment(dynamic_dns_id, "dynamic_dns_id")

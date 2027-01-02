@@ -51,7 +51,7 @@ jobs:
     outputs:
       validate: ${{ steps.dynamic-ci.outputs.validate }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           clean: false
       - id: dynamic-ci
@@ -73,18 +73,17 @@ jobs:
       CLAUDE_INSTALLER_SHA256: 2c5506d110560bf618bbe88f678f2c2a0047c86a9c6585fc84976120b1de0b44
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
-      # Pinned to a commit SHA, so the action cannot change under the
-      # workflow. The repository's other workflows install uv with
-      # curl | sh; a new workflow should not add another one.
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
 
       - name: Install dependencies
         run: uv sync --locked --python 3.12 --extra dev

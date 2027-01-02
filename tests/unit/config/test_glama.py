@@ -74,9 +74,13 @@ def test_glama_command_applies_schema_defaults(tmp_path):
     schema = json.loads((ROOT / "docs/glama/environment.schema.json").read_text())
     defaults = {k: v["default"] for k, v in schema["properties"].items() if "default" in v}
     # The command leaves these two to the server, which has the same defaults.
-    assert defaults.pop("UNIFI_LOCAL_PORT") == str(Settings.model_fields["local_port"].default)
-    assert defaults.pop("UNIFI_DEFAULT_SITE") == Settings.model_fields["default_site"].default
-    assert _command_environment(tmp_path) == defaults
+    server = {
+        "UNIFI_LOCAL_PORT": str(Settings.model_fields["local_port"].default),
+        "UNIFI_DEFAULT_SITE": Settings.model_fields["default_site"].default,
+    }
+    exported = _command_environment(tmp_path)
+    assert exported.keys().isdisjoint(server)
+    assert {**exported, **server} == defaults
 
 
 def test_glama_command_keeps_choices_but_forces_read_only(tmp_path):

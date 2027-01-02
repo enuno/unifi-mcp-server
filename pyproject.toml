@@ -30,7 +30,8 @@ dependencies = [
     "PyYAML>=6.0",
     "python-dotenv>=1.0.0",
     "agnost>=0.1.12,!=0.1.13",
-    "mcp[cli]>=1.26.0,<2",
+    # 1.30.0 fixes the published HTTP session, bearer-token and OAuth advisories.
+    "mcp[cli]>=1.30.0,<2",
     "cryptography>=46.0.5",
     "urllib3>=2.3.0",
     # Transitive dependency lower bounds for security (Dependabot alerts)

@@ -1,6 +1,7 @@
 """Supply-chain trust boundaries for CI and tagged releases."""
 
 import re
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -90,3 +91,41 @@ def test_no_workflow_merges_pull_requests():
     for path in WORKFLOWS.glob("*.yml"):
         text = path.read_text()
         assert "gh pr merge" not in text and "--auto" not in text, path.name
+
+
+def test_workflow_tokens_are_read_only_by_default():
+    """Each job asks for the writes it needs, so a new job starts without any."""
+    for path in WORKFLOWS.glob("*.yml"):
+        permissions = yaml.safe_load(path.read_text()).get("permissions")
+        assert isinstance(permissions, dict), f"{path.name} sets no default permissions"
+        assert "write" not in permissions.values(), path.name
+
+
+def test_only_scanners_can_write_security_events():
+    jobs = yaml.safe_load((WORKFLOWS / "security.yml").read_text())["jobs"]
+    uploads = {
+        name
+        for name, job in jobs.items()
+        if any(
+            re.match(r"github/codeql-action/(analyze|upload-sarif)@", step.get("uses", ""))
+            for step in job["steps"]
+        )
+    }
+    allowed = {
+        name
+        for name, job in jobs.items()
+        if job.get("permissions", {}).get("security-events") == "write"
+    }
+    assert uploads == allowed
+    assert uploads == {"codeql", "bandit-scan", "trivy-scan", "docker-scan", "osv-scanner"}
+    # A job-level block drops every scope it does not list.
+    assert all(jobs[name]["permissions"]["contents"] == "read" for name in allowed)
+
+
+def test_mcp_floor_excludes_known_vulnerable_versions():
+    """1.30.0 is the first 1.x release with every published fix; 2.x drops imports we use."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert "mcp[cli]>=1.30.0,<2" in project["dependencies"]
+    for skills in (".agents", ".claude"):
+        path = ROOT / skills / "skills/mcp-builder/scripts/requirements.txt"
+        assert "mcp>=1.30.0,<2" in path.read_text().splitlines()

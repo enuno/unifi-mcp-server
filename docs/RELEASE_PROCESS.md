@@ -161,11 +161,22 @@ After publishing, verify the release artifacts:
 ## Dependency updates
 
 Dependabot opens the update pull requests. Nothing merges them automatically.
-`main` has no branch protection, so GitHub auto-merge would have no required
-check or review to wait for and could merge before the tests finish. Before
-turning it on, protect `main` with the `Test`, `Build Summary` and `Security Scan
-Summary` checks and a required review, and give patch updates their own
-Dependabot group: today a pull request can mix minor and patch updates.
+`main` only accepts pull requests that pass `Test`, `Build Summary` and
+`Security Scan Summary`, and only the Trunk merge queue can merge them. Comment
+`/trunk merge` on the pull request to queue it. Direct pushes, force pushes and
+deletion are blocked.
+
+Trunk Dynamic CI can skip jobs on a pull request, and a skipped job counts as a
+pass, so green checks there do not prove the tests ran. The queue runs them on its
+own test pull request before merging.
+
+If Trunk is unavailable, a repository admin can disable the `main - merge through
+Trunk only` ruleset in the repository settings. Run `ci.yml` and `security.yml` by
+hand on the branch before merging, then turn the ruleset back on.
+
+GitHub auto-merge cannot merge Dependabot pull requests under these rules; they
+go through the queue too. Before automating that, give patch updates their own
+group: today a pull request can mix minor and patch updates.
 
 ## Rollback procedures
 

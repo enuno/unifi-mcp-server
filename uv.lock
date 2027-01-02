@@ -3185,7 +3185,7 @@ requires-dist = [
     { name = "interrogate", marker = "extra == 'dev'", specifier = ">=1.5.0" },
     { name = "isort", marker = "extra == 'dev'", specifier = ">=5.13.0" },
     { name = "jsonschema", specifier = ">=4.18" },
-    { name = "mcp", extras = ["cli"], specifier = ">=1.26.0,<2" },
+    { name = "mcp", extras = ["cli"], specifier = ">=1.30.0,<2" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.8.0" },
     { name = "pgserver", marker = "extra == 'dev'", specifier = ">=0.1.4" },
     { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.6.0" },

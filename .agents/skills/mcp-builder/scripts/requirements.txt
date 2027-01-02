@@ -1,3 +1,4 @@
 anthropic>=0.39.0
 # 1.30.0 is the first 1.x release with every published fix; connections.py needs 1.x.
-mcp>=1.30.0,<2
+# Same as >=1.30,<2, which OSV Scanner misreads as a single version.
+mcp~=1.30

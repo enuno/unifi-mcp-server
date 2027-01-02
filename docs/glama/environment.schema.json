@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["UNIFI_API_KEY"],
+  "properties": {
+    "UNIFI_API_KEY": {
+      "type": "string",
+      "pattern": "\\S",
+      "writeOnly": true,
+      "description": "Required secret. Supply your UniFi API key at runtime, never in the image."
+    },
+    "UNIFI_API_TYPE": {
+      "type": "string",
+      "enum": ["cloud-ea", "cloud-v1", "local"],
+      "default": "cloud-ea",
+      "description": "Local mode requires network access to the console."
+    },
+    "UNIFI_LOCAL_HOST": {
+      "type": "string",
+      "description": "Console hostname or IP address. Required only in local mode."
+    },
+    "UNIFI_LOCAL_PORT": {
+      "type": "string",
+      "default": "443",
+      "description": "HTTPS port for local connections."
+    },
+    "UNIFI_LOCAL_VERIFY_SSL": {
+      "type": "string",
+      "enum": ["true", "false"],
+      "default": "true",
+      "description": "Verify the console TLS certificate. Leave enabled."
+    },
+    "UNIFI_DEFAULT_SITE": {
+      "type": "string",
+      "default": "default",
+      "description": "Site used when a call omits the site ID."
+    },
+    "UNIFI_PROFILE": {
+      "type": "string",
+      "enum": ["minimal", "all"],
+      "default": "minimal",
+      "description": "Limit modules to sites and, in local mode, clients and devices. Select all for all available modules."
+    },
+    "UNIFI_TOOL_MODE": {
+      "type": "string",
+      "enum": ["direct", "discovery"],
+      "default": "direct",
+      "description": "List tools directly or load schemas on demand through discovery."
+    },
+    "UNIFI_READ_ONLY": {
+      "type": "string",
+      "enum": ["true"],
+      "default": "true",
+      "description": "This hosted preset excludes mutating UniFi tools."
+    },
+    "UNIFI_STDIO_ROLE": {
+      "type": "string",
+      "enum": ["viewer"],
+      "default": "viewer",
+      "description": "Run the stdio session as a viewer."
+    },
+    "MCP_SERVER_TRANSPORT": {
+      "type": "string",
+      "enum": ["stdio"],
+      "default": "stdio",
+      "description": "Glama communicates over standard input and output."
+    }
+  },
+  "if": {
+    "required": ["UNIFI_API_TYPE"],
+    "properties": {"UNIFI_API_TYPE": {"const": "local"}}
+  },
+  "then": {
+    "required": ["UNIFI_LOCAL_HOST"],
+    "properties": {"UNIFI_LOCAL_HOST": {"pattern": "\\S"}}
+  }
+}

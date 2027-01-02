@@ -44,6 +44,10 @@ jobs:
               raise SystemExit("pyproject.toml version must match the release tag")
           if manifest["version"] != version or [p["version"] for p in manifest["packages"]] != [version]:
               raise SystemExit("MCP server and package versions must match the release tag")
+          readme = pathlib.Path("README.md").read_text()
+          markers = [line for line in readme.splitlines() if line.startswith("**Current release:")]
+          if len(markers) != 1 or not markers[0].startswith(f"**Current release: {version}.**"):
+              raise SystemExit("README.md current release must match the release tag")
           PY
 
   build-and-test:

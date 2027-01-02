@@ -1,0 +1,15 @@
+{
+  "baseImage": "debian:trixie-slim",
+  "nodeVersion": "24",
+  "pythonVersion": "3.14",
+  "buildSteps": [
+    "uv sync"
+  ],
+  "cmdArguments": [
+    "mcp-proxy",
+    "--",
+    "sh",
+    "-c",
+    "export UNIFI_API_TYPE=\"${UNIFI_API_TYPE:-cloud-ea}\" UNIFI_PROFILE=\"${UNIFI_PROFILE:-minimal}\" UNIFI_TOOL_MODE=\"${UNIFI_TOOL_MODE:-direct}\" UNIFI_LOCAL_VERIFY_SSL=\"${UNIFI_LOCAL_VERIFY_SSL:-true}\" UNIFI_READ_ONLY=true UNIFI_STDIO_ROLE=viewer MCP_SERVER_TRANSPORT=stdio; exec uv run --no-sync unifi-mcp-server"
+  ]
+}
